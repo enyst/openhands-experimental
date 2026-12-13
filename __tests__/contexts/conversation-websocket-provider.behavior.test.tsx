@@ -683,6 +683,63 @@ describe("Conversation websocket behavior", () => {
     ).toEqual({ "conv-planning": "running" });
   });
 
+  // Enqueue a bubble, then send it as the composer would, in `mode`.
+  const sendWithBubble = async (text: string, mode: "code" | "plan") => {
+    useConversationStore.setState({ conversationMode: mode });
+    const id = useOptimisticUserMessageStore
+      .getState()
+      .enqueuePendingMessage({ conversationId: "conv-main", text });
+    await contextCapture.current?.sendMessage(makeSendRequest(text));
+    return id;
+  };
+  const refusal = {
+    type: "error",
+    code: "Forbidden",
+    detail: "This needs write access",
+  };
+
+  it("fails only the refused message when the server rejects a socket send", async () => {
+    socketCapture.mainSocket = makeSocket(WebSocket.OPEN);
+    renderProvider();
+    dispatchMainFrame({ type: "sync", from_seq: null, through_seq: null });
+    const refusedId = await sendWithBubble("first", "code");
+    const laterId = await sendWithBubble("second", "code");
+
+    dispatchMainFrame(refusal);
+
+    expect(useOptimisticUserMessageStore.getState().pendingMessages).toEqual([
+      expect.objectContaining({
+        id: refusedId,
+        status: "error",
+        errorMessage: "This needs write access",
+      }),
+      expect.objectContaining({ id: laterId, status: "sending" }),
+    ]);
+  });
+
+  it("fails the send of the socket that refused it, not the other socket's", async () => {
+    socketCapture.mainSocket = makeSocket(WebSocket.OPEN);
+    socketCapture.planningSocket = makeSocket(WebSocket.OPEN);
+    renderProvider({
+      subConversations: [makeSubConversation()],
+      subConversationIds: ["conv-planning"],
+    });
+    dispatchMainFrame({ type: "sync", from_seq: null, through_seq: null });
+    const codeId = await sendWithBubble("code send", "code");
+    const planId = await sendWithBubble("plan send", "plan");
+
+    dispatchPlanningFrame(refusal);
+
+    expect(useOptimisticUserMessageStore.getState().pendingMessages).toEqual([
+      expect.objectContaining({ id: codeId, status: "sending" }),
+      expect.objectContaining({
+        id: planId,
+        status: "error",
+        errorMessage: "This needs write access",
+      }),
+    ]);
+  });
+
   it("retains a newer failed identical prompt when old history reloads", () => {
     const oldDeliveredMessage = makeMessageEvent("01", "user", ["continue"]);
     useEventStore.getState().clearEventsForConversation("conv-main");
@@ -1529,6 +1586,24 @@ describe("Conversation websocket behavior", () => {
       contextCapture.current?.sendMessage(makeSendRequest("retry")),
     ).rejects.toThrow("queue broke");
     expect(useErrorMessageStore.getState().errorMessage).toBe("queue broke");
+  });
+
+  it("shows the server's detail, not the transport text, when an HTTP send is refused", async () => {
+    const refusal = new HttpError(
+      403,
+      "",
+      { detail: "This needs write access" },
+      'HTTP request failed (403 ): {"detail":"This needs write access"}',
+    );
+    socketCapture.queueMessage.mockRejectedValueOnce(refusal);
+    renderProvider();
+
+    await expect(
+      contextCapture.current?.sendMessage(makeSendRequest("hey")),
+    ).rejects.toBe(refusal);
+    expect(useErrorMessageStore.getState().errorMessage).toBe(
+      "This needs write access",
+    );
   });
 
   it("uses a safe error for non-Error queue failures", async () => {

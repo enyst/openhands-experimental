@@ -61,6 +61,7 @@ import { NO_BACKEND } from "#/api/backend-registry/active-store";
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { I18nKey } from "#/i18n/declaration";
 import EventService from "#/api/event-service/event-service.api";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 
 const mockSend = vi.fn();
 vi.mock("#/hooks/use-send-message", () => ({
@@ -68,6 +69,12 @@ vi.mock("#/hooks/use-send-message", () => ({
 }));
 
 vi.mock("#/hooks/query/use-config");
+// Whether the active backend is this host's own agent-server (members apply).
+const memberHost = vi.hoisted(() => ({ value: false }));
+vi.mock("#/api/member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/api/member-sign-in")>()),
+  isMemberHostBackend: () => memberHost.value,
+}));
 vi.mock("#/hooks/mutation/use-unified-upload-files");
 // Treat the LLM as configured by default so the "not configured" gate/banner
 // stays inert for these tests (its own behavior is covered elsewhere).
@@ -150,6 +157,7 @@ const renderWithQueryClient = (
   );
 
 beforeEach(() => {
+  memberHost.value = false;
   useParamsMock.mockReturnValue({ conversationId: "test-conversation-id" });
   vi.mocked(useConversationId).mockReturnValue({
     conversationId: "test-conversation-id",
@@ -972,6 +980,29 @@ describe("ChatInterface - Pending message queue", () => {
       banner.compareDocumentPosition(screen.getByTestId("chat-input")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("shows a read member a read-only note in place of the composer", () => {
+    memberHost.value = true;
+    queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, "reader");
+
+    renderInterface();
+
+    expect(screen.getByTestId("read-only-member-banner")).toHaveTextContent(
+      I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION,
+    );
+    expect(screen.queryByTestId("chat-input")).not.toBeInTheDocument();
+  });
+
+  it("keeps the composer for a read member on another backend", () => {
+    queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, "reader");
+
+    renderInterface();
+
+    expect(
+      screen.queryByTestId("read-only-member-banner"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-input")).toBeInTheDocument();
   });
 
   it("does not show the resolved banner on an archived conversation", () => {

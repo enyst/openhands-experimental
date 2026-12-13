@@ -74,6 +74,7 @@ import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { useConversationStore } from "#/stores/conversation-store";
 import { trackError } from "#/utils/error-handler";
+import { getApiErrorMessage } from "#/utils/api-error-message";
 import { buildUsageBreakdown } from "#/utils/conversation-metrics";
 import { getUnreadableEventFileReason } from "#/utils/unreadable-event-file-error";
 import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
@@ -215,6 +216,8 @@ const routeSessionFrame = (
   replayThroughSeq: number | null,
   onSync: (throughSeq: number | null) => void,
   slotMeta: { isFromPlanningAgent?: boolean } = {},
+  /** Fail the send this socket refused (its "Sending…" bubble). */
+  onRefusedSend?: (detail: string) => void,
 ): { event: unknown; isReplay: boolean; isTransient: boolean } | null => {
   const frame: SessionFrame | null = asSessionFrame(raw);
   if (!frame) {
@@ -256,6 +259,8 @@ const routeSessionFrame = (
       useErrorMessageStore
         .getState()
         .setErrorMessage(frame.detail, "conversation", frame.code);
+      // The rejected frame was a message we sent on this socket.
+      onRefusedSend?.(frame.detail);
       return null;
     default:
       return null;
@@ -780,6 +785,35 @@ export function ConversationWebSocketProvider({
   );
 
   // Separate message handlers for each connection
+  // Texts sent over each socket and not yet settled. The server reads a
+  // socket's frames in order and queues an accepted one's echo before it
+  // reads the next, so a refusal is for that socket's oldest send still
+  // showing "Sending…" (a late echo would still settle it).
+  const socketSendsRef = useRef({
+    main: [] as string[],
+    planning: [] as string[],
+  });
+  const failRefusedSend = useCallback(
+    (socket: "main" | "planning", detail: string) => {
+      const sends = socketSendsRef.current[socket];
+      const store = useOptimisticUserMessageStore.getState();
+      const refused = store.pendingMessages.find(
+        (message) =>
+          message.status === "sending" &&
+          !!conversationId &&
+          matchesPendingConversationId(
+            conversationId,
+            message.conversationId,
+          ) &&
+          sends.includes(message.content.trim()),
+      );
+      if (!refused) return;
+      sends.splice(sends.indexOf(refused.content.trim()), 1);
+      store.markPendingMessageError(refused.id, detail);
+    },
+    [conversationId],
+  );
+
   const handleMainMessage = useCallback(
     (messageEvent: MessageEvent) => {
       mainServedRef.current = true;
@@ -812,6 +846,8 @@ export function ConversationWebSocketProvider({
                 : null,
             );
           },
+          {},
+          (detail) => failRefusedSend("main", detail),
         );
         if (!routed) return;
         const { event, isReplay, isTransient } = routed;
@@ -1072,6 +1108,7 @@ export function ConversationWebSocketProvider({
       }
     },
     [
+      failRefusedSend,
       addEvent,
       setErrorMessage,
       consumeMatchingPendingMessage,
@@ -1098,6 +1135,7 @@ export function ConversationWebSocketProvider({
             planningReplayOwnsStatusRef.current = false;
           },
           { isFromPlanningAgent: true },
+          (detail) => failRefusedSend("planning", detail),
         );
         if (!routed) return;
         const { event, isReplay, isTransient } = routed;
@@ -1284,6 +1322,7 @@ export function ConversationWebSocketProvider({
       }
     },
     [
+      failRefusedSend,
       addEvent,
       isLoadingHistoryPlanning,
       expectedEventCountPlanning,
@@ -1655,11 +1694,9 @@ export function ConversationWebSocketProvider({
           // Return queued: true so the caller knows the socket did not carry it
           return { queued: true };
         } catch (error) {
-          const errorMessage =
-            error instanceof Error
-              ? error.message
-              : "Failed to queue message for delivery";
-          setErrorMessage(errorMessage);
+          setErrorMessage(
+            getApiErrorMessage(error, "Failed to queue message for delivery"),
+          );
           throw error;
         }
       }
@@ -1668,6 +1705,9 @@ export function ConversationWebSocketProvider({
         // Send message through WebSocket as JSON with run: true so the
         // agent loop starts automatically in async mode.
         currentSocket.send(JSON.stringify({ ...message, run: true }));
+        socketSendsRef.current[
+          currentMode === "plan" ? "planning" : "main"
+        ].push(heldMessageText(message).trim());
         return { queued: false };
       } catch (error) {
         const errorMessage =
