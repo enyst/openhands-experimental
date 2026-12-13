@@ -3,6 +3,8 @@ import {
   isAuthRefusal,
   membersService,
 } from "#/api/members-service/members-service.api";
+import { isMemberHostBackend } from "#/api/member-sign-in";
+import { useActiveBackend } from "#/contexts/active-backend-context";
 import { MEMBERS_QUERY_KEYS } from "./query-keys";
 
 const memberSessionQuery = {
@@ -31,6 +33,17 @@ export const useMemberSession = ({
  */
 export const useCurrentMember = () =>
   useQuery({ ...memberSessionQuery, select: (session) => session.member });
+
+/**
+ * A read member (or Guest) on this host's own agent-server, where the role
+ * applies: there the agent server refuses their sends and new conversations.
+ * A backend they added with its own key is not governed by the role.
+ */
+export function useIsReadMember(): boolean {
+  const { data: currentMember } = useCurrentMember();
+  const { backend } = useActiveBackend();
+  return currentMember?.role === "read" && isMemberHostBackend(backend);
+}
 
 /**
  * A member-data query that, when the host refuses it (the session ended, or

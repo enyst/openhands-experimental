@@ -55,7 +55,10 @@ import {
   setConversationState,
 } from "#/utils/conversation-local-storage";
 
-import { makeDefaultLocalBackend } from "#/api/backend-registry/default-backend";
+import {
+  makeDefaultLocalBackend,
+  makeMemberLocalBackend,
+} from "#/api/backend-registry/default-backend";
 import { experimentalFeaturesQueryKey } from "#/hooks/query/use-experimental-features";
 import { NO_BACKEND } from "#/api/backend-registry/active-store";
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
@@ -980,13 +983,32 @@ describe("ChatInterface - Pending message queue", () => {
       signInAvailable: true,
       member: { id: "guest", display_name: "Guest", role: "read" },
     });
+    // The member backend: this page's own agent-server, keyless.
+    const member = makeMemberLocalBackend("member-local")!;
+    setRegisteredBackends([member]);
+    setActiveSelection({ backendId: member.id, orgId: null });
 
-    renderInterface();
+    try {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ActiveBackendProvider>
+            <MemoryRouter initialEntries={["/test-conversation-id"]}>
+              <Routes>
+                <Route path=":conversationId" element={<ChatInterface />} />
+              </Routes>
+            </MemoryRouter>
+          </ActiveBackendProvider>
+        </QueryClientProvider>,
+      );
 
-    expect(screen.getByTestId("read-only-member-banner")).toHaveTextContent(
-      I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION,
-    );
-    expect(screen.queryByTestId("chat-input")).not.toBeInTheDocument();
+      expect(screen.getByTestId("read-only-member-banner")).toHaveTextContent(
+        I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION,
+      );
+      expect(screen.queryByTestId("chat-input")).not.toBeInTheDocument();
+    } finally {
+      window.localStorage.clear();
+      __resetActiveStoreForTests();
+    }
   });
 
   it("does not show the resolved banner on an archived conversation", () => {

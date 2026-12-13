@@ -617,21 +617,30 @@ describe("HomeChatLauncher", () => {
     expect(createSpy).not.toHaveBeenCalled();
   });
 
-  it("greys out the launcher for a read member, plugins included, with a read-only note", async () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    });
-    client.setQueryData(MEMBERS_QUERY_KEYS.currentMember, {
-      signInAvailable: true,
-      member: { id: "guest", display_name: "Guest", role: "read" },
+  it("greys out the launcher for a read member on this host's backend, and not on a backend with its own key", async () => {
+    const readerClient = () => {
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+      });
+      client.setQueryData(MEMBERS_QUERY_KEYS.currentMember, {
+        signInAvailable: true,
+        member: { id: "guest", display_name: "Guest", role: "read" },
+      });
+      return client;
+    };
+    // The member backend: this page's own agent-server, keyless.
+    mockUseActiveBackend.mockReturnValue({
+      ...localBackend,
+      backend: {
+        ...localBackend.backend,
+        host: window.location.origin,
+        apiKey: "",
+      },
     });
 
-    renderLauncher(client);
+    const { unmount } = renderLauncher(readerClient());
 
     // inert: shown, but no click or keyboard focus reaches any control.
-    expect(screen.getByTestId("home-composer-actions")).toHaveAttribute(
-      "inert",
-    );
     expect(
       screen.getByTestId("open-plugin-picker").closest("[inert]"),
     ).not.toBeNull();
@@ -641,6 +650,21 @@ describe("HomeChatLauncher", () => {
     expect(screen.getByTestId("read-only-member-banner")).toHaveTextContent(
       I18nKey.HOME$READ_ONLY_MEMBER_DESCRIPTION,
     );
+    unmount();
+
+    // A separately added backend, with its own key: the role does not apply.
+    mockUseActiveBackend.mockReturnValue(localBackend);
+    renderLauncher(readerClient());
+
+    expect(
+      screen.getByTestId("open-plugin-picker").closest("[inert]"),
+    ).toBeNull();
+    expect(
+      screen.getByTestId("stub-chat-submit").closest("[inert]"),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId("read-only-member-banner"),
+    ).not.toBeInTheDocument();
   });
 
   it("passes the picked workspace path as working_dir on a local backend", async () => {

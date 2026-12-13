@@ -51,7 +51,7 @@ import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { ErrorMessageBanner } from "./error-message-banner";
 import { ConnectionRecoveryNotice } from "./connection-recovery-notice";
-import { useCurrentMember } from "#/hooks/query/use-members";
+import { useIsReadMember } from "#/hooks/query/use-members";
 import { ReadOnlyMemberNote } from "./read-only-member-note";
 import { SkillInstallRestartBanner } from "./skill-install-restart-banner";
 import { ResolvedConversationBanner } from "./resolved-conversation-banner";
@@ -205,8 +205,7 @@ export function ChatInterface({
   const isArchivedConversation = useIsArchivedConversation();
   // A read member (or Guest) can follow a conversation but not send to it:
   // the agent server refuses every send, so say so in place of the input.
-  const { data: currentMember } = useCurrentMember();
-  const isReadMember = currentMember?.role === "read";
+  const isReadMember = useIsReadMember();
   // A conversation of an archived project says so, in place of the
   // sandbox notice: its project is why it is read-only.
   const { data: conversationProject } = useProject(useConversationProjectId());
