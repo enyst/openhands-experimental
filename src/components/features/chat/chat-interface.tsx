@@ -51,7 +51,7 @@ import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { ErrorMessageBanner } from "./error-message-banner";
 import { ConnectionRecoveryNotice } from "./connection-recovery-notice";
-import { useIsReadMember } from "#/hooks/query/use-members";
+import { useReadMember } from "#/hooks/query/use-members";
 import { ReadOnlyMemberNote } from "./read-only-member-note";
 import { SkillInstallRestartBanner } from "./skill-install-restart-banner";
 import { ResolvedConversationBanner } from "./resolved-conversation-banner";
@@ -203,9 +203,10 @@ export function ChatInterface({
   const { data: activeConversation } = useActiveConversation();
   const sandboxStatus = activeConversation?.sandbox_status ?? null;
   const isArchivedConversation = useIsArchivedConversation();
-  // A read member (or Guest) can follow a conversation but not send to it:
-  // the agent server refuses every send, so say so in place of the input.
-  const isReadMember = useIsReadMember();
+  // A read member (or Guest) can follow a conversation on this host's own
+  // agent-server but not send to it: it refuses every send, so say so in
+  // place of the input. Another backend keeps its own key and composer.
+  const { isReadMember, isPending: isMemberPending } = useReadMember();
   // A conversation of an archived project says so, in place of the
   // sandbox notice: its project is why it is read-only.
   const { data: conversationProject } = useProject(useConversationProjectId());
@@ -802,7 +803,9 @@ export function ChatInterface({
             if (isComposerDocked) onDockedComposerSubmit?.();
             return handleSendMessage(content, images, files);
           }}
-          disabled={isTask || isNewConversationPending || llmBlocked}
+          disabled={
+            isTask || isNewConversationPending || llmBlocked || isMemberPending
+          }
           hasStartedConversation={hasStartedConversation}
           showGitControlBar={showGitControlBar}
           placeholder={

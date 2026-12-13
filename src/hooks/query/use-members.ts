@@ -35,14 +35,18 @@ export const useCurrentMember = () =>
   useQuery({ ...memberSessionQuery, select: (session) => session.member });
 
 /**
- * A read member (or Guest) on this host's own agent-server, where the role
- * applies: there the agent server refuses their sends and new conversations.
- * A backend they added with its own key is not governed by the role.
+ * Whether the signed-in member is a reader (or Guest) on this host's own
+ * agent-server, where the role applies: it refuses their sends and new
+ * conversations. Another backend they added keeps its own key. `isPending`
+ * is true while the member lookup for this host is still out.
  */
-export function useIsReadMember(): boolean {
-  const { data: currentMember } = useCurrentMember();
-  const { backend } = useActiveBackend();
-  return currentMember?.role === "read" && isMemberHostBackend(backend);
+export function useReadMember(): { isReadMember: boolean; isPending: boolean } {
+  const onMemberHost = isMemberHostBackend(useActiveBackend().backend);
+  const currentMember = useCurrentMember();
+  return {
+    isReadMember: onMemberHost && currentMember.data?.role === "read",
+    isPending: onMemberHost && currentMember.isPending,
+  };
 }
 
 /**
