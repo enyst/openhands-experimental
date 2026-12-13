@@ -15,6 +15,7 @@ import {
 } from "#/api/backend-registry/active-store";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import { NavigationProvider } from "#/context/navigation-context";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 
 // We don't need to exercise the modal's internals here; just verify
 // whether OnboardingHost mounts it at all.
@@ -24,10 +25,12 @@ vi.mock("#/components/features/onboarding/onboarding-modal", () => ({
   ),
 }));
 
-function renderHost(initialEntry = "/") {
-  const queryClient = new QueryClient({
+function renderHost(
+  initialEntry = "/",
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   const navigationValue = {
     currentPath: "/",
     conversationId: null,
@@ -107,6 +110,49 @@ describe("OnboardingHost", () => {
       await screen.findByTestId("onboarding-modal-stub"),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["writer", true],
+    ["reader", false],
+  ] as const)(
+    "on this host's agent-server, a %s member gets the modal: %s",
+    async (memberSignIn, opens) => {
+      vi.spyOn(SettingsService, "getSettings").mockResolvedValue({
+        ...DEFAULT_SETTINGS,
+        llm_api_key_set: false,
+        agent_settings: {
+          ...DEFAULT_SETTINGS.agent_settings,
+          llm: { model: "" },
+        },
+      });
+      const memberBackend = {
+        id: "member-local",
+        name: "This host",
+        host: window.location.origin,
+        apiKey: "",
+        kind: "local" as const,
+      };
+      setRegisteredBackends([memberBackend]);
+      setActiveSelection({ backendId: memberBackend.id, orgId: null });
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, memberSignIn);
+
+      renderHost("/", queryClient);
+
+      // Settings answered: the host has decided either way.
+      await waitFor(() => {
+        expect(
+          queryClient.isFetching() === 0 &&
+            vi.mocked(SettingsService.getSettings).mock.calls.length > 0,
+        ).toBe(true);
+      });
+      expect(screen.queryByTestId("onboarding-modal-stub") !== null).toBe(
+        opens,
+      );
+    },
+  );
 
   it("skips the modal when the active Cloud backend has a configured LLM", async () => {
     seedCloudBackend();

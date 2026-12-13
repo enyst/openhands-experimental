@@ -76,6 +76,10 @@ vi.mock("#/hooks/use-llm-configured", () => ({
 vi.mock("#/hooks/query/use-llm-profiles", () => ({
   useLlmProfiles: () => mockUseLlmProfiles(),
 }));
+const mockUseIsReadMember = vi.fn(() => false);
+vi.mock("#/hooks/query/use-member-sign-in", () => ({
+  useIsReadMember: () => mockUseIsReadMember(),
+}));
 
 function renderChecklist({ withSettingsSwitch = false } = {}) {
   const queryClient = new QueryClient({
@@ -107,6 +111,7 @@ function renderChecklist({ withSettingsSwitch = false } = {}) {
 describe("SidebarOnboardingChecklist", () => {
   beforeEach(() => {
     __resetActiveStoreForTests();
+    mockUseIsReadMember.mockReturnValue(false);
     window.localStorage.clear();
     window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
     window.localStorage.removeItem(
@@ -315,6 +320,15 @@ describe("SidebarOnboardingChecklist", () => {
 
   it("hides when the welcome onboarding flow is not complete", () => {
     window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+    renderChecklist();
+
+    expect(
+      screen.queryByTestId("sidebar-onboarding-checklist"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides for a read member, who cannot do its steps", () => {
+    mockUseIsReadMember.mockReturnValue(true);
     renderChecklist();
 
     expect(
