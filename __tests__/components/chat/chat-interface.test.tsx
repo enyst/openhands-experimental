@@ -62,6 +62,7 @@ import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-e
 import { I18nKey } from "#/i18n/declaration";
 import EventService from "#/api/event-service/event-service.api";
 import { MEMBERS_QUERY_KEYS } from "#/hooks/query/query-keys";
+import { membersService } from "#/api/members-service/members-service.api";
 
 const mockSend = vi.fn();
 vi.mock("#/hooks/use-send-message", () => ({
@@ -69,6 +70,12 @@ vi.mock("#/hooks/use-send-message", () => ({
 }));
 
 vi.mock("#/hooks/query/use-config");
+// Whether the active backend is this host's own agent-server (members apply).
+const memberHost = vi.hoisted(() => ({ value: false }));
+vi.mock("#/api/member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/api/member-sign-in")>()),
+  isMemberHostBackend: () => memberHost.value,
+}));
 vi.mock("#/hooks/mutation/use-unified-upload-files");
 // Treat the LLM as configured by default so the "not configured" gate/banner
 // stays inert for these tests (its own behavior is covered elsewhere).
@@ -151,6 +158,7 @@ const renderWithQueryClient = (
   );
 
 beforeEach(() => {
+  memberHost.value = false;
   useParamsMock.mockReturnValue({ conversationId: "test-conversation-id" });
   vi.mocked(useConversationId).mockReturnValue({
     conversationId: "test-conversation-id",
@@ -975,17 +983,53 @@ describe("ChatInterface - Pending message queue", () => {
     ).toBeTruthy();
   });
 
+  const readMember = {
+    signInAvailable: true,
+    member: { id: "guest", display_name: "Guest", role: "read" },
+  };
+
   it("shows a read member a read-only note in place of the composer", () => {
-    queryClient.setQueryData(MEMBERS_QUERY_KEYS.currentMember, {
-      signInAvailable: true,
-      member: { id: "guest", display_name: "Guest", role: "read" },
-    });
+    memberHost.value = true;
+    queryClient.setQueryData(MEMBERS_QUERY_KEYS.currentMember, readMember);
 
     renderInterface();
 
     expect(screen.getByTestId("read-only-member-banner")).toHaveTextContent(
       I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION,
     );
+    expect(screen.queryByTestId("chat-input")).not.toBeInTheDocument();
+  });
+
+  it("keeps the composer for a read member on another backend", () => {
+    queryClient.setQueryData(MEMBERS_QUERY_KEYS.currentMember, readMember);
+
+    renderInterface();
+
+    expect(
+      screen.queryByTestId("read-only-member-banner"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-input")).toBeInTheDocument();
+  });
+
+  it("holds the composer while the member lookup is pending", async () => {
+    memberHost.value = true;
+    let answer: (session: typeof readMember) => void = () => {};
+    vi.spyOn(membersService, "getMemberSession").mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve as typeof answer;
+      }),
+    );
+
+    renderInterface();
+
+    expect(screen.getByTestId("chat-input")).toHaveAttribute(
+      "contenteditable",
+      "false",
+    );
+    answer(readMember);
+    expect(
+      await screen.findByTestId("read-only-member-banner"),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("chat-input")).not.toBeInTheDocument();
   });
 

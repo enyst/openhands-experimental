@@ -259,22 +259,21 @@ const routeSessionFrame = (
       useErrorMessageStore
         .getState()
         .setErrorMessage(frame.detail, "conversation", frame.code);
-      // The rejected frame was a message we sent, so its bubble will never
-      // be echoed: fail it now (a late echo still settles an errored one).
+      // The rejected frame was a message we sent. The server reads frames in
+      // order and an accepted one's echo is queued before the next is read,
+      // so the refused one is the oldest still sending: fail it now instead
+      // of leaving it on "Sending…" (a late echo would still settle it).
       if (pendingConversationId) {
         const pending = useOptimisticUserMessageStore.getState();
-        pending.pendingMessages
-          .filter(
-            (message) =>
-              message.status === "sending" &&
-              matchesPendingConversationId(
-                pendingConversationId,
-                message.conversationId,
-              ),
-          )
-          .forEach((message) =>
-            pending.markPendingMessageError(message.id, frame.detail),
-          );
+        const refused = pending.pendingMessages.find(
+          (message) =>
+            message.status === "sending" &&
+            matchesPendingConversationId(
+              pendingConversationId,
+              message.conversationId,
+            ),
+        );
+        if (refused) pending.markPendingMessageError(refused.id, frame.detail);
       }
       return null;
     default:

@@ -683,15 +683,19 @@ describe("Conversation websocket behavior", () => {
     ).toEqual({ "conv-planning": "running" });
   });
 
-  it("fails this conversation's sending bubbles when the server rejects a sent message", () => {
+  it("fails only the refused message when the server rejects a socket send", () => {
     const store = useOptimisticUserMessageStore.getState();
-    const rejectedId = store.enqueuePendingMessage({
+    const refusedId = store.enqueuePendingMessage({
       conversationId: "conv-main",
-      text: "hello",
+      text: "first",
+    });
+    const laterId = store.enqueuePendingMessage({
+      conversationId: "conv-main",
+      text: "second",
     });
     const otherId = store.enqueuePendingMessage({
       conversationId: "conv-other",
-      text: "hello",
+      text: "elsewhere",
     });
     renderProvider();
 
@@ -703,10 +707,11 @@ describe("Conversation websocket behavior", () => {
 
     expect(useOptimisticUserMessageStore.getState().pendingMessages).toEqual([
       expect.objectContaining({
-        id: rejectedId,
+        id: refusedId,
         status: "error",
         errorMessage: "This needs write access",
       }),
+      expect.objectContaining({ id: laterId, status: "sending" }),
       expect.objectContaining({ id: otherId, status: "sending" }),
     ]);
   });
