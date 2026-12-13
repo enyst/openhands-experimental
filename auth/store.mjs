@@ -204,27 +204,15 @@ export function openMemberStore({ dir, file, now = Date.now }) {
     },
 
     /**
-     * Keep the built-in Guest member in step with the flag. Turning the flag
-     * off disables Guest and bumps its generation, which ends every guest
-     * session at once.
+     * Make sure the built-in Guest member exists. It starts disabled; a write
+     * member turns it on and off on the Members page, like any member.
      */
-    syncGuest(enabled) {
+    ensureGuest() {
       const t = now();
-      const row = getMemberRow(GUEST_ID);
-      if (!row) {
-        q(
-          `INSERT INTO members (id, display_name, role, status, is_guest, created_at, updated_at)
-           VALUES (?, 'Guest', 'read', ?, 1, ?, ?)`,
-        ).run(GUEST_ID, enabled ? "active" : "disabled", t, t);
-        return;
-      }
-      const status = enabled ? "active" : "disabled";
-      if (row.status === status && row.role === "read") return;
       q(
-        `UPDATE members SET status = ?, role = 'read', updated_at = ?,
-         generation = generation + CASE WHEN ? = 'disabled' THEN 1 ELSE 0 END
-         WHERE id = ?`,
-      ).run(status, t, status, GUEST_ID);
+        `INSERT OR IGNORE INTO members (id, display_name, role, status, is_guest, created_at, updated_at)
+         VALUES (?, 'Guest', 'read', 'disabled', 1, ?, ?)`,
+      ).run(GUEST_ID, t, t);
     },
 
     findMemberByIdentity(provider, subject) {
@@ -261,12 +249,51 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       return describe(getMemberRow(memberId));
     },
 
+    /** GitHub IDs of members who have never signed in, so we know no login. */
+    githubIdsWithoutLogin: () =>
+      q(
+        "SELECT subject FROM identities WHERE provider = 'github' AND display_login IS NULL",
+      )
+        .all()
+        .map((row) => row.subject),
+
+    /**
+     * Show a never-signed-in member as GitHub knows them, in place of the
+     * "github:<id>" placeholder. Sign-in still refreshes these.
+     */
+    recordGithubProfile(subject, { login, name, avatarUrl }) {
+      transaction(() => {
+        const row = q(
+          `UPDATE identities SET display_login = ?
+           WHERE provider = 'github' AND subject = ? AND display_login IS NULL
+           RETURNING member_id`,
+        ).get(login, subject);
+        if (!row) return;
+        q(
+          `UPDATE members SET avatar_url = COALESCE(avatar_url, ?), updated_at = ?,
+           display_name = CASE WHEN display_name = ? THEN ? ELSE display_name END
+           WHERE id = ?`,
+        ).run(
+          avatarUrl ?? null,
+          now(),
+          `github:${subject}`,
+          name || login,
+          row.member_id,
+        );
+      });
+    },
+
     getMember: (id) => describe(getMemberRow(id)),
 
-    listMembers({ includeGuest }) {
+    /** Whether Guest is on: a status lookup only, for public requests. */
+    guestOn: () =>
+      q("SELECT 1 FROM members WHERE id = ? AND status = 'active'").get(
+        GUEST_ID,
+      ) !== undefined,
+
+    listMembers() {
       const rows = q(
-        `SELECT * FROM members WHERE ${includeGuest ? "1 = 1" : "is_guest = 0"}
-         ORDER BY is_guest, display_name COLLATE NOCASE`,
+        `SELECT * FROM members ORDER BY is_guest, display_name COLLATE NOCASE`,
       ).all();
       return rows.map(describe);
     },
@@ -289,12 +316,6 @@ export function openMemberStore({ dir, file, now = Date.now }) {
         }
         if (row.is_guest && role !== undefined && role !== "read") {
           throw new StoreError("invalid", "Guest is always a read member.");
-        }
-        if (row.is_guest && status !== undefined) {
-          throw new StoreError(
-            "invalid",
-            "Guest is turned on and off by the host's guest setting.",
-          );
         }
         const nextRole = role ?? row.role;
         const nextStatus = status ?? row.status;

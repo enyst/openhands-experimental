@@ -110,6 +110,7 @@ async function startHost(
     keyring = keyringWithSecrets(),
     secretStore = createMemoryStore(),
     log = () => {},
+    fetchImpl = globalThis.fetch,
   }: {
     keyring?: ReturnType<typeof createTestKeyring>["keyring"] | null;
     secretStore?: {
@@ -118,6 +119,7 @@ async function startHost(
       isPersistent: boolean;
     };
     log?: (m: string) => void;
+    fetchImpl?: typeof fetch;
   } = {},
 ): Promise<Host> {
   const stateDir =
@@ -177,6 +179,7 @@ async function startHost(
     secretStore,
     keyring,
     log,
+    fetchImpl,
   });
   const host: Host = {
     origin: `http://127.0.0.1:${port}`,
@@ -261,6 +264,14 @@ async function signedInWriter(host: Host) {
   const response = await engel.signIn("github", ENGEL);
   expect(response.status).toBe(302);
   return engel;
+}
+
+/** Turn Guest on, as a write member does on the Members page. */
+async function turnGuestOn(writer: ReturnType<typeof browser>) {
+  const response = await writer.patch("/auth/members/guest", {
+    status: "active",
+  });
+  expect(response.status).toBe(200);
 }
 
 async function invite(by: ReturnType<typeof browser>, body: object) {
@@ -505,8 +516,9 @@ describe("invites", () => {
   });
 
   it("looks a GitHub login up for a write member only", async () => {
-    const host = await startHost({ OH_CANVAS_GUEST: "1" });
+    const host = await startHost();
     const engel = await signedInWriter(host);
+    await turnGuestOn(engel);
     standIn.addGitHubUser(ROSA);
     const guest = browser(host);
     await guest.post("/auth/guest", {});
@@ -557,8 +569,9 @@ describe("cross-site requests", () => {
 
 describe("access tokens", () => {
   it("mints a 15-minute ES384 token the published key verifies, scoped by role", async () => {
-    const host = await startHost({ OH_CANVAS_GUEST: "1" });
+    const host = await startHost();
     const engel = await signedInWriter(host);
+    await turnGuestOn(engel);
     const guest = browser(host);
     await guest.post("/auth/guest", {});
     const jwks = await (await fetch(`${host.origin}/auth/jwks.json`)).json();
@@ -610,8 +623,9 @@ describe("agent-server requests", () => {
     fetch(`${host.origin}${path}`, init);
 
   it("sends a member's session on as a role-scoped token and never forwards the session cookie", async () => {
-    const host = await startHost({ OH_CANVAS_GUEST: "1" });
+    const host = await startHost();
     const engel = await signedInWriter(host);
+    await turnGuestOn(engel);
     const guest = browser(host);
     await guest.post("/auth/guest", {});
 
@@ -777,8 +791,9 @@ describe("members", () => {
   });
 
   it("shows read members names and roles only, and write members everything", async () => {
-    const host = await startHost({ OH_CANVAS_GUEST: "1" });
+    const host = await startHost();
     const engel = await signedInWriter(host);
+    await turnGuestOn(engel);
     const guest = browser(host);
     await guest.post("/auth/guest", {});
 
@@ -807,6 +822,82 @@ describe("members", () => {
         "role",
       ]),
     );
+  });
+
+  it("shows a member who never signed in by their GitHub name, login and picture", async () => {
+    standIn.addGitHubUser(ROSA);
+    const first = await startHost({
+      OH_CANVAS_FIRST_MEMBER: `github:${ROSA.id}`,
+    });
+    await hosts.pop()!.close();
+    const host = await startHost({ OH_CANVAS_AUTH_STATE_DIR: first.stateDir });
+    const engel = await signedInWriter(host);
+
+    await vi.waitFor(async () => {
+      const { members } = await (await engel.get("/auth/members")).json();
+      expect(
+        members.find(
+          (m: { display_name: string }) => m.display_name === "Rosa",
+        ),
+      ).toMatchObject({
+        avatar_url: ROSA.avatar_url,
+        signed_in: false,
+        identities: [
+          {
+            display_login: "rosa",
+            profile_url: "https://github.com/rosa",
+          },
+        ],
+      });
+    });
+  });
+
+  it("goes on to the next member when one GitHub lookup times out", async () => {
+    standIn.addGitHubUser(ROSA);
+    // The store lists "1000" before "4242", so the timeout comes first.
+    const timesOut = (url: string) => url.endsWith("/api/user/1000");
+    const lookupsOff: typeof fetch = (input, init) =>
+      /\/api\/user\/\d+$/.test(String(input))
+        ? Promise.reject(new Error("offline"))
+        : fetch(input, init);
+    const first = await startHost(
+      { OH_CANVAS_FIRST_MEMBER: "github:1000" },
+      { fetchImpl: lookupsOff },
+    );
+    await hosts.pop()!.close();
+    await startHost(
+      {
+        OH_CANVAS_AUTH_STATE_DIR: first.stateDir,
+        OH_CANVAS_FIRST_MEMBER: `github:${ROSA.id}`,
+      },
+      { fetchImpl: lookupsOff },
+    );
+    await hosts.pop()!.close();
+    const host = await startHost(
+      { OH_CANVAS_AUTH_STATE_DIR: first.stateDir },
+      {
+        fetchImpl: (input, init) =>
+          timesOut(String(input))
+            ? Promise.reject(
+                new DOMException("The operation timed out.", "TimeoutError"),
+              )
+            : fetch(input, init),
+      },
+    );
+    const engel = await signedInWriter(host);
+
+    await vi.waitFor(async () => {
+      const { members } = await (await engel.get("/auth/members")).json();
+      const names = members.map(
+        (m: { display_name: string }) => m.display_name,
+      );
+      expect(names).toContain("github:1000");
+      expect(
+        members.find(
+          (m: { display_name: string }) => m.display_name === "Rosa",
+        ),
+      ).toMatchObject({ signed_in: false, last_seen: null });
+    });
   });
 
   it("signs a member out everywhere and keeps a write log of who changed what", async () => {
@@ -856,17 +947,49 @@ describe("members", () => {
 });
 
 describe("guest", () => {
-  it("is off unless the flag is on", async () => {
+  it("is a listed member that starts off and a write member turns on and off", async () => {
     const host = await startHost();
-    const page = await (await fetch(`${host.origin}/auth/sign-in`)).text();
+    const engel = await signedInWriter(host);
+    const signInPage = async () =>
+      (await fetch(`${host.origin}/auth/sign-in`)).text();
+    const config = async () =>
+      (await (await fetch(`${host.origin}/auth/config`)).json()).guest;
 
+    const listed = (await (await engel.get("/auth/members")).json()).members;
+    const whileOff = await browser(host).post("/auth/guest", {});
+    const offPage = await signInPage();
+    const offConfig = await config();
+
+    await turnGuestOn(engel);
+    const guest = browser(host);
+    const signIn = await guest.post("/auth/guest", {});
+    const onPage = await signInPage();
+    const onConfig = await config();
+
+    const off = await engel.patch("/auth/members/guest", {
+      status: "disabled",
+    });
+
+    expect(listed.find((m: { id: string }) => m.id === "guest")).toMatchObject({
+      display_name: "Guest",
+      role: "read",
+      status: "disabled",
+      is_guest: true,
+    });
+    expect([whileOff.status, offConfig]).toEqual([404, false]);
+    expect(offPage).not.toContain("data-guest");
+    expect([signIn.status, onConfig]).toEqual([200, true]);
+    expect(onPage).toContain("data-guest");
+    expect(off.status).toBe(200);
+    // Turning Guest off ends every guest session at once.
+    expect((await guest.get("/auth/me")).status).toBe(401);
     expect((await browser(host).post("/auth/guest", {})).status).toBe(404);
-    expect(page).not.toContain("guest");
   });
 
   it("signs a visitor in as the read member Guest, whose role cannot be raised", async () => {
-    const host = await startHost({ OH_CANVAS_GUEST: "1" });
+    const host = await startHost();
     const engel = await signedInWriter(host);
+    await turnGuestOn(engel);
     const guest = browser(host);
 
     const response = await guest.post("/auth/guest", {
@@ -1002,10 +1125,11 @@ describe("automation gate", () => {
   });
 
   it("lets a read token read and refuses its writes; forwards allowed calls with the local key only", async () => {
-    const host = await startHost({ OH_CANVAS_GUEST: "1" });
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    await turnGuestOn(engel);
     const guest = browser(host);
     await guest.post("/auth/guest", {});
-    const engel = await signedInWriter(host);
     const readToken = (
       await (await guest.post("/auth/token", { audience: "automation" })).json()
     ).token;

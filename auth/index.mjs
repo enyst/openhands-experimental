@@ -34,7 +34,6 @@
  *   (client secrets)                   only in the OS keyring, never the
  *                                      environment: see secrets.mjs
  *   OH_CANVAS_FIRST_MEMBER             github:<id>, the first write member
- *   OH_CANVAS_GUEST=1                  offer "Look around as guest" (a read member)
  *   OH_CANVAS_AUTH_AUDIENCES           token audiences (default agent-server,automation)
  *   OH_CANVAS_AUTH_SIGNING_KEY         private P-384 JWK (else kept in the secret store)
  *   OH_CANVAS_AUTH_STATE_DIR           where members.sqlite and audit.jsonl live
@@ -143,6 +142,32 @@ export function safeReturnPath(value, fallback = "/") {
   }
 }
 
+/**
+ * Members added by GitHub ID (the first writer, or rows added by hand) show
+ * as "github:<id>" until they sign in. Ask GitHub once, at start, for their
+ * login, name and picture. Best effort, in the background: a failed lookup
+ * leaves that member as is, and a rate limit stops the pass until next start.
+ */
+async function fillGithubProfiles({ github, store, log }) {
+  if (!github) return;
+  for (const id of store.githubIdsWithoutLogin()) {
+    try {
+      const user = await github.lookupUserById(id);
+      if (user) {
+        store.recordGithubProfile(id, {
+          login: user.login,
+          name: user.name,
+          avatarUrl: user.avatar_url,
+        });
+      }
+    } catch (error) {
+      log(`GitHub profile lookup for member ${id} failed: ${error.message}`);
+      // GitHub's rate limit (403 or 429) would refuse the rest too.
+      if (error.status === 403 || error.status === 429) return;
+    }
+  }
+}
+
 function toIso(ms) {
   return ms === null || ms === undefined ? null : new Date(ms).toISOString();
 }
@@ -190,7 +215,6 @@ export function resolveAuthConfig({
     publicOrigin,
     secure: publicOrigin.startsWith("https://"),
     firstMemberId: firstMember?.[1],
-    guest: env.OH_CANVAS_GUEST?.trim() === "1",
     audiences,
     stateDir,
     homePath: `${base}/`,
@@ -278,16 +302,17 @@ export function createCanvasAuth({
     keyringMissing: missingKeyringReason({ env }),
     log,
   });
-  if (providers.size === 0 && !config.guest) {
+  const store = openMemberStore({ dir: config.stateDir, file: storeFile, now });
+  store.ensureGuest();
+  if (providers.size === 0 && !store.guestOn()) {
     log(
       "no GitHub or Google client is configured and guest is off, so nobody can sign in.",
     );
   }
-  const store = openMemberStore({ dir: config.stateDir, file: storeFile, now });
   if (config.firstMemberId && store.addFirstMember(config.firstMemberId)) {
     log("added the first GitHub writer.");
   }
-  store.syncGuest(config.guest);
+  fillGithubProfiles({ github: providers.get("github"), store, log });
   if (store.activeWriters() === 0) {
     log("there is no active write member yet; set OH_CANVAS_FIRST_MEMBER.");
   }
@@ -775,7 +800,7 @@ export function createCanvasAuth({
 
   async function guestSignIn(req, res) {
     const copy = pageCopy(pageLanguage(req.headers["accept-language"]));
-    if (!config.guest) throw new HttpError(404, "not_found", copy.guestOff);
+    if (!store.guestOn()) throw new HttpError(404, "not_found", copy.guestOff);
     if (limited("guest", req, GUEST_SIGN_INS_PER_WINDOW)) {
       throw new HttpError(429, "rate_limited", copy.rateLimited);
     }
@@ -819,7 +844,7 @@ export function createCanvasAuth({
             id: pr.id,
             label: pr.label,
           })),
-          guest: config.guest,
+          guest: store.guestOn(),
         }),
       );
       return;
@@ -840,7 +865,7 @@ export function createCanvasAuth({
     if (isGet && p === `${AUTH_PREFIX}/config`) {
       send(res, 200, {
         providers: [...providers.keys()],
-        guest: config.guest,
+        guest: store.guestOn(),
         issuer: config.publicOrigin,
         audiences: config.audiences,
       });
@@ -913,7 +938,7 @@ export function createCanvasAuth({
       const full = principal.role === WRITE;
       send(res, 200, {
         members: store
-          .listMembers({ includeGuest: config.guest })
+          .listMembers()
           .filter((m) => full || m.status === "active")
           .map((m) => memberView(m, { full })),
       });
