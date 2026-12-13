@@ -52,6 +52,7 @@ import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-e
 import { ErrorMessageBanner } from "./error-message-banner";
 import { ConnectionRecoveryNotice } from "./connection-recovery-notice";
 import { useCurrentMember } from "#/hooks/query/use-members";
+import { ReadOnlyMemberNote } from "./read-only-member-note";
 import { SkillInstallRestartBanner } from "./skill-install-restart-banner";
 import { ResolvedConversationBanner } from "./resolved-conversation-banner";
 import { LlmNotConfiguredBanner } from "#/components/features/home/llm-not-configured-banner";
@@ -1003,17 +1004,11 @@ export function ChatInterface({
                 </p>
               </div>
             ) : isReadMember ? (
-              <div
-                data-testid="read-only-member-banner"
-                className="mx-1 px-4 py-3 rounded-lg bg-surface border border-border-subtle"
-              >
-                <p className="text-xs font-semibold text-foreground">
-                  {t(I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_TITLE)}
-                </p>
-                <p className="text-xs text-muted mt-0.5">
-                  {t(I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION)}
-                </p>
-              </div>
+              <ReadOnlyMemberNote
+                description={
+                  I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION
+                }
+              />
             ) : (
               <div className="relative">
                 <div className="pointer-events-none absolute inset-x-0 bottom-full mb-1 z-20">

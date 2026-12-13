@@ -49679,6 +49679,24 @@
     "ca": "Pots llegir aquesta conversa. Per enviar missatges cal accés d'escriptura.",
     "id": "Anda dapat membaca percakapan ini. Mengirim pesan memerlukan akses tulis."
   },
+  "HOME$READ_ONLY_MEMBER_DESCRIPTION": {
+    "en": "You can read conversations. Starting one needs write access.",
+    "ja": "会話を読むことができます。会話の開始には書き込みアクセスが必要です。",
+    "zh-CN": "您可以阅读对话。开始对话需要写入权限。",
+    "zh-TW": "您可以閱讀對話。開始對話需要寫入權限。",
+    "ko-KR": "대화를 읽을 수 있습니다. 대화를 시작하려면 쓰기 권한이 필요합니다.",
+    "no": "Du kan lese samtaler. Å starte en krever skrivetilgang.",
+    "it": "Puoi leggere le conversazioni. Per avviarne una serve l'accesso in scrittura.",
+    "pt": "Você pode ler conversas. Iniciar uma exige acesso de escrita.",
+    "es": "Puedes leer conversaciones. Iniciar una requiere acceso de escritura.",
+    "ar": "يمكنك قراءة المحادثات. يتطلب بدء محادثة صلاحية الكتابة.",
+    "fr": "Vous pouvez lire les conversations. En démarrer une nécessite un accès en écriture.",
+    "tr": "Konuşmaları okuyabilirsiniz. Yeni bir konuşma başlatmak için yazma erişimi gerekir.",
+    "de": "Sie können Unterhaltungen lesen. Zum Starten einer Unterhaltung ist Schreibzugriff nötig.",
+    "uk": "Ви можете читати розмови. Щоб почати розмову, потрібен доступ на запис.",
+    "ca": "Pots llegir converses. Per començar-ne una cal accés d'escriptura.",
+    "id": "Anda dapat membaca percakapan. Memulai percakapan memerlukan akses tulis."
+  },
   "MEMBERS$COLUMN_MEMBER": {
     "en": "Member",
     "ja": "メンバー",

@@ -62,6 +62,8 @@ import { OpenLauncherButton } from "./open-launcher-button";
 import { OpenWorkspaceDialog } from "./open-workspace-dialog";
 import { OpenRepositoryDialog } from "./open-repository-dialog";
 import { HomeGitControlBarPreview } from "./home-git-control-bar-preview";
+import { useCurrentMember } from "#/hooks/query/use-members";
+import { ReadOnlyMemberNote } from "#/components/features/chat/read-only-member-note";
 
 // How long a create may run before the "Creating conversation…" toast appears.
 const CREATING_TOAST_DELAY_MS = 600;
@@ -134,6 +136,10 @@ export function HomeChatLauncher() {
   // Block sending entirely when there's no usable LLM; the banner above the
   // launcher (rendered by the home route) explains it and offers setup.
   const llmBlocked = !isLlmConfigLoading && !isLlmConfigured;
+  // A read member (or Guest) sees the launcher greyed out with a note: the
+  // agent server refuses a new conversation or automation from them.
+  const { data: currentMember } = useCurrentMember();
+  const isReadMember = currentMember?.role === "read";
   const {
     images,
     files,
@@ -501,7 +507,12 @@ export function HomeChatLauncher() {
         </div>
 
         <div
-          className={cn("flex w-full justify-center", activeLaunch && "hidden")}
+          inert={isReadMember || undefined}
+          className={cn(
+            "flex w-full justify-center",
+            activeLaunch && "hidden",
+            isReadMember && "opacity-40",
+          )}
         >
           <HomeLauncherModeToggle
             mode={displayedLauncherMode}
@@ -509,7 +520,10 @@ export function HomeChatLauncher() {
           />
         </div>
 
-        <div className="w-full">
+        <div
+          inert={isReadMember || undefined}
+          className={cn("w-full", isReadMember && "opacity-40")}
+        >
           <CustomChatInput
             onSubmit={handleSubmitWithModelGuard}
             onFilesPaste={handleUpload}
@@ -541,10 +555,12 @@ export function HomeChatLauncher() {
         <div
           data-testid="home-composer-actions"
           aria-disabled={isAutomateMode}
+          inert={isReadMember || undefined}
           className={cn(
             "flex items-center justify-start gap-2",
             activeLaunch && "hidden",
-            isAutomateMode && "pointer-events-none opacity-40",
+            (isAutomateMode || isReadMember) &&
+              "pointer-events-none opacity-40",
           )}
         >
           {hasSelection ? (
@@ -590,6 +606,12 @@ export function HomeChatLauncher() {
             disabled={isCreating || isAutomateMode}
           />
         </div>
+
+        {isReadMember && !activeLaunch && (
+          <ReadOnlyMemberNote
+            description={I18nKey.HOME$READ_ONLY_MEMBER_DESCRIPTION}
+          />
+        )}
 
         <div
           className={cn(

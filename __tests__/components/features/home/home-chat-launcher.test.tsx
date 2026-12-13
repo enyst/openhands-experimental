@@ -6,6 +6,8 @@ import { resolve as resolvePath } from "node:path";
 import { compile } from "@tailwindcss/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MEMBERS_QUERY_KEYS } from "#/hooks/query/query-keys";
+import { I18nKey } from "#/i18n/declaration";
 import toast from "react-hot-toast";
 
 import { HomeChatLauncher } from "#/components/features/home/home-chat-launcher";
@@ -334,21 +336,17 @@ vi.mock("#/components/features/plugins/plugin-picker-modal", () => ({
   ),
 }));
 
-const renderLauncher = () =>
+const renderLauncher = (
+  client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  }),
+) =>
   render(<HomeChatLauncher />, {
     wrapper: ({ children }) => (
-      <QueryClientProvider
-        client={
-          new QueryClient({
-            defaultOptions: {
-              queries: { retry: false },
-              mutations: { retry: false },
-            },
-          })
-        }
-      >
-        {children}
-      </QueryClientProvider>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
   });
 
@@ -617,6 +615,32 @@ describe("HomeChatLauncher", () => {
     // The send is disabled, so the agent can't be handed a request it can't run.
     expect(screen.getByTestId("stub-chat-submit")).toBeDisabled();
     expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it("greys out the launcher for a read member, plugins included, with a read-only note", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    client.setQueryData(MEMBERS_QUERY_KEYS.currentMember, {
+      signInAvailable: true,
+      member: { id: "guest", display_name: "Guest", role: "read" },
+    });
+
+    renderLauncher(client);
+
+    // inert: shown, but no click or keyboard focus reaches any control.
+    expect(screen.getByTestId("home-composer-actions")).toHaveAttribute(
+      "inert",
+    );
+    expect(
+      screen.getByTestId("open-plugin-picker").closest("[inert]"),
+    ).not.toBeNull();
+    expect(
+      screen.getByTestId("stub-chat-submit").closest("[inert]"),
+    ).not.toBeNull();
+    expect(screen.getByTestId("read-only-member-banner")).toHaveTextContent(
+      I18nKey.HOME$READ_ONLY_MEMBER_DESCRIPTION,
+    );
   });
 
   it("passes the picked workspace path as working_dir on a local backend", async () => {
@@ -1452,7 +1476,9 @@ describe("HomeChatLauncher", () => {
     ).toBe(true);
 
     // Return to the composer from the failed-launch view and retry.
-    await user.click(await screen.findByRole("button", { name: "BUTTON$EDIT" }));
+    await user.click(
+      await screen.findByRole("button", { name: "BUTTON$EDIT" }),
+    );
     await user.click(screen.getByTestId("stub-chat-submit"));
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2));
     expect(createSpy.mock.lastCall?.[0]).toMatchObject({
