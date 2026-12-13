@@ -25,11 +25,12 @@ import type { MemberSession } from "./members-service/members-service.types";
 export const MEMBER_SIGN_IN_PATH = "/auth/sign-in";
 
 /**
- * - `member`: someone is signed in; backend calls carry their role.
+ * - `writer` / `reader`: a member is signed in with that role (Guest is a
+ *   reader); backend calls carry it.
  * - `signed_out`: this host has member sign-in and nobody is signed in.
  * - `unavailable`: no member sign-in here (key-only or local mode).
  */
-export type MemberSignIn = "member" | "signed_out" | "unavailable";
+export type MemberSignIn = "writer" | "reader" | "signed_out" | "unavailable";
 
 export async function getMemberSignIn(): Promise<MemberSignIn> {
   let session: MemberSession;
@@ -42,7 +43,7 @@ export async function getMemberSignIn(): Promise<MemberSignIn> {
   if (!session.signInAvailable) return "unavailable";
   if (!session.member) return "signed_out";
   registerMemberBackend();
-  return "member";
+  return session.member.role === "write" ? "writer" : "reader";
 }
 
 /**
