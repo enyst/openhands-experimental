@@ -34,10 +34,13 @@ import {
   shouldUseMainAppCookieAuth,
 } from "#/api/main-app-auth";
 import {
-  getMemberSignIn,
   isMemberHostBackend,
   redirectToMemberSignIn,
 } from "#/api/member-sign-in";
+import {
+  useIsReadMember,
+  useMemberSignIn,
+} from "#/hooks/query/use-member-sign-in";
 import {
   getEffectiveLocalBackend,
   isNoBackend,
@@ -395,18 +398,12 @@ export default function App() {
   // a key was saved before members were turned on: a member's page drops it.
   const memberSignInApplies =
     bakedKeyMissing && !isActiveCloudBackend && !isActiveMarsSession;
-  const memberSignIn = useQuery({
-    queryKey: QUERY_KEYS.MEMBER_SIGN_IN,
-    queryFn: getMemberSignIn,
-    enabled: memberSignInApplies,
-    retry: false,
-    staleTime: 1000 * 60 * 5,
-    meta: { disableToast: true },
-  });
+  const memberSignIn = useMemberSignIn(memberSignInApplies);
   const waitingForMemberSignIn =
     memberSignInApplies && memberSignIn.isPending && !memberSignIn.isError;
   const isSignedInMember =
-    memberSignInApplies && memberSignIn.data === "member";
+    memberSignInApplies &&
+    (memberSignIn.data === "writer" || memberSignIn.data === "reader");
   // Member handling covers this host's own agent-server only; another
   // backend the member picked keeps its own key and recovery screens.
   const onMemberHostBackend =
@@ -455,11 +452,12 @@ export default function App() {
   // active backend really is the locked Cloud host, so the stale-flag bypass
   // concerns above don't apply here.)
   const shouldCheckMainAppAuth = shouldUseMainAppCookieAuth();
+  const isReadMember = useIsReadMember();
   const showFirstRunOnboarding = isLockedToCloud
     ? !shouldCheckMainAppAuth &&
       (!isActiveLockedCloudBackend ||
         (lockedCloudAuthMode !== "cookie" && !onboardingCompleted))
-    : !onboardingCompleted;
+    : !onboardingCompleted && !isReadMember;
   const mainAppAuth = useQuery({
     queryKey: QUERY_KEYS.MAIN_APP_COOKIE_AUTH,
     queryFn: authenticateWithMainAppCookie,
