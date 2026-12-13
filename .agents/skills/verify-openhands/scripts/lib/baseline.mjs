@@ -4,7 +4,7 @@
 // A pass reads it as BASE; a pass that changes the map rewrites the SHA and
 // date to its TARGET in its PR, and merging the PR accepts the new baseline.
 const LINE =
-  /^Maintenance baseline: main@([0-9a-f]{7,40}) \((\d{4}-\d{2}-\d{2})\)(.*)$/m;
+  /^Maintenance baseline: main@([0-9a-f]{7,40}|[0-9a-f]{64}) \((\d{4}-\d{2}-\d{2})\)(.*)$/m;
 
 /** Every line that starts like the baseline line, well-formed or not. */
 export function baselineLines(indexText) {
@@ -19,8 +19,10 @@ export function parseBaseline(indexText) {
 
 /** The index text with the baseline line moved to `sha` and `date`. */
 export function withBaseline(indexText, sha, date) {
-  if (!/^[0-9a-f]{40}$/.test(sha))
-    throw new Error(`baseline sha must be a full 40-hex SHA, got ${sha}`);
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha))
+    throw new Error(
+      `baseline sha must be a full 40- or 64-hex SHA, got ${sha}`,
+    );
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
     throw new Error(`baseline date must be YYYY-MM-DD, got ${date}`);
   if (!LINE.test(indexText))
