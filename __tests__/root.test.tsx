@@ -968,6 +968,53 @@ describe("App root agent-server availability guard", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("lets a read member straight in on a fresh browser, with no onboarding", async () => {
+      publicModeWithoutKey();
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: {
+              id: "guest",
+              display_name: "Guest",
+              role: "read",
+              is_guest: true,
+            },
+          }),
+        ),
+      );
+
+      await renderApp(["/"]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
+      });
+      expect(
+        screen.queryByTestId("first-run-onboarding-screen"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("still onboards a write member on a fresh browser", async () => {
+      publicModeWithoutKey();
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: { id: "m1", display_name: "Rosa", role: "write" },
+          }),
+        ),
+      );
+
+      await renderApp(["/"]);
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId("first-run-onboarding-screen"),
+        ).toBeInTheDocument();
+      });
+      expect(screen.queryByTestId("app-outlet")).not.toBeInTheDocument();
+    });
+
     it("sends a signed-out visitor to member sign-in", async () => {
       publicModeWithoutKey();
       const assign = vi.fn();
