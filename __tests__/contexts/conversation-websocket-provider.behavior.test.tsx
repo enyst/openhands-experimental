@@ -683,6 +683,34 @@ describe("Conversation websocket behavior", () => {
     ).toEqual({ "conv-planning": "running" });
   });
 
+  it("fails this conversation's sending bubbles when the server rejects a sent message", () => {
+    const store = useOptimisticUserMessageStore.getState();
+    const rejectedId = store.enqueuePendingMessage({
+      conversationId: "conv-main",
+      text: "hello",
+    });
+    const otherId = store.enqueuePendingMessage({
+      conversationId: "conv-other",
+      text: "hello",
+    });
+    renderProvider();
+
+    dispatchMainFrame({
+      type: "error",
+      code: "Forbidden",
+      detail: "This needs write access",
+    });
+
+    expect(useOptimisticUserMessageStore.getState().pendingMessages).toEqual([
+      expect.objectContaining({
+        id: rejectedId,
+        status: "error",
+        errorMessage: "This needs write access",
+      }),
+      expect.objectContaining({ id: otherId, status: "sending" }),
+    ]);
+  });
+
   it("retains a newer failed identical prompt when old history reloads", () => {
     const oldDeliveredMessage = makeMessageEvent("01", "user", ["continue"]);
     useEventStore.getState().clearEventsForConversation("conv-main");
@@ -1529,6 +1557,24 @@ describe("Conversation websocket behavior", () => {
       contextCapture.current?.sendMessage(makeSendRequest("retry")),
     ).rejects.toThrow("queue broke");
     expect(useErrorMessageStore.getState().errorMessage).toBe("queue broke");
+  });
+
+  it("shows the server's detail, not the transport text, when an HTTP send is refused", async () => {
+    const refusal = new HttpError(
+      403,
+      "",
+      { detail: "This needs write access" },
+      'HTTP request failed (403 ): {"detail":"This needs write access"}',
+    );
+    socketCapture.queueMessage.mockRejectedValueOnce(refusal);
+    renderProvider();
+
+    await expect(
+      contextCapture.current?.sendMessage(makeSendRequest("hey")),
+    ).rejects.toBe(refusal);
+    expect(useErrorMessageStore.getState().errorMessage).toBe(
+      "This needs write access",
+    );
   });
 
   it("uses a safe error for non-Error queue failures", async () => {

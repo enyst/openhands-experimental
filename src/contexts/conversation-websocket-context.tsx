@@ -74,6 +74,7 @@ import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { useConversationStore } from "#/stores/conversation-store";
 import { trackError } from "#/utils/error-handler";
+import { getApiErrorMessage } from "#/utils/api-error-message";
 import { buildUsageBreakdown } from "#/utils/conversation-metrics";
 import { getUnreadableEventFileReason } from "#/utils/unreadable-event-file-error";
 import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
@@ -215,6 +216,8 @@ const routeSessionFrame = (
   replayThroughSeq: number | null,
   onSync: (throughSeq: number | null) => void,
   slotMeta: { isFromPlanningAgent?: boolean } = {},
+  /** Conversation whose "Sending…" bubbles a rejected send fails. */
+  pendingConversationId?: string,
 ): { event: unknown; isReplay: boolean; isTransient: boolean } | null => {
   const frame: SessionFrame | null = asSessionFrame(raw);
   if (!frame) {
@@ -256,6 +259,23 @@ const routeSessionFrame = (
       useErrorMessageStore
         .getState()
         .setErrorMessage(frame.detail, "conversation", frame.code);
+      // The rejected frame was a message we sent, so its bubble will never
+      // be echoed: fail it now (a late echo still settles an errored one).
+      if (pendingConversationId) {
+        const pending = useOptimisticUserMessageStore.getState();
+        pending.pendingMessages
+          .filter(
+            (message) =>
+              message.status === "sending" &&
+              matchesPendingConversationId(
+                pendingConversationId,
+                message.conversationId,
+              ),
+          )
+          .forEach((message) =>
+            pending.markPendingMessageError(message.id, frame.detail),
+          );
+      }
       return null;
     default:
       return null;
@@ -812,6 +832,8 @@ export function ConversationWebSocketProvider({
                 : null,
             );
           },
+          {},
+          conversationId,
         );
         if (!routed) return;
         const { event, isReplay, isTransient } = routed;
@@ -1098,6 +1120,7 @@ export function ConversationWebSocketProvider({
             planningReplayOwnsStatusRef.current = false;
           },
           { isFromPlanningAgent: true },
+          conversationId,
         );
         if (!routed) return;
         const { event, isReplay, isTransient } = routed;
@@ -1655,11 +1678,9 @@ export function ConversationWebSocketProvider({
           // Return queued: true so the caller knows the socket did not carry it
           return { queued: true };
         } catch (error) {
-          const errorMessage =
-            error instanceof Error
-              ? error.message
-              : "Failed to queue message for delivery";
-          setErrorMessage(errorMessage);
+          setErrorMessage(
+            getApiErrorMessage(error, "Failed to queue message for delivery"),
+          );
           throw error;
         }
       }

@@ -61,6 +61,7 @@ import { NO_BACKEND } from "#/api/backend-registry/active-store";
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { I18nKey } from "#/i18n/declaration";
 import EventService from "#/api/event-service/event-service.api";
+import { MEMBERS_QUERY_KEYS } from "#/hooks/query/query-keys";
 
 const mockSend = vi.fn();
 vi.mock("#/hooks/use-send-message", () => ({
@@ -972,6 +973,20 @@ describe("ChatInterface - Pending message queue", () => {
       banner.compareDocumentPosition(screen.getByTestId("chat-input")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("shows a read member a read-only note in place of the composer", () => {
+    queryClient.setQueryData(MEMBERS_QUERY_KEYS.currentMember, {
+      signInAvailable: true,
+      member: { id: "guest", display_name: "Guest", role: "read" },
+    });
+
+    renderInterface();
+
+    expect(screen.getByTestId("read-only-member-banner")).toHaveTextContent(
+      I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION,
+    );
+    expect(screen.queryByTestId("chat-input")).not.toBeInTheDocument();
   });
 
   it("does not show the resolved banner on an archived conversation", () => {

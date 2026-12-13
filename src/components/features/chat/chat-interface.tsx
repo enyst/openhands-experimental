@@ -51,6 +51,7 @@ import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { ErrorMessageBanner } from "./error-message-banner";
 import { ConnectionRecoveryNotice } from "./connection-recovery-notice";
+import { useCurrentMember } from "#/hooks/query/use-members";
 import { SkillInstallRestartBanner } from "./skill-install-restart-banner";
 import { ResolvedConversationBanner } from "./resolved-conversation-banner";
 import { LlmNotConfiguredBanner } from "#/components/features/home/llm-not-configured-banner";
@@ -201,6 +202,10 @@ export function ChatInterface({
   const { data: activeConversation } = useActiveConversation();
   const sandboxStatus = activeConversation?.sandbox_status ?? null;
   const isArchivedConversation = useIsArchivedConversation();
+  // A read member (or Guest) can follow a conversation but not send to it:
+  // the agent server refuses every send, so say so in place of the input.
+  const { data: currentMember } = useCurrentMember();
+  const isReadMember = currentMember?.role === "read";
   // A conversation of an archived project says so, in place of the
   // sandbox notice: its project is why it is read-only.
   const { data: conversationProject } = useProject(useConversationProjectId());
@@ -953,13 +958,15 @@ export function ChatInterface({
               />
             )}
 
-            {llmBlocked && !isArchivedConversation && (
+            {llmBlocked && !isArchivedConversation && !isReadMember && (
               <LlmNotConfiguredBanner />
             )}
 
             {!isArchivedConversation && <ResolvedConversationBanner />}
 
-            {!isArchivedConversation && !hasPendingUserMessages ? (
+            {!isArchivedConversation &&
+            !isReadMember &&
+            !hasPendingUserMessages ? (
               <SuggestedReplies
                 conversationId={conversationId ?? undefined}
                 lastEventId={allConversationEvents.at(-1)?.id}
@@ -993,6 +1000,18 @@ export function ChatInterface({
                   {sandboxStatus === "ERROR"
                     ? t(I18nKey.CHAT_INTERFACE$ERROR_SANDBOX_DESCRIPTION)
                     : t(I18nKey.CHAT_INTERFACE$ARCHIVED_SANDBOX_DESCRIPTION)}
+                </p>
+              </div>
+            ) : isReadMember ? (
+              <div
+                data-testid="read-only-member-banner"
+                className="mx-1 px-4 py-3 rounded-lg bg-surface border border-border-subtle"
+              >
+                <p className="text-xs font-semibold text-foreground">
+                  {t(I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_TITLE)}
+                </p>
+                <p className="text-xs text-muted mt-0.5">
+                  {t(I18nKey.CHAT_INTERFACE$READ_ONLY_MEMBER_DESCRIPTION)}
                 </p>
               </div>
             ) : (
