@@ -110,6 +110,7 @@ async function startHost(
     keyring = keyringWithSecrets(),
     secretStore = createMemoryStore(),
     log = () => {},
+    fetchImpl = globalThis.fetch,
   }: {
     keyring?: ReturnType<typeof createTestKeyring>["keyring"] | null;
     secretStore?: {
@@ -118,6 +119,7 @@ async function startHost(
       isPersistent: boolean;
     };
     log?: (m: string) => void;
+    fetchImpl?: typeof fetch;
   } = {},
 ): Promise<Host> {
   const stateDir =
@@ -177,6 +179,7 @@ async function startHost(
     secretStore,
     keyring,
     log,
+    fetchImpl,
   });
   const host: Host = {
     origin: `http://127.0.0.1:${port}`,
@@ -846,6 +849,54 @@ describe("members", () => {
           },
         ],
       });
+    });
+  });
+
+  it("goes on to the next member when one GitHub lookup times out", async () => {
+    standIn.addGitHubUser(ROSA);
+    // The store lists "1000" before "4242", so the timeout comes first.
+    const timesOut = (url: string) => url.endsWith("/api/user/1000");
+    const lookupsOff: typeof fetch = (input, init) =>
+      /\/api\/user\/\d+$/.test(String(input))
+        ? Promise.reject(new Error("offline"))
+        : fetch(input, init);
+    const first = await startHost(
+      { OH_CANVAS_FIRST_MEMBER: "github:1000" },
+      { fetchImpl: lookupsOff },
+    );
+    await hosts.pop()!.close();
+    await startHost(
+      {
+        OH_CANVAS_AUTH_STATE_DIR: first.stateDir,
+        OH_CANVAS_FIRST_MEMBER: `github:${ROSA.id}`,
+      },
+      { fetchImpl: lookupsOff },
+    );
+    await hosts.pop()!.close();
+    const host = await startHost(
+      { OH_CANVAS_AUTH_STATE_DIR: first.stateDir },
+      {
+        fetchImpl: (input, init) =>
+          timesOut(String(input))
+            ? Promise.reject(
+                new DOMException("The operation timed out.", "TimeoutError"),
+              )
+            : fetch(input, init),
+      },
+    );
+    const engel = await signedInWriter(host);
+
+    await vi.waitFor(async () => {
+      const { members } = await (await engel.get("/auth/members")).json();
+      const names = members.map(
+        (m: { display_name: string }) => m.display_name,
+      );
+      expect(names).toContain("github:1000");
+      expect(
+        members.find(
+          (m: { display_name: string }) => m.display_name === "Rosa",
+        ),
+      ).toMatchObject({ signed_in: false, last_seen: null });
     });
   });
 

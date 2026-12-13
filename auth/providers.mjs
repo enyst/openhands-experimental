@@ -149,7 +149,10 @@ export function createGitHubProvider({
     });
     if (response.status === 404) return null;
     if (!response.ok) {
-      throw new ProviderError(`GitHub user lookup answered ${response.status}`);
+      throw Object.assign(
+        new ProviderError(`GitHub user lookup answered ${response.status}`),
+        { status: response.status },
+      );
     }
     const user = await response.json();
     if (!Number.isSafeInteger(user?.id)) return null;

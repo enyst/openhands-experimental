@@ -145,7 +145,8 @@ export function safeReturnPath(value, fallback = "/") {
 /**
  * Members added by GitHub ID (the first writer, or rows added by hand) show
  * as "github:<id>" until they sign in. Ask GitHub once, at start, for their
- * login, name and picture. Best effort, in the background.
+ * login, name and picture. Best effort, in the background: a failed lookup
+ * leaves that member as is, and a rate limit stops the pass until next start.
  */
 async function fillGithubProfiles({ github, store, log }) {
   if (!github) return;
@@ -161,7 +162,8 @@ async function fillGithubProfiles({ github, store, log }) {
       }
     } catch (error) {
       log(`GitHub profile lookup for member ${id} failed: ${error.message}`);
-      return;
+      // GitHub's rate limit (403 or 429) would refuse the rest too.
+      if (error.status === 403 || error.status === 429) return;
     }
   }
 }
