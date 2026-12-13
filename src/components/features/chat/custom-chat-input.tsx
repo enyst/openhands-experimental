@@ -234,11 +234,8 @@ export function CustomChatInput({
           showButton={showButton}
           buttonClassName={buttonClassName}
           chatInputRef={chatInputRef}
-          placeholder={
-            ghost
-              ? `${HELPER_MARK} ${ghost}   ${t(I18nKey.INTELLIGENT_UI$TAB_TO_USE)}`
-              : placeholder
-          }
+          placeholder={ghost ? `${HELPER_MARK} ${ghost}` : placeholder}
+          tabHint={ghost ? t(I18nKey.INTELLIGENT_UI$TAB_TO_USE) : undefined}
           handleFileIconClick={handleFileIconClick}
           handleSubmit={handleSubmitAndSync}
           onDragOver={handleDragOver}
