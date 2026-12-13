@@ -142,6 +142,32 @@ export function safeReturnPath(value, fallback = "/") {
   }
 }
 
+/**
+ * Members added by GitHub ID (the first writer, or rows added by hand) show
+ * as "github:<id>" until they sign in. Ask GitHub once, at start, for their
+ * login, name and picture. Best effort, in the background: a failed lookup
+ * leaves that member as is, and a rate limit stops the pass until next start.
+ */
+async function fillGithubProfiles({ github, store, log }) {
+  if (!github) return;
+  for (const id of store.githubIdsWithoutLogin()) {
+    try {
+      const user = await github.lookupUserById(id);
+      if (user) {
+        store.recordGithubProfile(id, {
+          login: user.login,
+          name: user.name,
+          avatarUrl: user.avatar_url,
+        });
+      }
+    } catch (error) {
+      log(`GitHub profile lookup for member ${id} failed: ${error.message}`);
+      // GitHub's rate limit (403 or 429) would refuse the rest too.
+      if (error.status === 403 || error.status === 429) return;
+    }
+  }
+}
+
 function toIso(ms) {
   return ms === null || ms === undefined ? null : new Date(ms).toISOString();
 }
@@ -286,6 +312,7 @@ export function createCanvasAuth({
   if (config.firstMemberId && store.addFirstMember(config.firstMemberId)) {
     log("added the first GitHub writer.");
   }
+  fillGithubProfiles({ github: providers.get("github"), store, log });
   if (store.activeWriters() === 0) {
     log("there is no active write member yet; set OH_CANVAS_FIRST_MEMBER.");
   }
