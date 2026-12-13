@@ -61,8 +61,7 @@ import { NO_BACKEND } from "#/api/backend-registry/active-store";
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { I18nKey } from "#/i18n/declaration";
 import EventService from "#/api/event-service/event-service.api";
-import { MEMBERS_QUERY_KEYS } from "#/hooks/query/query-keys";
-import { membersService } from "#/api/members-service/members-service.api";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 
 const mockSend = vi.fn();
 vi.mock("#/hooks/use-send-message", () => ({
@@ -983,14 +982,9 @@ describe("ChatInterface - Pending message queue", () => {
     ).toBeTruthy();
   });
 
-  const readMember = {
-    signInAvailable: true,
-    member: { id: "guest", display_name: "Guest", role: "read" },
-  };
-
   it("shows a read member a read-only note in place of the composer", () => {
     memberHost.value = true;
-    queryClient.setQueryData(MEMBERS_QUERY_KEYS.currentMember, readMember);
+    queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, "reader");
 
     renderInterface();
 
@@ -1001,7 +995,7 @@ describe("ChatInterface - Pending message queue", () => {
   });
 
   it("keeps the composer for a read member on another backend", () => {
-    queryClient.setQueryData(MEMBERS_QUERY_KEYS.currentMember, readMember);
+    queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, "reader");
 
     renderInterface();
 
@@ -1009,28 +1003,6 @@ describe("ChatInterface - Pending message queue", () => {
       screen.queryByTestId("read-only-member-banner"),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).toBeInTheDocument();
-  });
-
-  it("holds the composer while the member lookup is pending", async () => {
-    memberHost.value = true;
-    let answer: (session: typeof readMember) => void = () => {};
-    vi.spyOn(membersService, "getMemberSession").mockReturnValue(
-      new Promise((resolve) => {
-        answer = resolve as typeof answer;
-      }),
-    );
-
-    renderInterface();
-
-    expect(screen.getByTestId("chat-input")).toHaveAttribute(
-      "contenteditable",
-      "false",
-    );
-    answer(readMember);
-    expect(
-      await screen.findByTestId("read-only-member-banner"),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("chat-input")).not.toBeInTheDocument();
   });
 
   it("does not show the resolved banner on an archived conversation", () => {

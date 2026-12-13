@@ -3,8 +3,6 @@ import {
   isAuthRefusal,
   membersService,
 } from "#/api/members-service/members-service.api";
-import { isMemberHostBackend } from "#/api/member-sign-in";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import { MEMBERS_QUERY_KEYS } from "./query-keys";
 
 const memberSessionQuery = {
@@ -33,21 +31,6 @@ export const useMemberSession = ({
  */
 export const useCurrentMember = () =>
   useQuery({ ...memberSessionQuery, select: (session) => session.member });
-
-/**
- * Whether the signed-in member is a reader (or Guest) on this host's own
- * agent-server, where the role applies: it refuses their sends and new
- * conversations. Another backend they added keeps its own key. `isPending`
- * is true while the member lookup for this host is still out.
- */
-export function useReadMember(): { isReadMember: boolean; isPending: boolean } {
-  const onMemberHost = isMemberHostBackend(useActiveBackend().backend);
-  const currentMember = useCurrentMember();
-  return {
-    isReadMember: onMemberHost && currentMember.data?.role === "read",
-    isPending: onMemberHost && currentMember.isPending,
-  };
-}
 
 /**
  * A member-data query that, when the host refuses it (the session ended, or

@@ -62,7 +62,7 @@ import { OpenLauncherButton } from "./open-launcher-button";
 import { OpenWorkspaceDialog } from "./open-workspace-dialog";
 import { OpenRepositoryDialog } from "./open-repository-dialog";
 import { HomeGitControlBarPreview } from "./home-git-control-bar-preview";
-import { useReadMember } from "#/hooks/query/use-members";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { ReadOnlyMemberNote } from "#/components/features/chat/read-only-member-note";
 
 // How long a create may run before the "Creating conversation…" toast appears.
@@ -138,7 +138,7 @@ export function HomeChatLauncher() {
   const llmBlocked = !isLlmConfigLoading && !isLlmConfigured;
   // A read member (or Guest) sees the launcher greyed out with a note: the
   // agent server refuses a new conversation or automation from them.
-  const { isReadMember } = useReadMember();
+  const isReadMember = useIsReadMember();
   const {
     images,
     files,

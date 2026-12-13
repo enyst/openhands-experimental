@@ -6,7 +6,7 @@ import { resolve as resolvePath } from "node:path";
 import { compile } from "@tailwindcss/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MEMBERS_QUERY_KEYS } from "#/hooks/query/query-keys";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 import { I18nKey } from "#/i18n/declaration";
 import toast from "react-hot-toast";
 
@@ -622,10 +622,7 @@ describe("HomeChatLauncher", () => {
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, staleTime: Infinity } },
       });
-      client.setQueryData(MEMBERS_QUERY_KEYS.currentMember, {
-        signInAvailable: true,
-        member: { id: "guest", display_name: "Guest", role: "read" },
-      });
+      client.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, "reader");
       return client;
     };
     // The member backend: this page's own agent-server, keyless.
