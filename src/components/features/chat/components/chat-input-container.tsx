@@ -22,6 +22,7 @@ interface ChatInputContainerProps {
   buttonClassName: string;
   chatInputRef: React.RefObject<HTMLDivElement | null>;
   placeholder?: string;
+  tabHint?: string;
   handleFileIconClick: (isDisabled: boolean) => void;
   handleSubmit: () => void;
   onDragOver: (e: React.DragEvent, isDisabled: boolean) => void;
@@ -53,6 +54,7 @@ export function ChatInputContainer({
   buttonClassName,
   chatInputRef,
   placeholder,
+  tabHint,
   handleFileIconClick,
   handleSubmit,
   onDragOver,
@@ -114,6 +116,7 @@ export function ChatInputContainer({
           chatInputRef={chatInputRef}
           isNewConversationPending={isNewConversationPending}
           placeholder={placeholder}
+          tabHint={tabHint}
           onInput={onInput}
           onPaste={onPaste}
           onKeyDown={onKeyDown}
