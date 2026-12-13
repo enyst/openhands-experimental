@@ -131,32 +131,36 @@ export function createGitHubProvider({
      * Public profile of a GitHub login, for "is this who you mean?" before
      * an invite. Null when GitHub has no such user.
      */
-    async lookupUser(login) {
-      const response = await fetchImpl(
-        `${api}/users/${encodeURIComponent(login)}`,
-        {
-          headers: apiHeaders,
-          redirect: "error",
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        },
-      );
-      if (response.status === 404) return null;
-      if (!response.ok) {
-        throw new ProviderError(
-          `GitHub user lookup answered ${response.status}`,
-        );
-      }
-      const user = await response.json();
-      if (!Number.isSafeInteger(user?.id)) return null;
-      return {
-        id: String(user.id),
-        login: user.login,
-        name: user.name ?? null,
-        avatar_url: user.avatar_url ?? null,
-        html_url: user.html_url ?? `https://github.com/${user.login}`,
-      };
+    lookupUser(login) {
+      return publicUser(`users/${encodeURIComponent(login)}`);
+    },
+
+    /** The same public profile by numeric ID, for members who never signed in. */
+    lookupUserById(id) {
+      return publicUser(`user/${encodeURIComponent(id)}`);
     },
   };
+
+  async function publicUser(path) {
+    const response = await fetchImpl(`${api}/${path}`, {
+      headers: apiHeaders,
+      redirect: "error",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new ProviderError(`GitHub user lookup answered ${response.status}`);
+    }
+    const user = await response.json();
+    if (!Number.isSafeInteger(user?.id)) return null;
+    return {
+      id: String(user.id),
+      login: user.login,
+      name: user.name ?? null,
+      avatar_url: user.avatar_url ?? null,
+      html_url: user.html_url ?? `https://github.com/${user.login}`,
+    };
+  }
 }
 
 /**

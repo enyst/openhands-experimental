@@ -821,6 +821,34 @@ describe("members", () => {
     );
   });
 
+  it("shows a member who never signed in by their GitHub name, login and picture", async () => {
+    standIn.addGitHubUser(ROSA);
+    const first = await startHost({
+      OH_CANVAS_FIRST_MEMBER: `github:${ROSA.id}`,
+    });
+    await hosts.pop()!.close();
+    const host = await startHost({ OH_CANVAS_AUTH_STATE_DIR: first.stateDir });
+    const engel = await signedInWriter(host);
+
+    await vi.waitFor(async () => {
+      const { members } = await (await engel.get("/auth/members")).json();
+      expect(
+        members.find(
+          (m: { display_name: string }) => m.display_name === "Rosa",
+        ),
+      ).toMatchObject({
+        avatar_url: ROSA.avatar_url,
+        signed_in: false,
+        identities: [
+          {
+            display_login: "rosa",
+            profile_url: "https://github.com/rosa",
+          },
+        ],
+      });
+    });
+  });
+
   it("signs a member out everywhere and keeps a write log of who changed what", async () => {
     const host = await startHost();
     const engel = await signedInWriter(host);
