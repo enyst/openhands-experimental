@@ -4718,6 +4718,31 @@ function indexText() {
   return existsSync(path) ? readFileSync(path, "utf8") : "";
 }
 
+// Resolve in the verifier checkout. Git can prefer a named ref while only
+// warning that it is ambiguous. A hexadecimal baseline must identify the
+// commit object itself, including when a SHA-256 repo uses a legacy prefix.
+function resolveBaselineCommit(ref) {
+  const result = spawnSync(
+    "git",
+    [
+      "-c",
+      "core.warnAmbiguousRefs=true",
+      "rev-parse",
+      "--verify",
+      "--end-of-options",
+      `${ref}^{commit}`,
+    ],
+    { cwd: repoRoot, encoding: "utf8" },
+  );
+  if (result.status !== 0 || result.stderr) return null;
+  const sha = result.stdout.trim();
+  if (/^[0-9a-f]+$/i.test(ref)) {
+    if (!/^(?:[0-9a-f]{7,40}|[0-9a-f]{64})$/.test(ref)) return null;
+    if (git(["rev-parse", `--disambiguate=${ref}`]) !== sha) return null;
+  }
+  return sha;
+}
+
 // The recorded baseline, with where it stands relative to HEAD.
 // Two baseline lines (a merge kept both sides) are nobody's baseline.
 function assertOneBaselineLine(index) {
@@ -4737,27 +4762,24 @@ function baselineInfo() {
   assertOneBaselineLine(index);
   const recorded = parseBaseline(index);
   if (!recorded) return null;
-  let known = false;
+  const sha = resolveBaselineCommit(recorded.sha);
+  const known = Boolean(sha);
   let ancestorOfHead = false;
   let commitsSince;
   try {
-    execFileSync("git", ["cat-file", "-e", `${recorded.sha}^{commit}`], {
-      cwd: repoRoot,
-      stdio: "ignore",
-    });
-    known = true;
+    if (!sha) return { ...recorded, known, ancestorOfHead };
     ancestorOfHead =
-      spawnSync("git", ["merge-base", "--is-ancestor", recorded.sha, "HEAD"], {
+      spawnSync("git", ["merge-base", "--is-ancestor", sha, "HEAD"], {
         cwd: repoRoot,
       }).status === 0;
     if (ancestorOfHead)
       commitsSince = Number(
-        git(["rev-list", "--first-parent", "--count", `${recorded.sha}..HEAD`]),
+        git(["rev-list", "--first-parent", "--count", `${sha}..HEAD`]),
       );
   } catch {
     // Not in this clone (shallow, or a SHA from another branch).
   }
-  return { ...recorded, known, ancestorOfHead, commitsSince };
+  return { ...recorded, resolvedSha: sha, known, ancestorOfHead, commitsSince };
 }
 
 // Changed paths between two revisions (or from a file), mapped to families.
@@ -4789,11 +4811,29 @@ function mapAffected(flags) {
           "map affected needs --base REF [--target REF] or --paths FILE|-: the map index has no `Maintenance baseline:` line to start from",
           "control-openhands map affected --base origin/main",
         );
+      if (!resolveBaselineCommit(recorded.sha))
+        throw new CliError(
+          `${recorded.sha} is missing or ambiguous in this clone.`,
+          {
+            code: 3,
+            hint: "For a shallow clone, deepen it until the baseline is present.",
+          },
+        );
       base = recorded.sha;
       baseSource = "map index baseline";
     }
     const target =
       flags.target && flags.target !== true ? String(flags.target) : "HEAD";
+    if (
+      baseSource === "map index baseline" &&
+      spawnSync("git", ["merge-base", "--is-ancestor", base, target], {
+        cwd: repoRoot,
+      }).status !== 0
+    )
+      throw new CliError(`Cannot verify that ${base} is an ancestor of ${target}.`, {
+        code: 3,
+        hint: "Fetch the target and its history before using the recorded baseline.",
+      });
     try {
       changed = git(["diff", "--name-only", `${base}..${target}`])
         .split("\n")
@@ -4917,18 +4957,18 @@ async function cmdMap({ positional, flags }) {
           'control-openhands map baseline --set "$TARGET"',
         );
       const ref = String(flags.set);
-      let sha;
-      let date;
-      try {
-        sha = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
-        date = git(["show", "-s", "--format=%cs", sha]);
-      } catch {
-        throw new CliError(`${ref} is not a commit in this clone.`, {
-          code: 2,
-          hint: 'control-openhands map baseline --set "$TARGET" (a commit on main; fetch origin main first)',
-        });
+      const sha = resolveBaselineCommit(ref);
+      if (!sha) {
+        throw new CliError(
+          `${ref} does not uniquely identify a commit in this clone.`,
+          {
+            code: 2,
+            hint: 'control-openhands map baseline --set "$TARGET" (a commit on main; fetch origin main first)',
+          },
+        );
       }
-      const mainRef = ["origin/main", "main"].find(
+      const date = git(["show", "-s", "--format=%cs", sha]);
+      const mainRef = ["refs/remotes/origin/main", "refs/heads/main"].find(
         (r) =>
           spawnSync("git", ["rev-parse", "--verify", "--quiet", r], {
             cwd: repoRoot,
@@ -4946,8 +4986,8 @@ async function cmdMap({ positional, flags }) {
             hint: 'The line records main@<sha>: pass the frozen TARGET (control-openhands map baseline --set "$TARGET"), not the pass branch\'s HEAD. --force records it anyway.',
           });
       } else {
-        warning =
-          "Neither origin/main nor main is in this clone, so the commit could not be checked against main.";
+        warning = "Cannot verify ancestry without origin/main or main.";
+        if (!flags.force) throw new CliError(warning, { code: 2 });
       }
       const path = join(mapDir, "README.md");
       const index = indexText();

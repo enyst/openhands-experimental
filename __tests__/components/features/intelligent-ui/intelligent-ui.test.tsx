@@ -232,12 +232,15 @@ describe("Intelligent interface", () => {
     expect(input).toHaveAttribute("data-placeholder", PLACEHOLDER);
 
     rerender(view(true));
-    // Only the first reply shows; the key stands for "Tab to use" here.
+    // Only the first reply shows, then a ⇥ key; the words stay for screen
+    // readers (the key stands for "Tab to use" here).
     await waitFor(() =>
-      expect(input).toHaveAttribute(
-        "data-placeholder",
-        "✦ Ship it   INTELLIGENT_UI$TAB_TO_USE",
-      ),
+      expect(input).toHaveAttribute("data-placeholder", "✦ Ship it"),
+    );
+    expect(input).toHaveAttribute("data-tab-hint", "⇥");
+    expect(input).toHaveAttribute(
+      "aria-label",
+      "✦ Ship it. INTELLIGENT_UI$TAB_TO_USE",
     );
 
     input.focus();
@@ -254,6 +257,7 @@ describe("Intelligent interface", () => {
     await waitFor(() =>
       expect(input).toHaveAttribute("data-placeholder", PLACEHOLDER),
     );
+    expect(input).not.toHaveAttribute("data-tab-hint");
   });
 
   it("keeps the Plan prompt and tabs past the empty composer with a Helper reply available", async () => {
