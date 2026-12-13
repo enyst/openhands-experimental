@@ -150,6 +150,18 @@ export function startProviderStandIn({ port = 0, host = "127.0.0.1" } = {}) {
       json(res, 200, { ...user, html_url: `https://github.com/${user.login}` });
       return;
     }
+    const byId = /^\/github\/api\/user\/(\d+)$/.exec(p);
+    if (req.method === "GET" && byId) {
+      const user = [...githubUsers.values()].find(
+        (u) => String(u.id) === byId[1],
+      );
+      if (!user) {
+        json(res, 404, { message: "Not Found" });
+        return;
+      }
+      json(res, 200, { ...user, html_url: `https://github.com/${user.login}` });
+      return;
+    }
     // Google
     if (req.method === "GET" && p === "/google/o/oauth2/v2/auth") {
       authorize("google", url, res);

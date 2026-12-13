@@ -51,9 +51,7 @@ import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { ErrorMessageBanner } from "./error-message-banner";
 import { ConnectionRecoveryNotice } from "./connection-recovery-notice";
-import { useCurrentMember } from "#/hooks/query/use-members";
-import { isMemberHostBackend } from "#/api/member-sign-in";
-import { useActiveBackend } from "#/contexts/active-backend-context";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { SkillInstallRestartBanner } from "./skill-install-restart-banner";
 import { ResolvedConversationBanner } from "./resolved-conversation-banner";
 import { LlmNotConfiguredBanner } from "#/components/features/home/llm-not-configured-banner";
@@ -204,13 +202,9 @@ export function ChatInterface({
   const { data: activeConversation } = useActiveConversation();
   const sandboxStatus = activeConversation?.sandbox_status ?? null;
   const isArchivedConversation = useIsArchivedConversation();
-  // A read member (or Guest) can follow a conversation on this host's own
-  // agent-server but not send to it: it refuses every send, so say so in
-  // place of the input. Another backend keeps its own key and composer.
-  const onMemberHost = isMemberHostBackend(useActiveBackend().backend);
-  const currentMember = useCurrentMember();
-  const isReadMember = onMemberHost && currentMember.data?.role === "read";
-  const isMemberPending = onMemberHost && currentMember.isPending;
+  // A read member (or Guest) can follow a conversation but not send to it:
+  // the agent server refuses every send, so say so in place of the input.
+  const isReadMember = useIsReadMember();
   // A conversation of an archived project says so, in place of the
   // sandbox notice: its project is why it is read-only.
   const { data: conversationProject } = useProject(useConversationProjectId());
@@ -807,9 +801,7 @@ export function ChatInterface({
             if (isComposerDocked) onDockedComposerSubmit?.();
             return handleSendMessage(content, images, files);
           }}
-          disabled={
-            isTask || isNewConversationPending || llmBlocked || isMemberPending
-          }
+          disabled={isTask || isNewConversationPending || llmBlocked}
           hasStartedConversation={hasStartedConversation}
           showGitControlBar={showGitControlBar}
           placeholder={

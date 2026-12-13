@@ -249,6 +249,40 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       return describe(getMemberRow(memberId));
     },
 
+    /** GitHub IDs of members who have never signed in, so we know no login. */
+    githubIdsWithoutLogin: () =>
+      q(
+        "SELECT subject FROM identities WHERE provider = 'github' AND display_login IS NULL",
+      )
+        .all()
+        .map((row) => row.subject),
+
+    /**
+     * Show a never-signed-in member as GitHub knows them, in place of the
+     * "github:<id>" placeholder. Sign-in still refreshes these.
+     */
+    recordGithubProfile(subject, { login, name, avatarUrl }) {
+      transaction(() => {
+        const row = q(
+          `UPDATE identities SET display_login = ?
+           WHERE provider = 'github' AND subject = ? AND display_login IS NULL
+           RETURNING member_id`,
+        ).get(login, subject);
+        if (!row) return;
+        q(
+          `UPDATE members SET avatar_url = COALESCE(avatar_url, ?), updated_at = ?,
+           display_name = CASE WHEN display_name = ? THEN ? ELSE display_name END
+           WHERE id = ?`,
+        ).run(
+          avatarUrl ?? null,
+          now(),
+          `github:${subject}`,
+          name || login,
+          row.member_id,
+        );
+      });
+    },
+
     getMember: (id) => describe(getMemberRow(id)),
 
     /** Whether Guest is on: a status lookup only, for public requests. */
