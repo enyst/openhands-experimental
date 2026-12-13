@@ -2,9 +2,10 @@
 // They run with the rest of the suite (`npm test`), or alone:
 //   npx vitest run .agents/skills/verify-openhands
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -1365,7 +1366,7 @@ test("the maintenance baseline line is read and moved in place", () => {
   );
   assert.throws(
     () => withBaseline(index, "7cd6496", "2026-10-07"),
-    /full 40-hex SHA/,
+    /full 40- or 64-hex SHA/,
   );
   assert.throws(
     () => withBaseline("# Map\n", sha, "2026-10-07"),
@@ -1379,6 +1380,83 @@ test("the maintenance baseline line is read and moved in place", () => {
     /more than one `Maintenance baseline:` line/,
   );
 });
+
+for (const format of ["sha1", "sha256"]) {
+  test(`map baseline round-trips ${format} Git objects in its own checkout`, () => {
+    const repo = mkdtempSync(join(tmpdir(), "canvas-baseline-"));
+    const skill = join(repo, ".agents/skills/verify-openhands");
+    const index = join(skill, "references/feature-map/README.md");
+    const git = (...args) =>
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "user.name=Fixture",
+          "-c",
+          "user.email=fixture@example.invalid",
+          "-c",
+          "commit.gpgSign=false",
+          ...args,
+        ],
+        { cwd: repo, encoding: "utf8" },
+      ).trim();
+    const map = (...args) =>
+      spawnSync(
+        process.execPath,
+        [join(skill, "scripts/control-openhands.mjs"), "map", ...args],
+        { cwd: repo, encoding: "utf8" },
+      );
+    const run = (...args) => {
+      const result = map(...args);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      return JSON.parse(result.stdout);
+    };
+    try {
+      cpSync(dirname(here), skill, { recursive: true });
+      git("init", "-q", "-b", "main", `--object-format=${format}`);
+      git("commit", "-q", "--allow-empty", "-m", "import");
+      const base = git("rev-parse", "HEAD");
+      assert.equal(base.length, format === "sha1" ? 40 : 64);
+      writeFileSync(join(repo, "delta"), "next");
+      git("add", "delta");
+      git("commit", "-qm", "next");
+      const target = git("rev-parse", "HEAD");
+      git("update-ref", "refs/remotes/origin/main", target);
+      run("baseline", "--set", base);
+      assert.equal(run("baseline").baseline.sha, base);
+      assert.equal(run("affected", "--target", target).changed, 1);
+      const prefix = base.slice(0, format === "sha1" ? 12 : 40);
+      writeFileSync(index, readFileSync(index, "utf8").replace(base, prefix));
+      assert.equal(run("baseline").baseline.resolvedSha, base);
+      assert.equal(run("affected", "--target", base).changed, 0);
+      run("baseline", "--set", prefix);
+      assert.equal(run("baseline").baseline.sha, base);
+      git("switch", "-qc", "side");
+      git("commit", "-q", "--allow-empty", "-m", "side");
+      git("tag", "collision", base);
+      git("branch", "collision", target);
+      git("branch", "000000000000", target);
+      const before = readFileSync(index, "utf8");
+      for (const bad of [
+        "HEAD",
+        "collision",
+        "missing-ref",
+        "000000000000",
+        base.slice(0, 6),
+        "f".repeat(65),
+        format === "sha256" ? base.slice(0, 41) : base + "0",
+        "f".repeat(base.length),
+      ]) {
+        assert.equal(map("baseline", "--set", bad).status, 2, bad);
+        assert.equal(readFileSync(index, "utf8"), before);
+      }
+      writeFileSync(index, before.replace(base, git("rev-parse", "HEAD")));
+      assert.notEqual(map("affected", "--target", target).status, 0);
+    } finally {
+      rmSync(repo, { force: true, recursive: true });
+    }
+  });
+}
 
 test("map baseline reads the index line, and map affected starts from it by default", () => {
   const baseline = spawnSync(process.execPath, [cli, "map", "baseline"], {
@@ -1397,7 +1475,7 @@ test("map baseline reads the index line, and map affected starts from it by defa
     assert.equal(affected.status, 2, affected.stdout);
     assert.match(json.error, /Maintenance baseline/);
   } else {
-    assert.match(recorded.sha, /^[0-9a-f]{40}$/);
+    assert.match(recorded.sha, /^(?:[0-9a-f]{7,40}|[0-9a-f]{64})$/);
     assert.match(recorded.date, /^\d{4}-\d{2}-\d{2}$/);
     if (recorded.known) {
       assert.equal(affected.status, 0, affected.stdout);

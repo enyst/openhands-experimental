@@ -24,6 +24,8 @@ open PR:
   it; `map affected` starts there when no `--base` is given. Fetch `main`
   and freeze its full SHA as `TARGET`; deepen a shallow clone until `BASE` is
   present.
+- Compare the baseline reader’s `resolvedSha` with the full `TARGET` SHA.
+  An older map may record a unique prefix of that same commit.
 - A pass proposes `TARGET` as the next baseline in its PR
   (`control-openhands map baseline --set "$TARGET"` moves the line; the SHA
   must be on `main`) only when tier 2 finished: every family `map affected`
