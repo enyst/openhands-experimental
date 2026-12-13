@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@openhands/typescript-client";
 import { SidebarConversationList } from "#/components/features/sidebar/sidebar-conversation-list";
 import { NavigationProvider } from "#/context/navigation-context";
+import type { MemberSignIn } from "#/api/member-sign-in";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
 import {
   InboxService,
@@ -13,6 +15,14 @@ import {
   type InboxGroup,
   type InboxPage,
 } from "#/api/inbox-service/inbox-service.api";
+
+// The real `useIsReadMember` reads the sign-in the app's root asked for; the
+// tests answer whether the active backend is this host's own agent-server.
+const onMemberHost = vi.hoisted(() => ({ value: false }));
+vi.mock("#/api/member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/api/member-sign-in")>()),
+  isMemberHostBackend: () => onMemberHost.value,
+}));
 
 vi.mock("#/hooks/query/use-active-conversation", () => ({
   useActiveConversation: () => ({ data: undefined }),
@@ -111,14 +121,17 @@ function mockInbox(inboxOn = true) {
   vi.spyOn(InboxService, "reopenConversation").mockResolvedValue();
 }
 
-function renderSidebar(conversationId: string | null = null) {
+function renderSidebar(
+  conversationId: string | null = null,
+  signIn?: MemberSignIn,
+) {
   const path = conversationId ? `/conversations/${conversationId}` : "/";
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  if (signIn) queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, signIn);
   return render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <NavigationProvider
           value={{
@@ -141,6 +154,7 @@ describe("Sidebar inbox", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    onMemberHost.value = false;
     mockInbox();
   });
 
@@ -314,5 +328,59 @@ describe("Sidebar inbox", () => {
       "aria-current",
       "page",
     );
+  });
+  describe("on a host with member sign-in", () => {
+    beforeEach(() => {
+      onMemberHost.value = true;
+    });
+
+    it("lets a read member (Guest included) browse without Resolve or Reopen", async () => {
+      renderSidebar(null, "reader");
+      const needsYou = await group("needs_you");
+      expect(
+        await within(needsYou).findAllByTestId("inbox-conversation"),
+      ).toHaveLength(2);
+      const idle = await group("idle");
+      expect(
+        await within(idle).findAllByTestId("inbox-conversation"),
+      ).toHaveLength(20);
+      const resolved = await group("resolved");
+      await userEvent.click(
+        within(resolved).getByTestId("inbox-group-resolved-toggle"),
+      );
+      expect(
+        await within(resolved).findByTestId("inbox-conversation"),
+      ).toHaveTextContent("What is 2+2");
+
+      expect(screen.queryByTestId("inbox-resolve")).toBeNull();
+      expect(screen.queryByTestId("inbox-reopen")).toBeNull();
+      expect(InboxService.resolveConversation).not.toHaveBeenCalled();
+      expect(InboxService.reopenConversation).not.toHaveBeenCalled();
+    });
+
+    it("lets a write member resolve and reopen the same conversations", async () => {
+      renderSidebar(null, "writer");
+      const idle = await group("idle");
+      const first = (
+        await within(idle).findAllByTestId("inbox-conversation")
+      )[0];
+      await userEvent.click(within(first).getByTestId("inbox-resolve"));
+      expect(InboxService.resolveConversation).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "local" }),
+        IDLE[0].conversation_id,
+      );
+
+      const resolved = await group("resolved");
+      await userEvent.click(
+        within(resolved).getByTestId("inbox-group-resolved-toggle"),
+      );
+      await userEvent.click(
+        await within(resolved).findByTestId("inbox-reopen"),
+      );
+      expect(InboxService.reopenConversation).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "local" }),
+        RESOLVED.conversation_id,
+      );
+    });
   });
 });

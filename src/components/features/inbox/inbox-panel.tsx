@@ -14,6 +14,7 @@ import {
   useInboxGroup,
   useSetInboxResolved,
 } from "#/hooks/query/use-inbox";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { useBackendScopedPath } from "#/hooks/use-backend-scoped-path";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { useConversationDisplayTitleState } from "#/hooks/use-conversation-display-title";
@@ -76,13 +77,16 @@ function InboxRow({
   const setResolved = useSetInboxResolved();
   const id = idKey(conversation.conversation_id);
   const resolved = conversation.attention === "resolved";
+  // A read member (Guest included) browses the inbox but cannot change it.
+  const isReadMember = useIsReadMember();
   // Only a conversation that waits on nothing but the user's attention can
   // be resolved: a running one settles first, and one waiting for an
   // approval, paused or stopped stays under Needs you whatever its tags say.
   const canResolve =
-    resolved ||
-    conversation.attention === "idle" ||
-    conversation.attention === "asking";
+    !isReadMember &&
+    (resolved ||
+      conversation.attention === "idle" ||
+      conversation.attention === "asking");
   const ActionIcon = resolved ? RotateCcw : Check;
   const actionLabel = t(
     resolved ? I18nKey.INBOX$REOPEN_ARIA : I18nKey.INBOX$RESOLVE_ARIA,
