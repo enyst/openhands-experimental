@@ -683,27 +683,29 @@ describe("Conversation websocket behavior", () => {
     ).toEqual({ "conv-planning": "running" });
   });
 
-  it("fails only the refused message when the server rejects a socket send", () => {
-    const store = useOptimisticUserMessageStore.getState();
-    const refusedId = store.enqueuePendingMessage({
-      conversationId: "conv-main",
-      text: "first",
-    });
-    const laterId = store.enqueuePendingMessage({
-      conversationId: "conv-main",
-      text: "second",
-    });
-    const otherId = store.enqueuePendingMessage({
-      conversationId: "conv-other",
-      text: "elsewhere",
-    });
-    renderProvider();
+  // Enqueue a bubble, then send it as the composer would, in `mode`.
+  const sendWithBubble = async (text: string, mode: "code" | "plan") => {
+    useConversationStore.setState({ conversationMode: mode });
+    const id = useOptimisticUserMessageStore
+      .getState()
+      .enqueuePendingMessage({ conversationId: "conv-main", text });
+    await contextCapture.current?.sendMessage(makeSendRequest(text));
+    return id;
+  };
+  const refusal = {
+    type: "error",
+    code: "Forbidden",
+    detail: "This needs write access",
+  };
 
-    dispatchMainFrame({
-      type: "error",
-      code: "Forbidden",
-      detail: "This needs write access",
-    });
+  it("fails only the refused message when the server rejects a socket send", async () => {
+    socketCapture.mainSocket = makeSocket(WebSocket.OPEN);
+    renderProvider();
+    dispatchMainFrame({ type: "sync", from_seq: null, through_seq: null });
+    const refusedId = await sendWithBubble("first", "code");
+    const laterId = await sendWithBubble("second", "code");
+
+    dispatchMainFrame(refusal);
 
     expect(useOptimisticUserMessageStore.getState().pendingMessages).toEqual([
       expect.objectContaining({
@@ -712,7 +714,29 @@ describe("Conversation websocket behavior", () => {
         errorMessage: "This needs write access",
       }),
       expect.objectContaining({ id: laterId, status: "sending" }),
-      expect.objectContaining({ id: otherId, status: "sending" }),
+    ]);
+  });
+
+  it("fails the send of the socket that refused it, not the other socket's", async () => {
+    socketCapture.mainSocket = makeSocket(WebSocket.OPEN);
+    socketCapture.planningSocket = makeSocket(WebSocket.OPEN);
+    renderProvider({
+      subConversations: [makeSubConversation()],
+      subConversationIds: ["conv-planning"],
+    });
+    dispatchMainFrame({ type: "sync", from_seq: null, through_seq: null });
+    const codeId = await sendWithBubble("code send", "code");
+    const planId = await sendWithBubble("plan send", "plan");
+
+    dispatchPlanningFrame(refusal);
+
+    expect(useOptimisticUserMessageStore.getState().pendingMessages).toEqual([
+      expect.objectContaining({ id: codeId, status: "sending" }),
+      expect.objectContaining({
+        id: planId,
+        status: "error",
+        errorMessage: "This needs write access",
+      }),
     ]);
   });
 

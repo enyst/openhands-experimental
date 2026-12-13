@@ -216,8 +216,8 @@ const routeSessionFrame = (
   replayThroughSeq: number | null,
   onSync: (throughSeq: number | null) => void,
   slotMeta: { isFromPlanningAgent?: boolean } = {},
-  /** Conversation whose "Sending…" bubbles a rejected send fails. */
-  pendingConversationId?: string,
+  /** Fail the send this socket refused (its "Sending…" bubble). */
+  onRefusedSend?: (detail: string) => void,
 ): { event: unknown; isReplay: boolean; isTransient: boolean } | null => {
   const frame: SessionFrame | null = asSessionFrame(raw);
   if (!frame) {
@@ -259,22 +259,8 @@ const routeSessionFrame = (
       useErrorMessageStore
         .getState()
         .setErrorMessage(frame.detail, "conversation", frame.code);
-      // The rejected frame was a message we sent. The server reads frames in
-      // order and an accepted one's echo is queued before the next is read,
-      // so the refused one is the oldest still sending: fail it now instead
-      // of leaving it on "Sending…" (a late echo would still settle it).
-      if (pendingConversationId) {
-        const pending = useOptimisticUserMessageStore.getState();
-        const refused = pending.pendingMessages.find(
-          (message) =>
-            message.status === "sending" &&
-            matchesPendingConversationId(
-              pendingConversationId,
-              message.conversationId,
-            ),
-        );
-        if (refused) pending.markPendingMessageError(refused.id, frame.detail);
-      }
+      // The rejected frame was a message we sent on this socket.
+      onRefusedSend?.(frame.detail);
       return null;
     default:
       return null;
@@ -799,6 +785,35 @@ export function ConversationWebSocketProvider({
   );
 
   // Separate message handlers for each connection
+  // Texts sent over each socket and not yet settled. The server reads a
+  // socket's frames in order and queues an accepted one's echo before it
+  // reads the next, so a refusal is for that socket's oldest send still
+  // showing "Sending…" (a late echo would still settle it).
+  const socketSendsRef = useRef({
+    main: [] as string[],
+    planning: [] as string[],
+  });
+  const failRefusedSend = useCallback(
+    (socket: "main" | "planning", detail: string) => {
+      const sends = socketSendsRef.current[socket];
+      const store = useOptimisticUserMessageStore.getState();
+      const refused = store.pendingMessages.find(
+        (message) =>
+          message.status === "sending" &&
+          !!conversationId &&
+          matchesPendingConversationId(
+            conversationId,
+            message.conversationId,
+          ) &&
+          sends.includes(message.content.trim()),
+      );
+      if (!refused) return;
+      sends.splice(sends.indexOf(refused.content.trim()), 1);
+      store.markPendingMessageError(refused.id, detail);
+    },
+    [conversationId],
+  );
+
   const handleMainMessage = useCallback(
     (messageEvent: MessageEvent) => {
       mainServedRef.current = true;
@@ -832,7 +847,7 @@ export function ConversationWebSocketProvider({
             );
           },
           {},
-          conversationId,
+          (detail) => failRefusedSend("main", detail),
         );
         if (!routed) return;
         const { event, isReplay, isTransient } = routed;
@@ -1093,6 +1108,7 @@ export function ConversationWebSocketProvider({
       }
     },
     [
+      failRefusedSend,
       addEvent,
       setErrorMessage,
       consumeMatchingPendingMessage,
@@ -1119,7 +1135,7 @@ export function ConversationWebSocketProvider({
             planningReplayOwnsStatusRef.current = false;
           },
           { isFromPlanningAgent: true },
-          conversationId,
+          (detail) => failRefusedSend("planning", detail),
         );
         if (!routed) return;
         const { event, isReplay, isTransient } = routed;
@@ -1306,6 +1322,7 @@ export function ConversationWebSocketProvider({
       }
     },
     [
+      failRefusedSend,
       addEvent,
       isLoadingHistoryPlanning,
       expectedEventCountPlanning,
@@ -1688,6 +1705,9 @@ export function ConversationWebSocketProvider({
         // Send message through WebSocket as JSON with run: true so the
         // agent loop starts automatically in async mode.
         currentSocket.send(JSON.stringify({ ...message, run: true }));
+        socketSendsRef.current[
+          currentMode === "plan" ? "planning" : "main"
+        ].push(heldMessageText(message).trim());
         return { queued: false };
       } catch (error) {
         const errorMessage =
