@@ -25,6 +25,8 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { SettingsInput } from "#/components/features/settings/settings-input";
 import { SegmentedToggle } from "#/components/features/files-tab/segmented-toggle";
 import { useActiveBackendContext } from "#/contexts/active-backend-context";
+import { useCurrentMember } from "#/hooks/query/use-members";
+import { isMemberHostBackend } from "#/api/member-sign-in";
 import { useBackendsHealth } from "#/hooks/query/use-backends-health";
 import { useTracking } from "#/hooks/use-tracking";
 import type { CloudConnectionSource } from "#/services/cloud-funnel-analytics";
@@ -512,6 +514,12 @@ export function BackendForm({
 }: BackendFormProps) {
   const { t } = useTranslation("openhands");
   const { addBackend, updateBackend } = useActiveBackendContext();
+  const { data: currentMember } = useCurrentMember();
+  // A signed-in member reaches this host's own agent-server with their
+  // sign-in, never a key; a key typed here would replace it.
+  const hideApiKey = Boolean(
+    mode === "edit" && backend && currentMember && isMemberHostBackend(backend),
+  );
 
   // In edit mode preserve the existing backend's kind so that renaming or
   // rotating the API key on a cloud backend (e.g. an OHE/enterprise instance
@@ -645,19 +653,21 @@ export function BackendForm({
           isDisabled={hostReadOnly}
         />
 
-        <SettingsInput
-          testId={`${testIdRoot}-api-key`}
-          name={`${testIdRoot}-api-key`}
-          type="password"
-          label={t(I18nKey.BACKEND$KEY_LABEL)}
-          value={apiKey}
-          onChange={(value) => {
-            setApiKey(value);
-            setConnectionError(null);
-          }}
-          placeholder=""
-          className="w-full"
-        />
+        {hideApiKey ? null : (
+          <SettingsInput
+            testId={`${testIdRoot}-api-key`}
+            name={`${testIdRoot}-api-key`}
+            type="password"
+            label={t(I18nKey.BACKEND$KEY_LABEL)}
+            value={apiKey}
+            onChange={(value) => {
+              setApiKey(value);
+              setConnectionError(null);
+            }}
+            placeholder=""
+            className="w-full"
+          />
+        )}
 
         {connectionError ? (
           <div

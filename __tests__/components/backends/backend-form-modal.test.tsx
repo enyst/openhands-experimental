@@ -6,6 +6,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
@@ -18,6 +19,7 @@ import {
   type NavigationContextValue,
 } from "#/context/navigation-context";
 import { BackendFormModal } from "#/components/features/backends/backend-form-modal";
+import { server } from "#/mocks/node";
 import {
   MODAL_MAX_WIDTH_VIEWPORT,
   MODAL_WIDTH_CLASS,
@@ -170,6 +172,53 @@ describe("BackendFormModal – edit mode (BackendForm entry point)", () => {
       "http://localhost:9000",
     );
     expect(screen.getByTestId("edit-backend-api-key")).toHaveValue("sk-old");
+  });
+
+  it("hides the API key on this host's backend for a signed-in member", async () => {
+    server.use(
+      http.get("*/auth/me", () =>
+        HttpResponse.json({
+          member: { id: "guest", display_name: "Guest", role: "read" },
+        }),
+      ),
+    );
+    const thisHost = {
+      id: "default-local",
+      name: "Local",
+      host: window.location.origin,
+      apiKey: "",
+      kind: "local" as const,
+    };
+    renderWithProviders(
+      <BackendFormModal mode="edit" backend={thisHost} onClose={vi.fn()} />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId("edit-backend-api-key"),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId("edit-backend-name")).toHaveValue("Local");
+  });
+
+  it("keeps the API key on this host's backend when nobody is signed in", async () => {
+    renderWithProviders(
+      <BackendFormModal
+        mode="edit"
+        backend={{
+          id: "default-local",
+          name: "Local",
+          host: window.location.origin,
+          apiKey: "",
+          kind: "local",
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("edit-backend-api-key")).toBeInTheDocument();
+    });
   });
 
   it("disables Save when name is cleared", async () => {
