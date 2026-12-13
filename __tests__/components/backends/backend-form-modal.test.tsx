@@ -9,7 +9,10 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
+import {
+  __resetActiveStoreForTests,
+  setRegisteredBackends,
+} from "#/api/backend-registry/active-store";
 import {
   ActiveBackendProvider,
   useActiveBackendContext,
@@ -174,52 +177,99 @@ describe("BackendFormModal – edit mode (BackendForm entry point)", () => {
     expect(screen.getByTestId("edit-backend-api-key")).toHaveValue("sk-old");
   });
 
-  it("hides the API key on this host's backend for a signed-in member", async () => {
-    server.use(
-      http.get("*/auth/me", () =>
-        HttpResponse.json({
-          member: { id: "guest", display_name: "Guest", role: "read" },
-        }),
-      ),
-    );
-    const thisHost = {
-      id: "default-local",
-      name: "Local",
-      host: window.location.origin,
-      apiKey: "",
-      kind: "local" as const,
-    };
-    renderWithProviders(
-      <BackendFormModal mode="edit" backend={thisHost} onClose={vi.fn()} />,
+  const thisHost = () => ({
+    id: "default-local",
+    name: "Local",
+    host: window.location.origin,
+    apiKey: "",
+    kind: "local" as const,
+  });
+  const storedBackend = (id: string) =>
+    JSON.parse(window.localStorage.getItem("openhands-backends") ?? "[]").find(
+      (b: { id: string }) => b.id === id,
     );
 
+  it("keeps the API key out of view and out of Save on this host's backend while a member lookup is pending", async () => {
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get("*/auth/me", async () => {
+        await answered;
+        return HttpResponse.json({
+          member: { id: "guest", display_name: "Guest", role: "read" },
+        });
+      }),
+    );
+    // The stored entry's key stands in for one Save must not touch.
+    setRegisteredBackends([{ ...thisHost(), apiKey: "kept-by-store" }]);
+    const onClose = vi.fn();
+    renderWithProviders(
+      <BackendFormModal mode="edit" backend={thisHost()} onClose={onClose} />,
+    );
+
+    expect(screen.getByTestId("edit-backend-name")).toHaveValue("Local");
+    expect(
+      screen.queryByTestId("edit-backend-api-key"),
+    ).not.toBeInTheDocument();
+    answer();
     await waitFor(() => {
       expect(
         screen.queryByTestId("edit-backend-api-key"),
       ).not.toBeInTheDocument();
     });
-    expect(screen.getByTestId("edit-backend-name")).toHaveValue("Local");
-  });
 
-  it("keeps the API key on this host's backend when nobody is signed in", async () => {
-    renderWithProviders(
-      <BackendFormModal
-        mode="edit"
-        backend={{
-          id: "default-local",
-          name: "Local",
-          host: window.location.origin,
-          apiKey: "",
-          kind: "local",
-        }}
-        onClose={vi.fn()}
-      />,
-    );
+    const user = userEvent.setup();
+    await user.clear(screen.getByTestId("edit-backend-name"));
+    await user.type(screen.getByTestId("edit-backend-name"), "Liberty Labs");
+    await user.click(screen.getByTestId("edit-backend-submit"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
 
-    await waitFor(() => {
-      expect(screen.getByTestId("edit-backend-api-key")).toBeInTheDocument();
+    expect(storedBackend("default-local")).toMatchObject({
+      name: "Liberty Labs",
+      apiKey: "kept-by-store",
     });
   });
+
+  it.each([
+    [
+      "this host without member sign-in (local or key-only public mode)",
+      404,
+      true,
+    ],
+    ["this host with member sign-in, signed out", 401, true],
+    ["another backend while a member is signed in", 200, false],
+  ])(
+    "keeps the API key editable and saved on %s",
+    async (_label, status, onThisHost) => {
+      server.use(
+        http.get("*/auth/me", () =>
+          status === 200
+            ? HttpResponse.json({
+                member: { id: "w1", display_name: "Rosa", role: "write" },
+              })
+            : new HttpResponse(null, { status }),
+        ),
+      );
+      const backend = onThisHost
+        ? thisHost()
+        : { ...thisHost(), id: "elsewhere", host: "http://localhost:9000" };
+      setRegisteredBackends([backend]);
+      const onClose = vi.fn();
+      renderWithProviders(
+        <BackendFormModal mode="edit" backend={backend} onClose={onClose} />,
+      );
+
+      const user = userEvent.setup();
+      const key = await screen.findByTestId("edit-backend-api-key");
+      await user.type(key, "sk-typed");
+      await user.click(screen.getByTestId("edit-backend-submit"));
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+
+      expect(storedBackend(backend.id)).toMatchObject({ apiKey: "sk-typed" });
+    },
+  );
 
   it("disables Save when name is cleared", async () => {
     renderWithProviders(

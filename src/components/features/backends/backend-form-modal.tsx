@@ -514,11 +514,15 @@ export function BackendForm({
 }: BackendFormProps) {
   const { t } = useTranslation("openhands");
   const { addBackend, updateBackend } = useActiveBackendContext();
-  const { data: currentMember } = useCurrentMember();
+  const { data: currentMember, isPending: memberPending } = useCurrentMember();
   // A signed-in member reaches this host's own agent-server with their
-  // sign-in, never a key; a key typed here would replace it.
+  // sign-in, never a key; a key typed here would replace it. Kept out of
+  // view until the lookup answers, and left out of what Save stores.
   const hideApiKey = Boolean(
-    mode === "edit" && backend && currentMember && isMemberHostBackend(backend),
+    mode === "edit" &&
+    backend &&
+    isMemberHostBackend(backend) &&
+    (memberPending || currentMember),
   );
 
   // In edit mode preserve the existing backend's kind so that renaming or
@@ -554,7 +558,8 @@ export function BackendForm({
         kind: fixedKind ?? inferredKind,
       };
       if (mode === "edit" && backend) {
-        updateBackend(backend.id, payload);
+        const { apiKey: _apiKey, ...withoutKey } = payload;
+        updateBackend(backend.id, hideApiKey ? withoutKey : payload);
       } else {
         addBackend(payload);
       }
