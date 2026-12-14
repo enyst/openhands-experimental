@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useConversationWorkspace } from "#/hooks/query/use-conversation-workspace";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -94,6 +95,13 @@ export function LocalNewConversationMenu({
   const { mutate: createConversation, isPending } = useCreateConversation();
   const isCreatingElsewhere = useIsCreatingConversation();
   const isCreating = isPending || isCreatingElsewhere;
+
+  // The workspace root and its folders can appear after the page loaded (the
+  // first conversation creates the root), so look again whenever it opens.
+  const queryClient = useQueryClient();
+  React.useEffect(() => {
+    if (open) queryClient.invalidateQueries({ queryKey: ["file"] });
+  }, [open, queryClient]);
 
   React.useEffect(() => {
     if (!open || browserOpen || manageOpen) return undefined;
