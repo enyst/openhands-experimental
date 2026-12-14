@@ -31,6 +31,8 @@ import {
   renderedItemKey,
   RenderedItem,
 } from "./group-events";
+import { hideFinishedSteps } from "./hide-finished-steps";
+import { useQuietView } from "./quiet-view-setting";
 import { buildActionById } from "./event-thought-helpers";
 import { getSingleToolEvent } from "./event-message-components/event-group-summary";
 import { EventGroup } from "./event-message-components/event-group";
@@ -321,9 +323,31 @@ export const Messages: React.FC<MessagesProps> = React.memo(
     // group from its first step instead of a lone row that later jumps into a
     // group. `actionById` is the map already built above, so the grouping does
     // not scan the whole history a second time.
-    const plainItems = React.useMemo(
+    const groupedItems = React.useMemo(
       () => groupEvents(messages, 1, allEvents, 1, visibleSessions, actionById),
       [messages, allEvents, visibleSessions, actionById],
+    );
+    // The quiet view keeps only the question and the answer of each finished
+    // turn. A row that anchors a pending secret request stays, so its form
+    // shows.
+    const quietView = useQuietView();
+    const plainItems = React.useMemo(
+      () =>
+        quietView
+          ? hideFinishedSteps(groupedItems, {
+              running: isAgentRunning,
+              keep: (item) =>
+                (item.kind === "single"
+                  ? [item.event]
+                  : item.kind === "group"
+                    ? item.events
+                    : []
+                ).some((event) =>
+                  secretRequests.byAnchorId.has(String(event.id)),
+                ),
+            })
+          : groupedItems,
+      [quietView, groupedItems, isAgentRunning, secretRequests],
     );
 
     // `null` (not `undefined`) means the caller has a scroll container but the
