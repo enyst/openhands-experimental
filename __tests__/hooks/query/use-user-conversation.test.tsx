@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { HttpError } from "@openhands/typescript-client";
 
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import {
@@ -126,6 +127,19 @@ afterEach(() => {
 });
 
 describe("useUserConversation — backend switch", () => {
+  it("treats an id the server rejects as malformed (422) as no conversation", async () => {
+    // A relative link such as `notes.md` lands on /conversations/notes.md.
+    setActiveSelection({ backendId: localBackend.id });
+    vi.mocked(
+      AgentServerConversationService.batchGetAppConversations,
+    ).mockRejectedValue(new HttpError(422, "Unprocessable Entity"));
+    const { result } = renderHook(() => useUserConversation("notes.md"), {
+      wrapper: makeWrapper(),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
   it("never looks up a client-only launch ID, even on an explicit refetch", async () => {
     setActiveSelection({ backendId: cloudBackend.id, orgId: "org-a" });
     const { result } = renderHook(

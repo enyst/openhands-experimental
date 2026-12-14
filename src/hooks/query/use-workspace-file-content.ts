@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { HttpError } from "@openhands/typescript-client";
 
 import { readCloudConversationFile } from "#/api/cloud/conversation-service.api";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
@@ -142,7 +143,8 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 export function useWorkspaceFileContent(relativePath: string | null) {
   const { data: conversation } = useActiveConversation();
   const runtimeIsReady = useRuntimeIsReady({ allowAgentError: true });
-  const { data: workspaceSession } = useWorkspaceSession();
+  const { data: workspaceSession, error: workspaceSessionError } =
+    useWorkspaceSession();
   // Bumped on every agent file-editor mutation (not shell commands) and on
   // the Files tab Refresh, so the query refetches the currently-selected
   // file's body even when the *path* hasn't changed.
@@ -161,6 +163,10 @@ export function useWorkspaceFileContent(relativePath: string | null) {
   const selectedRepository = conversation?.selected_repository;
   const workingDir = conversation?.workspace?.working_dir?.trim();
   const baseUrl = workspaceSession?.baseUrl;
+  const reason =
+    workspaceSessionError instanceof HttpError
+      ? (workspaceSessionError.detail ?? workspaceSessionError.message)
+      : workspaceSessionError?.message;
   const isCloud = getActiveBackend().backend.kind === "cloud";
 
   // The cloud `/file` endpoint downloads via the runtime's
@@ -191,6 +197,7 @@ export function useWorkspaceFileContent(relativePath: string | null) {
       relativePath,
       absoluteFilePath,
       workspaceMutationCount,
+      reason,
     ],
     queryFn: async () => {
       if (!relativePath) throw new Error("No path");
@@ -248,7 +255,14 @@ export function useWorkspaceFileContent(relativePath: string | null) {
       // Local: rely on the workspace-session cookie minted by
       // useWorkspaceSession to authenticate the same-origin static
       // fileserver fetch.
-      if (!baseUrl) throw new Error("No workspace session");
+      if (!baseUrl) {
+        // Say why the file can't be read, instead of a bare "could not load".
+        throw new Error(
+          reason
+            ? `Could not open the workspace: ${reason}`
+            : "No workspace session",
+        );
+      }
 
       const staticUrl = joinWorkspaceUrl(baseUrl, relativePath);
 
@@ -310,7 +324,7 @@ export function useWorkspaceFileContent(relativePath: string | null) {
       runtimeIsReady &&
       !!conversationId &&
       !!relativePath &&
-      (isCloud || !!baseUrl),
+      (isCloud || !!baseUrl || !!reason),
     retry: false,
     staleTime: 1000 * 5,
     gcTime: 1000 * 60,
