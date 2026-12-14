@@ -199,6 +199,23 @@ describe("Messages: quiet view", () => {
     expect(document.body.textContent).toBe(fullText);
   });
 
+  it("keeps the whole turn while waiting for approval of a step that has no chat row", () => {
+    agent.state = AgentState.AWAITING_USER_CONFIRMATION;
+    // A planning-file edit waiting for approval is shown outside the chat, so
+    // the progress note is the last chat row.
+    const ui = finishedTurn.ui.slice(0, 3);
+    const all = finishedTurn.all.slice(0, 4);
+    const full = renderChat(ui, all);
+    const fullText = document.body.textContent;
+    full.unmount();
+
+    writeQuietView(true);
+    renderChat(ui, all);
+
+    expect(screen.getAllByTestId("event-group").length).toBeGreaterThan(0);
+    expect(document.body.textContent).toBe(fullText);
+  });
+
   it("follows the setting when it changes", () => {
     renderChat(finishedTurn.ui, finishedTurn.all);
     expect(stepsShown()).toBe(true);

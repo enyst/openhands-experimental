@@ -60,7 +60,7 @@ describe("hideFinishedSteps", () => {
       reply("r2"),
     ];
 
-    expect(hideFinishedSteps(items, { running: false })).toEqual([
+    expect(hideFinishedSteps(items, { lastTurnOpen: false })).toEqual([
       items[0],
       items[4],
       items[5],
@@ -74,7 +74,7 @@ describe("hideFinishedSteps", () => {
   ])("leaves a turn that goes on past a progress note whole: %s", (_, last) => {
     const items = [user("u1"), steps("s1"), reply("note"), last];
 
-    expect(hideFinishedSteps(items, { running: false })).toEqual(items);
+    expect(hideFinishedSteps(items, { lastTurnOpen: false })).toEqual(items);
   });
 
   it("keeps question cards and rows the caller keeps", () => {
@@ -82,7 +82,10 @@ describe("hideFinishedSteps", () => {
     const items = [user("u1"), steps("s1"), askCard("q1"), kept, reply("r1")];
 
     expect(
-      hideFinishedSteps(items, { running: false, keep: (i) => i === kept }),
+      hideFinishedSteps(items, {
+        lastTurnOpen: false,
+        keep: (i) => i === kept,
+      }),
     ).toEqual([items[0], items[2], kept, items[4]]);
   });
 });

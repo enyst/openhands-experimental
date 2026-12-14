@@ -26,8 +26,12 @@ const endsTurn = (item: RenderedItem) => {
 };
 
 interface HideFinishedStepsOptions {
-  /** True while the agent works on the last turn, which then stays as it is. */
-  running: boolean;
+  /**
+   * True while the last turn is not over: the agent works on it, or it is
+   * paused, waits for approval or stopped on an error. It then stays whole,
+   * even when the row it waits on has no place in the chat.
+   */
+  lastTurnOpen: boolean;
   /** Rows that must stay visible, such as a pending secret request's call. */
   keep?: (item: RenderedItem) => boolean;
 }
@@ -39,12 +43,12 @@ interface HideFinishedStepsOptions {
  *
  * A turn is finished when its last row is an agent reply, `finish` or
  * question card. A turn that goes on past its last reply (a step waits for
- * approval, or an error stopped it) and the turn the agent is still working on
- * stay whole, so the user sees what it is doing and why it stopped. Question cards and rows `keep` names stay too.
+ * approval, or an error stopped it) and a last turn that is not over stay
+ * whole, so the user sees what it is doing and why it stopped. Question cards and rows `keep` names stay too.
  */
 export const hideFinishedSteps = (
   items: RenderedItem[],
-  { running, keep = () => false }: HideFinishedStepsOptions,
+  { lastTurnOpen, keep = () => false }: HideFinishedStepsOptions,
 ): RenderedItem[] => {
   let turnStart = items.findIndex(isUserMessageItem);
   if (turnStart < 0) return items;
@@ -63,7 +67,7 @@ export const hideFinishedSteps = (
     // Rows after the last reply mean the turn did not end on it: a step
     // waits for approval, or an error stopped it. Such a turn stays whole.
     const endedOnReply = lastIndex >= 0 && lastIndex === body.length - 1;
-    if (!endedOnReply || (turnEnd === items.length && running)) {
+    if (!endedOnReply || (turnEnd === items.length && lastTurnOpen)) {
       result.push(...body);
     } else {
       result.push(

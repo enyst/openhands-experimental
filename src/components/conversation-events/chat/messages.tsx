@@ -134,6 +134,19 @@ export interface MessagesHandle {
  * enough that the virtualizer's measurement churn is not worth paying for
  * earlier; above it the mounted window is bounded regardless of history.
  */
+/**
+ * Agent states in which the last turn is not over, so the quiet view keeps it
+ * whole: a step may wait on the user without a row of its own in the chat.
+ */
+const TURN_OPEN_STATES: ReadonlySet<string> = new Set([
+  AgentState.RUNNING,
+  AgentState.PAUSED,
+  AgentState.AWAITING_USER_CONFIRMATION,
+  AgentState.USER_CONFIRMED,
+  AgentState.ERROR,
+  AgentState.RATE_LIMITED,
+]);
+
 const VIRTUALIZATION_THRESHOLD = 150;
 /**
  * Row count at which a virtualized list drops back to the plain list.
@@ -335,7 +348,8 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       () =>
         quietView
           ? hideFinishedSteps(groupedItems, {
-              running: isAgentRunning,
+              lastTurnOpen:
+                isAgentRunning || TURN_OPEN_STATES.has(curAgentState),
               keep: (item) =>
                 (item.kind === "single"
                   ? [item.event]
@@ -347,7 +361,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
                 ),
             })
           : groupedItems,
-      [quietView, groupedItems, isAgentRunning, secretRequests],
+      [quietView, groupedItems, isAgentRunning, curAgentState, secretRequests],
     );
 
     // `null` (not `undefined`) means the caller has a scroll container but the
