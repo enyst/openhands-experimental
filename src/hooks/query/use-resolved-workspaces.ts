@@ -68,6 +68,7 @@ export function useResolvedWorkspaces(): UseResolvedWorkspacesResult {
   const isReadMember = useIsReadMember();
   const { data: homeData } = useHomeDirectory(!isReadMember);
   const workspaceRoot = isReadMember ? null : homeData?.workspace_root;
+  const worktreeRoot = homeData?.worktree_root;
 
   // Merge stored parents with the implicit ones, deduping on path so a
   // user-added `/projects` doesn't trigger a second query.
@@ -129,7 +130,7 @@ export function useResolvedWorkspaces(): UseResolvedWorkspacesResult {
       const result = resultsByParent.get(parent.path);
       const items = result?.data?.items ?? [];
       items.forEach((entry) => {
-        if (byPath.has(entry.path)) return;
+        if (byPath.has(entry.path) || entry.path === worktreeRoot) return;
         byPath.set(entry.path, {
           id: entry.path,
           name: entry.name,
@@ -145,7 +146,7 @@ export function useResolvedWorkspaces(): UseResolvedWorkspacesResult {
     });
 
     return Array.from(byPath.values());
-  }, [workspaces, workspaceParents, queriesFingerprint]);
+  }, [workspaces, workspaceParents, queriesFingerprint, worktreeRoot]);
 
   return {
     workspaces: merged,

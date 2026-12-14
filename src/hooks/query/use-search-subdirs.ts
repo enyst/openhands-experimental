@@ -17,6 +17,8 @@ export interface HomeDirectoryResponse {
   home: string;
   /** Where the workspace file routes serve from (newer agent-servers). */
   workspace_root?: string | null;
+  /** Where the server keeps conversation worktrees; never offered. */
+  worktree_root?: string | null;
   favorites?: FileBrowserEntry[];
   locations?: FileBrowserEntry[];
 }
