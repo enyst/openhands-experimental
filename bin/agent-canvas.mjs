@@ -4,8 +4,8 @@
  *
  * Runs the full Agent Canvas stack locally by default:
  * - Agent-server via uvx
- * - Automation backend via uvx
  * - Pre-built static frontend
+ * - The front: member sign-in, no shared key
  *
  * This is the production equivalent of `npm run dev` - it runs the full stack
  * but serves pre-built static assets instead of the Vite dev server.
@@ -22,7 +22,7 @@ const BUILD_DIR = join(__dirname, "..", "build");
 
 const DEFAULTS_JSON = join(__dirname, "..", "config", "defaults.json");
 
-// Check for version/help/info/public flags first
+// Check for version/help/info flags first
 const args = process.argv.slice(2);
 if (args.includes("-v") || args.includes("--version")) {
   const { version } = JSON.parse(readFileSync(PKG_JSON, "utf-8"));
@@ -51,7 +51,6 @@ Override versions via environment variables:
   OH_AUTOMATION_VERSION, OH_AUTOMATION_GIT_REF`);
   process.exit(0);
 }
-const isPublic = args.includes("--public");
 const isFrontendOnly = args.includes("--frontend-only");
 const isBackendOnly = args.includes("--backend-only");
 
@@ -59,37 +58,28 @@ if (args.includes("-h") || args.includes("--help")) {
   console.log(`
 @openhands/agent-canvas - Run the Agent Canvas UI with agent-server
 
-Runs the full stack with agent-server and automation backend via uvx,
-and serves pre-built static frontend assets.
+Runs the agent-server via uvx and serves pre-built static frontend assets
+behind the front, which signs people in.
 
 USAGE:
   npx @openhands/agent-canvas [options]
 
-AUTH MODES:
-  By default the server auto-generates an API key that is injected into
-  the frontend at startup — no login required.
-
-  --public    Enable public mode. Requires LOCAL_BACKEND_API_KEY env var.
-              The key protects the server but is NOT injected into the
-              frontend. Users must paste it when the UI loads.
+SIGN-IN:
+  There is no shared key: people sign in, agents use keys a write member
+  makes on the Members page. On this computer, open the one-time sign-in
+  link printed at start. Off loopback, set OH_CANVAS_PUBLIC_URL and a
+  GitHub or Google client (see auth/index.mjs).
 
 OPTIONS:
   -p, --port <port>     Ingress port (default: 8000)
-  -H, --host <host>     Bind address (default: 127.0.0.1). Use 0.0.0.0
-                        or :: to listen on all interfaces; the session
-                        key is then not injected into HTML.
-  --public              Enable public mode (see above)
-  --frontend-only       Start only the static frontend behind ingress
-  --backend-only        Start only agent-server + automation behind ingress
-  --allow-lan-session-key  Inject the session key on a non-loopback bind (opt-in)
+  -H, --host <host>     Bind address (default: 127.0.0.1)
+  --frontend-only       Start only the static frontend behind the front
+  --backend-only        Start only the agent-server behind the front
   -v, --version         Show version number
   --info                Show version and default stack configuration
   -h, --help            Show this help message
 
 ENVIRONMENT VARIABLES:
-  LOCAL_BACKEND_API_KEY        API key for the server. Required in --public
-                               mode; optional otherwise (auto-generated if
-                               omitted, persisted across restarts).
   OH_BIND_HOST                 Bind address for ingress/static (default: 127.0.0.1)
   OH_ALLOWED_HOSTS             Comma-separated tunnel/proxy hostnames a loopback
                                bind accepts (e.g. abc.ngrok.app)
@@ -103,22 +93,16 @@ Note: LLM settings are configured through the web UI settings page,
 not environment variables.
 
 EXAMPLES:
-  # Start full stack (local mode, auto-generated key)
+  # Start the full stack; open the sign-in link it prints
   npx @openhands/agent-canvas
-
-  # Pin a specific key (local mode, key auto-injected into frontend)
-  LOCAL_BACKEND_API_KEY=my-key npx @openhands/agent-canvas
-
-  # Public mode — users must enter the API key in the browser
-  LOCAL_BACKEND_API_KEY=my-secret npx @openhands/agent-canvas --public
 
   # Use a specific port
   npx @openhands/agent-canvas --port 3000
 
-  # Start only the static frontend behind ingress
+  # Start only the static frontend behind the front
   npx @openhands/agent-canvas --frontend-only
 
-  # Start only the agent-server and automation backend behind ingress
+  # Start only the agent-server behind the front
   npx @openhands/agent-canvas --backend-only
 
   # Show default stack versions and ports
@@ -134,11 +118,6 @@ if (isFrontendOnly && isBackendOnly) {
   console.error(
     "Error: --frontend-only and --backend-only cannot be used together",
   );
-  process.exit(1);
-}
-
-if (isFrontendOnly && isPublic) {
-  console.error("Error: --public cannot be used with --frontend-only");
   process.exit(1);
 }
 
@@ -171,7 +150,6 @@ main({
   staticMode: true,
   staticDir: BUILD_DIR,
   mode: "agent-canvas",
-  isPublic,
 }).catch((err) => {
   console.error(`Fatal error: ${err.message}`);
   if (err.stack && err.code !== "EADDRINUSE") {

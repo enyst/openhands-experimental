@@ -1,7 +1,7 @@
 /**
  * Static-frontend Development Stack
  *
- * Same as the default automation stack but serves a production build of the
+ * Same as the default stack but serves a production build of the
  * frontend via `scripts/static-server.mjs` instead of the Vite dev server.
  * Designed for slow / flaky network situations (e.g. plane wifi)
  * where Vite's ~1000 individual module requests per page load are the
@@ -10,28 +10,26 @@
  *
  * Architecture (identical to dev-with-automation, only the frontend differs):
  *   ┌──────────────────────────────────────────────────────────────────────────┐
- *   │              http://localhost:8000 (Ingress Proxy)                       │
- *   │              /api/automation/* → Automation Backend                      │
- *   │              /api/*, /sockets  → Agent Server                            │
- *   │              /*                → Static Frontend                         │
- *   └──────────────────────────────────────────────────────────────────────────┘
- *          │                    │                         │
- *          ▼                    ▼                         ▼
- *   ┌─────────────┐    ┌───────────────┐         ┌──────────────────┐
- *   │ sirv-cli    │    │ Agent Server  │         │ Automation       │
- *   │ build/      │    │ (uvx) :18000  │         │ Backend (uvx)    │
- *   │ :3001       │    │               │         │ :18001           │
- *   └─────────────┘    └───────────────┘         └──────────────────┘
+ *   ┌──────────────────────────────────────────────────────────┐
+ *   │   http://127.0.0.1:8000 (the front: sign-in, no key)      │
+ *   │   /api/*, /sockets  → Agent Server (member token)         │
+ *   │   /*                → Static Frontend                     │
+ *   └──────────────────────────────────────────────────────────┘
+ *          │                    │
+ *          ▼                    ▼
+ *   ┌─────────────┐    ┌───────────────┐
+ *   │ static      │    │ Agent Server  │
+ *   │ build/      │    │ (uvx) :18000  │
+ *   │ :3001       │    │               │
+ *   └─────────────┘    └───────────────┘
  *
  * Usage:
  *   npm run dev:static
  *   npm run dev:static -- --port 12000
  *   npm run dev:static -- --skip-build  # reuse an existing build/
- *   npm run dev:static -- --automation-ref feat/my-branch
  *
  * Environment variables (all optional, same as dev):
  *   - PORT: Ingress port (default: 8000)
- *   - OH_AUTOMATION_GIT_REF: Git ref for automation (default: main)
  *   - OH_AGENT_SERVER_GIT_REF: Git ref for agent-server
  *   - OH_SECRET_KEY: Session secret key
  */
@@ -47,9 +45,6 @@ import {
   buildAgentServerCommand,
   buildSafeDevConfig,
   buildAgentServerEnv,
-  backendLogLevel,
-  uvicornLogLevel,
-  buildBackendLogEnv,
   formatMissingUvxGuidance,
   isPortBusy,
   releaseStaleConversationLeases,
@@ -61,10 +56,6 @@ import {
   signalProcessTree,
 } from "./dev-process-utils.mjs";
 import {
-  buildAgentServerAutomationEnv,
-  buildAutomationCommand,
-  buildAutomationCorsOrigins,
-  buildAutomationTelemetryEnv,
   buildAutomationRuntimeServicesInfo,
   buildConfig,
   buildRouteArgs,
@@ -73,13 +64,13 @@ import {
   getNoReferrerPrefixArgs,
   getVSCodeAdvertiseArgs,
 } from "./dev-with-automation.mjs";
-import { applySessionKeyPolicy, bindHostArgs } from "./bind-host.mjs";
+import { bindHostArgs, DEFAULT_BIND_HOST } from "./bind-host.mjs";
 import { takeAuthSecrets, withoutAuthSecrets } from "../auth/secrets.mjs";
 import {
-  entryScript,
+  agentServerTrust,
+  FRONT_SCRIPT,
   frontEnv,
-  membersOn,
-  pagesHost,
+  localSignInLink,
 } from "../front/launch.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -125,12 +116,9 @@ function logError(message) {
 export function parseArgs(argv = process.argv.slice(2)) {
   const config = {
     port: null,
-    automationGitRef: null,
-    automationRepo: null,
     skipBuild: false,
     verbose: false,
     host: null,
-    allowLanSessionKey: false,
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -142,15 +130,6 @@ export function parseArgs(argv = process.argv.slice(2)) {
       case "-H":
       case "--host":
         config.host = argv[++i];
-        break;
-      case "--allow-lan-session-key":
-        config.allowLanSessionKey = true;
-        break;
-      case "--automation-ref":
-        config.automationGitRef = argv[++i];
-        break;
-      case "--automation-repo":
-        config.automationRepo = argv[++i];
         break;
       case "--skip-build":
         config.skipBuild = true;
@@ -173,7 +152,7 @@ function showHelp() {
   console.log(`
 Agent Canvas Static-frontend Development Stack
 
-Runs the automation stack, but serves a production build of the
+Runs the default stack, but serves a production build of the
 frontend via scripts/static-server.mjs. Use this when a remote or flaky network
 makes Vite's per-module requests painful (e.g. ngrok or plane wifi).
 
@@ -182,28 +161,22 @@ USAGE:
 
 OPTIONS:
   -p, --port <port>           Ingress port (default: 8000)
-  -H, --host <host>           Bind address for ingress/static (default: 127.0.0.1)
-  --allow-lan-session-key      Inject the session key on a non-loopback bind (opt-in)
-  --automation-ref <ref>      Git ref for automation backend (default: main)
-  --automation-repo <url>     Git repo URL for automation
+  -H, --host <host>           Bind address for the front (default: 127.0.0.1)
   --skip-build                Reuse existing build/ directory (faster restart)
   -v, --verbose               Set backend log level to DEBUG (default: WARNING)
   -h, --help                  Show this help
 
 ENVIRONMENT VARIABLES:
   PORT                        Alternative to --port
-  OH_AUTOMATION_GIT_REF       Alternative to --automation-ref
   OH_AGENT_SERVER_GIT_REF     Git ref for agent-server SDK
   OH_SECRET_KEY               Secret key for sessions
-  LOG_LEVEL                   Log level for both backends (default: WARNING)
+  LOG_LEVEL                   Log level for the agent-server (default: WARNING)
                               Python names and aliases both work; aliases and
                               numbers are mapped onto Uvicorn's own set.
-  AUTOMATION_LOG_LEVEL        Log level for the automation service only
-                              (default: LOG_LEVEL)
 
 ACCESS POINTS:
-  Main UI:      http://localhost:PORT/
-  API Docs:     http://localhost:PORT/api/automation/docs
+  Main UI:      http://127.0.0.1:PORT/ (sign in with the one-time link printed
+                at start; agents use keys made on the Members page)
 
 NOTES:
   • The build is produced once at startup. Edit the source and rerun this
@@ -336,8 +309,8 @@ function buildLocalServiceRouteArgs(config) {
     getLocalServiceRoutes({
       ...config,
       launchAgentServer: true,
-      // None with member sign-in (see dev-with-automation.mjs).
-      launchAutomation: !membersOn(),
+      // No automation without a shared key (see dev-with-automation.mjs).
+      launchAutomation: false,
     }),
   );
 }
@@ -367,7 +340,11 @@ function startAgentServer(config) {
       vscodeBasePath: config.vscodeBasePath,
       verbose: config.verbose,
     }),
-    ...buildAgentServerAutomationEnv(config),
+    // The agent-server takes the front's tokens only: no shared key.
+    ...agentServerTrust(frontProcessEnv(config), {
+      host: config.bindHost,
+      port: config.ingressPort,
+    }),
   };
 
   spawnService(
@@ -376,8 +353,8 @@ function startAgentServer(config) {
     [
       ...agentServerCmd.args,
       "--host",
-      // With members on, only the front may reach it.
-      membersOn() ? "127.0.0.1" : "0.0.0.0",
+      // Only the front may reach it.
+      DEFAULT_BIND_HOST,
       "--port",
       String(config.agentServerPort),
     ],
@@ -387,77 +364,6 @@ function startAgentServer(config) {
       color: c.blue,
     },
   );
-}
-
-function buildAutomationBackendEnv(config, env = process.env) {
-  // Both backends share the same session API key value.
-  return {
-    AUTOMATION_AGENT_SERVER_URL: getAgentServerBaseUrl(config),
-    AUTOMATION_AGENT_SERVER_API_KEY: config.sessionApiKey,
-    AUTOMATION_DB_URL: `sqlite+aiosqlite:///${join(config.stateDir, "automations.db")}`,
-    AUTOMATION_BASE_URL: `http://localhost:${config.ingressPort}`,
-    AUTOMATION_WORKSPACE_BASE: join(config.stateDir, "workspaces"),
-    AUTOMATION_LOCAL_API_KEY: config.sessionApiKey,
-    ...buildAutomationTelemetryEnv(env),
-    // Quiet the automation service by default; see buildBackendLogEnv.
-    ...buildBackendLogEnv({ verbose: config.verbose, automation: true, env }),
-    AUTOMATION_CORS_ORIGINS: buildAutomationCorsOrigins(config),
-    FILE_STORE: "local",
-    LOCAL_STORAGE_PATH: join(config.stateDir, "storage"),
-    OPENHANDS_SUPPRESS_BANNER: "1",
-  };
-}
-
-function startAutomationBackend(config) {
-  logService(
-    "automation",
-    `Starting on port ${config.autoBackendPort}...`,
-    c.green,
-  );
-
-  const automationCmd = buildAutomationCommand(process.env);
-  logService("automation", `Using ${automationCmd.source}`, c.dim);
-
-  spawnService(
-    "automation",
-    automationCmd.command,
-    [
-      ...automationCmd.args,
-      "--host",
-      membersOn() ? "127.0.0.1" : "0.0.0.0",
-      "--port",
-      config.autoBackendPort.toString(),
-      // Uvicorn's own level; see uvicornLogLevel. Uvicorn rejects the Python
-      // aliases and numeric levels the app itself accepts, so narrow it.
-      "--log-level",
-      uvicornLogLevel(backendLogLevel({ verbose: config.verbose })),
-    ],
-    {
-      cwd: config.stateDir,
-      env: buildAutomationBackendEnv(config),
-      color: c.green,
-    },
-  );
-}
-
-/**
- * One MARS web bridge per stack, on the server the browser reaches: the
- * ingress, guarded by the stack's session key (the same one the page holds).
- * The static child behind it gets `MARS_WEB=0`: a second bridge there would
- * answer /mars/* with its own, separate sign-in state for anyone who opens
- * that port directly. Without the key the ingress bridge would take
- * destroySession and savePat from any local process, the agent's shell
- * included, so a stack with no session key mounts nothing.
- */
-export function buildMarsWebEnv(role, config) {
-  if (role === "static") return { MARS_WEB: "0" };
-  return config.sessionApiKey
-    ? {
-        MARS_WEB_KEY: config.sessionApiKey,
-        ...(config.stateDir ? { MARS_STATE_DIR: config.stateDir } : {}),
-        ...(config.secretKey ? { OH_SECRET_KEY: config.secretKey } : {}),
-      }
-    : { MARS_WEB: "0" };
 }
 
 function startStaticServer(config) {
@@ -476,12 +382,6 @@ function startStaticServer(config) {
       frontendKind: "static",
     }),
   );
-  const keyPolicy = applySessionKeyPolicy({
-    host: config.bindHost,
-    allowLanSessionKey: config.allowLanSessionKey,
-    sessionApiKey: config.sessionApiKey,
-    warn: (msg) => logService("static", msg, c.yellow),
-  });
   spawnService(
     "static",
     "node",
@@ -491,15 +391,13 @@ function startStaticServer(config) {
       join(config.canvasPath, "build"),
       "--port",
       String(config.vitePort),
-      // With members on, only the front is reachable from outside.
-      ...bindHostArgs(pagesHost(config.bindHost)),
+      // Only the front is reachable from outside.
+      ...bindHostArgs(DEFAULT_BIND_HOST),
       ...(process.env.VITE_BASE_PATH
         ? ["--base-path", process.env.VITE_BASE_PATH]
         : []),
-      ...(keyPolicy.sessionApiKey && config.allowLanSessionKey
-        ? ["--allow-lan-session-key"]
-        : []),
-      ...(keyPolicy.authRequired ? ["--auth-required"] : []),
+      // No page carries a key: people sign in through the front.
+      "--auth-required",
       "--runtime-services-info",
       runtimeServicesInfo,
       ...buildLocalServiceRouteArgs(config),
@@ -512,11 +410,8 @@ function startStaticServer(config) {
     {
       cwd: config.canvasPath,
       color: c.magenta,
-      // Clear an inherited key if policy forbids injecting it.
-      env: {
-        ...buildMarsWebEnv("static", config),
-        SESSION_API_KEY: keyPolicy.sessionApiKey || "",
-      },
+      // No DigitalOcean web bridge behind the front.
+      env: { MARS_WEB: "0" },
     },
   );
 }
@@ -524,8 +419,8 @@ function startStaticServer(config) {
 function startIngress(config) {
   logService("ingress", `Starting on port ${config.ingressPort}...`, c.yellow);
 
-  // With member sign-in on, the front (front/server.mjs) takes this place.
-  const ingressScript = entryScript(projectRoot);
+  // The front (front/server.mjs) takes the ingress's place.
+  const ingressScript = FRONT_SCRIPT;
   const runtimeServicesInfo = JSON.stringify(
     buildAutomationRuntimeServicesInfo({
       ...config,
@@ -546,14 +441,12 @@ function startIngress(config) {
       ...buildLocalServiceRouteArgs(config),
       ...getNoReferrerPrefixArgs(config),
       "--default",
-      `http://${pagesHost("localhost")}:${config.vitePort}`,
+      `http://${DEFAULT_BIND_HOST}:${config.vitePort}`,
     ],
     {
       cwd: projectRoot,
       color: c.yellow,
-      env: membersOn()
-        ? frontEnv(config, canvasAuthSecrets)
-        : buildMarsWebEnv("ingress", config),
+      env: frontEnv(config, canvasAuthSecrets),
     },
   );
 }
@@ -588,7 +481,7 @@ function shutdown() {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-function printBanner(config) {
+function printBanner(config, signInLink) {
   console.log("");
   console.log(
     `${c.green}${c.bold}╔══════════════════════════════════════════════════════════════╗${c.reset}`,
@@ -603,12 +496,7 @@ function printBanner(config) {
     `${c.green}${c.bold}║${c.reset}                                                              ${c.green}${c.bold}║${c.reset}`,
   );
   console.log(
-    `${c.green}${c.bold}║${c.reset}  Main UI:      ${c.cyan}http://localhost:${config.ingressPort}/${c.reset}`.padEnd(
-      75,
-    ) + `${c.green}${c.bold}║${c.reset}`,
-  );
-  console.log(
-    `${c.green}${c.bold}║${c.reset}  API Docs:     ${c.cyan}http://localhost:${config.ingressPort}/api/automation/docs${c.reset}`.padEnd(
+    `${c.green}${c.bold}║${c.reset}  Main UI:      ${c.cyan}http://127.0.0.1:${config.ingressPort}/${c.reset}`.padEnd(
       75,
     ) + `${c.green}${c.bold}║${c.reset}`,
   );
@@ -619,6 +507,9 @@ function printBanner(config) {
     `${c.green}${c.bold}╚══════════════════════════════════════════════════════════════╝${c.reset}`,
   );
   console.log("");
+  if (signInLink) {
+    console.log(`${c.bold}Sign in (one use):${c.reset} ${signInLink}`);
+  }
   console.log(`${c.dim}State directory: ${config.stateDir}${c.reset}`);
   console.log(
     `${c.dim}Frontend served from: ${join(config.canvasPath, "build")}${c.reset}`,
@@ -636,6 +527,11 @@ function printBanner(config) {
 
 /** What only the front (member sign-in) is given back; set in main(). */
 let canvasAuthSecrets = {};
+
+/** The environment the front runs with, for work done on its behalf here. */
+function frontProcessEnv(config) {
+  return { ...process.env, ...frontEnv(config, canvasAuthSecrets) };
+}
 
 async function main() {
   // First: no tool this launcher runs inherits a sign-in secret.
@@ -705,8 +601,6 @@ async function main() {
     `${getAgentServerBaseUrl(config)}/server_info`,
   );
 
-  if (!membersOn()) startAutomationBackend(config);
-
   startStaticServer(config);
 
   await delay(2000);
@@ -715,19 +609,20 @@ async function main() {
 
   await delay(1000);
 
-  printBanner(config);
+  printBanner(
+    config,
+    localSignInLink(frontProcessEnv(config), {
+      host: config.bindHost,
+      port: config.ingressPort,
+    }),
+  );
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Exports for testing
 // ═══════════════════════════════════════════════════════════════════════════
 
-export {
-  buildAutomationBackendEnv,
-  buildFrontend,
-  buildLocalServiceRouteArgs,
-  startStaticServer,
-};
+export { buildFrontend, buildLocalServiceRouteArgs, startStaticServer };
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Main entry point (only when run directly, not when imported)

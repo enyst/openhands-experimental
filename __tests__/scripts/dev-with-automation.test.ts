@@ -31,7 +31,6 @@ import {
 } from "vitest";
 import { server as mswServer } from "#/mocks/node";
 import {
-  buildAgentServerAutomationEnv,
   buildAutomationCommand,
   buildAutomationCorsOrigins,
   buildAutomationLogArgs,
@@ -53,7 +52,6 @@ import {
   DEFAULT_AUTOMATION_REPO,
   DEFAULT_AUTOMATION_PACKAGE,
   DEFAULT_AUTOMATION_VERSION,
-  buildMarsWebEnv,
 } from "../../scripts/dev-with-automation.mjs";
 import {
   buildAgentServerEnv,
@@ -299,16 +297,6 @@ describe("validateLocalAutomationPath", () => {
   });
 });
 
-describe("buildAgentServerAutomationEnv", () => {
-  it("exposes the session API key as OPENHANDS_AUTOMATION_API_KEY for agent curl commands", () => {
-    expect(
-      buildAgentServerAutomationEnv({ sessionApiKey: "shared-session-key" }),
-    ).toEqual({
-      OPENHANDS_AUTOMATION_API_KEY: "shared-session-key",
-    });
-  });
-});
-
 describe("buildAutomationTelemetryEnv", () => {
   it("provides the shared frontend PostHog key to automation by default", () => {
     expect(buildAutomationTelemetryEnv({})).toEqual({
@@ -360,22 +348,6 @@ describe("resolveAutomationKvSecret", () => {
     stateDir = mkdtempSync(path.join(tmpdir(), "kv-secret-"));
     return stateDir;
   }
-
-  it("keeps the first session key as the KV secret after the session key rotates", () => {
-    const dir = freshStateDir();
-
-    const first = resolveAutomationKvSecret(
-      { stateDir: dir, sessionApiKey: "session-key-a" },
-      {},
-    );
-    const afterRotation = resolveAutomationKvSecret(
-      { stateDir: dir, sessionApiKey: "session-key-b" },
-      {},
-    );
-
-    expect(first).toBe("session-key-a");
-    expect(afterRotation).toBe("session-key-a");
-  });
 
   it("prefers an explicit AUTOMATION_KV_SECRET without pinning anything", () => {
     const dir = freshStateDir();
@@ -638,7 +610,7 @@ describe("buildConfig", () => {
     expect(config.vitePort).not.toBe(busyPort);
     // Every consumer follows the resolved port.
     expect(getFrontendBackend(config)).toBe(
-      `http://localhost:${config.vitePort}`,
+      `http://127.0.0.1:${config.vitePort}`,
     );
     expect(buildViteFrontendEnv(config).VITE_FRONTEND_PORT).toBe(
       String(config.vitePort),
@@ -658,28 +630,27 @@ describe("buildConfig", () => {
 
   // Only the frontend falls back: the other services keep failing hard so a
   // second agent-canvas instance is still detected (#16904).
-  it.each([
-    ["agent-server", "OH_CANVAS_SAFE_BACKEND_PORT"],
-    ["automation", "OH_CANVAS_SAFE_AUTOMATION_PORT"],
-  ])("still throws when the %s port is busy", async (service, envKey) => {
-    const server = net.createServer();
-    const busyPort = await new Promise<number>((resolve, reject) => {
-      server.listen(0, "127.0.0.1", () => {
-        servers.push(server);
-        resolve((server.address() as net.AddressInfo).port);
+  it.each([["agent-server", "OH_CANVAS_SAFE_BACKEND_PORT"]])(
+    "still throws when the %s port is busy",
+    async (service, envKey) => {
+      const server = net.createServer();
+      const busyPort = await new Promise<number>((resolve, reject) => {
+        server.listen(0, "127.0.0.1", () => {
+          servers.push(server);
+          resolve((server.address() as net.AddressInfo).port);
+        });
+        server.on("error", reject);
       });
-      server.on("error", reject);
-    });
 
-    await expect(
-      buildConfig({}, envWithIsolatedKeyPath({ [envKey]: String(busyPort) })),
-    ).rejects.toThrow(new RegExp(`${service}.*port ${busyPort}`, "i"));
-  });
+      await expect(
+        buildConfig({}, envWithIsolatedKeyPath({ [envKey]: String(busyPort) })),
+      ).rejects.toThrow(new RegExp(`${service}.*port ${busyPort}`, "i"));
+    },
+  );
 
   it.each([
     ["ingress", "19902"],
     ["agent-server", "19900"],
-    ["automation", "19901"],
     ["vscode", "20900"],
   ])("keeps the frontend off the %s port", async (_service, servicePort) => {
     const config = await buildConfig(
@@ -788,42 +759,6 @@ describe("buildConfig", () => {
 
     expect(config.verbose).toBe(true);
   });
-
-  it("sessionApiKey is a 64-char hex string by default", async () => {
-    const config = await buildConfig({}, envWithIsolatedKeyPath());
-
-    expect(config.sessionApiKey).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it("falls back to a freshly persisted session API key by default", async () => {
-    const config = await buildConfig({}, envWithIsolatedKeyPath());
-
-    // Default is a 64-char hex string (256-bit random key) read from /
-    // written to OH_SESSION_API_KEY_PATH.
-    expect(config.sessionApiKey).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it("reuses the persisted session API key across calls (stable across restarts)", async () => {
-    const env = envWithIsolatedKeyPath();
-    const first = await buildConfig({}, env);
-
-    // Simulate a fresh process invocation (the file on disk should be
-    // what makes the key stable).
-    resetPersistedSessionApiKeyCache();
-
-    const second = await buildConfig({}, env);
-
-    expect(second.sessionApiKey).toBe(first.sessionApiKey);
-  });
-
-  it("reads sessionApiKey from LOCAL_BACKEND_API_KEY", async () => {
-    const config = await buildConfig(
-      {},
-      { ...envWithIsolatedKeyPath(), LOCAL_BACKEND_API_KEY: "my-api-key" },
-    );
-
-    expect(config.sessionApiKey).toBe("my-api-key");
-  });
 });
 
 describe("stack mode routing", () => {
@@ -863,7 +798,7 @@ describe("stack mode routing", () => {
     expect(config.launchAutomation).toBe(false);
     expect(getLocalServiceRoutes(config)).toEqual([]);
     expect(getFrontendBackend(config)).toBe(
-      `http://localhost:${config.vitePort}`,
+      `http://127.0.0.1:${config.vitePort}`,
     );
     expect(buildRouteArgs(getLocalServiceRoutes(config))).toEqual([]);
   });
@@ -913,48 +848,18 @@ describe("stack mode routing", () => {
     });
   });
 
-  it("binds Vite to loopback and injects the key by default", async () => {
-    const config = await buildConfig({}, envWithIsolatedKeyPath());
-
-    expect(buildViteFrontendEnv(config)).toMatchObject({
-      VITE_BIND_HOST: "127.0.0.1",
-      VITE_SESSION_API_KEY: config.sessionApiKey,
-    });
-    expect(buildViteFrontendEnv(config)).not.toHaveProperty(
-      "VITE_AUTH_REQUIRED",
-    );
-  });
-
-  it("keeps the session key out of an off-loopback Vite origin", async () => {
+  it("binds Vite to loopback, carries no key, and leaves sign-in to the front", async () => {
     const config = await buildConfig(
       { host: "0.0.0.0" },
       envWithIsolatedKeyPath(),
     );
 
     const viteEnv = buildViteFrontendEnv(config);
-    expect(viteEnv.VITE_BIND_HOST).toBe("0.0.0.0");
+    expect(viteEnv).toMatchObject({
+      VITE_BIND_HOST: "127.0.0.1",
+      VITE_AUTH_REQUIRED: "true",
+    });
     expect(viteEnv).not.toHaveProperty("VITE_SESSION_API_KEY");
-    expect(viteEnv.VITE_AUTH_REQUIRED).toBe("true");
-  });
-
-  it("honors the explicit LAN session-key opt-in for Vite", async () => {
-    const config = await buildConfig(
-      { host: "0.0.0.0", allowLanSessionKey: true },
-      envWithIsolatedKeyPath(),
-    );
-    const env = buildViteFrontendEnv(config);
-    expect(env.VITE_SESSION_API_KEY).toBe(config.sessionApiKey);
-    expect(env.VITE_AUTH_REQUIRED).toBeUndefined();
-  });
-
-  it("keeps public mode key-free even with the LAN opt-in", async () => {
-    const config = await buildConfig(
-      { host: "0.0.0.0", public: true, allowLanSessionKey: true },
-      envWithIsolatedKeyPath({ LOCAL_BACKEND_API_KEY: "public-test-key" }),
-    );
-    const env = buildViteFrontendEnv(config);
-    expect(env.VITE_SESSION_API_KEY).toBeUndefined();
-    expect(env.VITE_AUTH_REQUIRED).toBe("true");
   });
 
   it("makes the key-free ingress reachable to Docker conversations", async () => {
@@ -979,18 +884,6 @@ describe("stack mode routing", () => {
     );
 
     expect(config.bindHost).toBe("127.0.0.1");
-  });
-
-  it("keeps the session key out of public-mode Vite on loopback", async () => {
-    const config = await buildConfig(
-      { public: true },
-      envWithIsolatedKeyPath({ LOCAL_BACKEND_API_KEY: "public-key" }),
-    );
-
-    const viteEnv = buildViteFrontendEnv(config);
-    expect(viteEnv.VITE_BIND_HOST).toBe("127.0.0.1");
-    expect(viteEnv).not.toHaveProperty("VITE_SESSION_API_KEY");
-    expect(viteEnv.VITE_AUTH_REQUIRED).toBe("true");
   });
 
   it("allows frontend-only Vite to target an explicit backend URL", async () => {
@@ -1048,23 +941,17 @@ describe("stack mode routing", () => {
 
     expect(config.launchFrontend).toBe(false);
     expect(config.launchAgentServer).toBe(true);
-    expect(config.launchAutomation).toBe(true);
+    expect(config.launchAutomation).toBe(false);
     expect(getFrontendBackend(config)).toBeNull();
 
     const routes = getLocalServiceRoutes(config);
-    expect(routes).toContainEqual([
-      "/api/automation",
-      `http://127.0.0.1:${config.autoBackendPort}`,
-    ]);
+    expect(routes.map(([prefix]) => prefix)).not.toContain("/api/automation");
     expect(routes).toContainEqual([
       "/api",
       `http://127.0.0.1:${config.agentServerPort}`,
     ]);
 
     const routeArgs = buildRouteArgs(routes);
-    expect(routeArgs).toContain(
-      `/api/automation=http://127.0.0.1:${config.autoBackendPort}`,
-    );
     expect(routeArgs).toContain(
       `/server_info=http://127.0.0.1:${config.agentServerPort}`,
     );
@@ -1495,200 +1382,6 @@ describe("dev-with-automation CLI", () => {
     15_000,
   );
 
-  // Runs the real `main()` with `--backend-only` and lets the caller decide
-  // what the automation backend does. `main()` starts it as
-  // `uv run --project <checkout> uvicorn ... --host 127.0.0.1 --port <port>`;
-  // the fake `uv` hands those arguments to `automationSource` (a Node ESM
-  // script). The agent-server is an in-process stub that answers every request,
-  // so the launcher reaches the automation wait without delay.
-  async function launchBackendOnly(automationSource: string) {
-    const moduleUrl = pathToFileURL(
-      path.join(repoRoot, "scripts", "dev-with-automation.mjs"),
-    ).href;
-    const dir = mkdtempSync(path.join(tmpdir(), "automation-startup-"));
-    const bin = path.join(dir, "bin");
-    const checkout = path.join(dir, "automation");
-    mkdirSync(bin);
-    mkdirSync(checkout);
-    writeFileSync(path.join(checkout, "pyproject.toml"), "");
-    const automationScript = path.join(dir, "automation.mjs");
-    writeFileSync(automationScript, automationSource);
-    // `uvx` only has to exist; the agent-server is stubbed below.
-    writeFileSync(path.join(bin, "uvx"), "#!/bin/sh\nexit 0\n", {
-      mode: 0o755,
-    });
-    writeFileSync(
-      path.join(bin, "uv"),
-      `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(automationScript)} "$@"\n`,
-      { mode: 0o755 },
-    );
-    const ports: number[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      const server = net.createServer();
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve),
-      );
-      ports.push((server.address() as net.AddressInfo).port);
-      await new Promise((resolve) => server.close(resolve));
-    }
-    const [ingressPort, agentServerPort, automationPort] = ports;
-    const launcherScript = path.join(dir, "launch.mjs");
-    writeFileSync(
-      launcherScript,
-      [
-        'import http from "node:http";',
-        `import { main } from ${JSON.stringify(moduleUrl)};`,
-        "const startAgentServer = (config) =>",
-        '  http.createServer((_req, res) => res.end("{}")).listen(config.agentServerPort, "127.0.0.1");',
-        "main({ startAgentServer, agentServerReadyTimeoutMs: 10_000 })",
-        '  .then(() => console.log("LAUNCHED"))',
-        '  .catch((error) => { console.log("FAILED:", error.message); process.exit(1); });',
-      ].join("\n"),
-    );
-
-    const launcher = spawn(
-      process.execPath,
-      [launcherScript, "--backend-only", "--port", String(ingressPort)],
-      {
-        cwd: repoRoot,
-        env: {
-          ...process.env,
-          PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
-          HOME: dir,
-          OH_CANVAS_SAFE_STATE_DIR: path.join(dir, "state"),
-          OH_CANVAS_SAFE_BACKEND_PORT: String(agentServerPort),
-          OH_CANVAS_SAFE_AUTOMATION_PORT: String(automationPort),
-          OH_AUTOMATION_LOCAL_PATH: checkout,
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    let output = "";
-    launcher.stdout.on("data", (chunk) => {
-      output += chunk.toString();
-    });
-    launcher.stderr.on("data", (chunk) => {
-      output += chunk.toString();
-    });
-    const exited = once(launcher, "exit").then(([code]) => code as number);
-
-    return {
-      ingressPort,
-      automationPort,
-      output: () => output,
-      exitCode: (timeoutMs: number) =>
-        Promise.race([exited, delay(timeoutMs).then(() => "timed out")]),
-      async waitForOutput(text: string, timeoutMs: number) {
-        const deadline = Date.now() + timeoutMs;
-        while (!output.includes(text) && Date.now() < deadline) {
-          if (launcher.exitCode !== null) break;
-          await delay(50);
-        }
-        return output.includes(text);
-      },
-      async stop() {
-        // SIGTERM lets the launcher's shutdown handler stop its detached
-        // services; that is also the cleanup when a regression leaves it up.
-        if (launcher.exitCode === null) {
-          launcher.kill("SIGTERM");
-          await Promise.race([exited, delay(6_000)]);
-          if (launcher.exitCode === null) launcher.kill("SIGKILL");
-        }
-        rmSync(dir, { recursive: true, force: true });
-      },
-    };
-  }
-
-  const isListening = (port: number) =>
-    new Promise<boolean>((resolve) => {
-      const socket = net.connect(port, "127.0.0.1");
-      socket.once("connect", () => {
-        socket.destroy();
-        resolve(true);
-      });
-      socket.once("error", () => resolve(false));
-    });
-
-  it.skipIf(process.platform === "win32")(
-    "stops the stack and exits 1 when the automation backend exits during startup",
-    async () => {
-      // Exits the way automation does when a database migration fails.
-      const stack = await launchBackendOnly(
-        'console.error("Failed to apply SQLite migrations");\nprocess.exit(3);\n',
-      );
-
-      try {
-        const exitCode = await stack.exitCode(25_000);
-
-        const output = stack.output();
-        expect(exitCode, output).toBe(1);
-        // The stack is announced without waiting for automation, then
-        // stopped once automation exits. "Ingress:" is the banner's first
-        // entry, printed in every launch mode.
-        const banner = output.indexOf("Ingress:");
-        const failure = output.indexOf(
-          "The automation backend exited during startup (code 3).",
-        );
-        expect(banner, output).toBeGreaterThan(-1);
-        expect(failure, output).toBeGreaterThan(banner);
-        expect(output.slice(failure)).not.toMatch(
-          /Restarting \(|Exited with code/,
-        );
-        expect(await isListening(stack.ingressPort)).toBe(false);
-      } finally {
-        await stack.stop();
-      }
-    },
-    30_000,
-  );
-
-  it.skipIf(process.platform === "win32")(
-    "announces the stack without waiting for the automation backend",
-    async () => {
-      // Listening but not ready yet: the first two health probes get 503, so
-      // "Ready" is only logged after the launcher has polled and waited.
-      const stack = await launchBackendOnly(
-        [
-          'import http from "node:http";',
-          'const port = Number(process.argv[process.argv.indexOf("--port") + 1]);',
-          "let probes = 0;",
-          "http",
-          "  .createServer((req, res) => {",
-          '    const healthy = req.url === "/api/automation/health" && ++probes > 2;',
-          "    res.writeHead(healthy ? 200 : 503).end(healthy ? '{\"status\":\"ok\"}' : '');",
-          "  })",
-          '  .listen(port, "127.0.0.1");',
-          "// Never outlive the test, even if the launcher is killed.",
-          "setTimeout(() => process.exit(0), 30_000);",
-        ].join("\n"),
-      );
-
-      try {
-        expect(
-          await stack.waitForOutput("LAUNCHED", 20_000),
-          stack.output(),
-        ).toBe(true);
-
-        const readyLine = `Ready at http://127.0.0.1:${stack.automationPort}/api/automation/health`;
-        expect(
-          await stack.waitForOutput(readyLine, 20_000),
-          stack.output(),
-        ).toBe(true);
-
-        const output = stack.output();
-        const ready = output.indexOf(readyLine);
-        expect(output.indexOf("Ingress:"), output).toBeGreaterThan(-1);
-        expect(output.indexOf("Ingress:"), output).toBeLessThan(ready);
-        // A healthy start keeps the stack up.
-        expect(await stack.exitCode(1_000)).toBe("timed out");
-        expect(await isListening(stack.ingressPort)).toBe(true);
-      } finally {
-        await stack.stop();
-      }
-    },
-    30_000,
-  );
-
   it("shows help with --help flag", async () => {
     const child = spawn(
       process.execPath,
@@ -1717,8 +1410,7 @@ describe("dev-with-automation CLI", () => {
     expect(output).toContain("--backend-only");
     expect(output).toContain("OH_AUTOMATION_GIT_REF");
     expect(output).toContain("OH_AGENT_SERVER_LOCAL_PATH");
-    expect(output).toContain("OPENHANDS_AUTOMATION_API_KEY");
-    expect(output).toContain("SECRETS:");
+    expect(output).toContain("SIGN-IN:");
   });
 
   it("fails fast with a clear error when OH_AGENT_SERVER_LOCAL_PATH is invalid", async () => {
@@ -2025,45 +1717,5 @@ describe("backend logging defaults", () => {
     const env = buildAgentServerEnv(baseConfig(), { env: {}, verbose: true });
 
     expect(env.LOG_LEVEL).toBe("DEBUG");
-  });
-});
-
-describe("buildMarsWebEnv", () => {
-  it("puts the bridge on the ingress behind the session key, off the static child", () => {
-    const config = { sessionApiKey: "stack-key", marsWebBridge: true } as never;
-    expect(buildMarsWebEnv("ingress", config)).toEqual({
-      MARS_WEB_KEY: "stack-key",
-    });
-    expect(buildMarsWebEnv("static", config)).toEqual({ MARS_WEB: "0" });
-  });
-
-  it("tells the ingress bridge where to keep sign-ins and how to encrypt them", () => {
-    const config = {
-      sessionApiKey: "stack-key",
-      marsWebBridge: true,
-      stateDir: "/home/me/.openhands/agent-canvas",
-      secretKey: "settings-key",
-    } as never;
-    expect(buildMarsWebEnv("ingress", config)).toEqual({
-      MARS_WEB_KEY: "stack-key",
-      MARS_STATE_DIR: "/home/me/.openhands/agent-canvas",
-      OH_SECRET_KEY: "settings-key",
-    });
-    expect(buildMarsWebEnv("static", config)).toEqual({ MARS_WEB: "0" });
-  });
-
-  it("mounts nothing without a session key", () => {
-    expect(
-      buildMarsWebEnv("ingress", { marsWebBridge: true } as never),
-    ).toEqual({ MARS_WEB: "0" });
-  });
-
-  it("mounts nothing under Electron (marsWebBridge: false), even with a key", () => {
-    expect(
-      buildMarsWebEnv("ingress", {
-        sessionApiKey: "k",
-        marsWebBridge: false,
-      } as never),
-    ).toEqual({ MARS_WEB: "0" });
   });
 });

@@ -79,15 +79,6 @@ directory before starting the Agent Server and preserve an explicit override.
 | `OH_AUTOMATION_VERSION`      | PyPI version for automation            | unset (`config/defaults.json`) |
 | `UV_PYTHON`                  | Python version/range for uvx services  | unset (`config/defaults.json`) |
 
-### Alternative: Minimal Mode (without Automation)
-
-To run without the automation service:
-
-```sh
-npm run dev:minimal
-```
-
-This runs only agent-server + Vite (no automation backend or ingress).
 Access at `http://localhost:3001/`
 
 ### Cross-repository version compatibility
@@ -141,8 +132,7 @@ contract pin is independent of Canvas `versions.agentServer`.
 
 `npm run dev`, `npm run dev:static`, and the `agent-canvas` binary select
 **Python** backends with the following precedence (highest first).
-`npm run dev:minimal` uses the same Agent Server selection and does not start
-automation. Leaving an override unset means "use the pin above", not Git
+Leaving an override unset means "use the pin above", not Git
 `main`.
 
 **Agent Server** ([`software-agent-sdk`](https://github.com/OpenHands/software-agent-sdk)):

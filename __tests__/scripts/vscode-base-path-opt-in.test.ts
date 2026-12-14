@@ -133,27 +133,6 @@ describe("every launcher that advertises the prefix also serves it", () => {
     expect(routeArgUses).toHaveLength(2);
   });
 
-  it("dev:minimal opts in and proxies the prefix through Vite", () => {
-    // This mode runs agent-server and Vite with nothing in front of them, so
-    // Vite's own proxy is the only thing that can serve the prefix on the
-    // origin the browser is on.
-    const source = readScript("dev-safe.mjs");
-    expect(optsIntoPrefixMode(source)).toBe(true);
-    expect(source).toContain("VITE_VSCODE_BASE_PATH: config.vscodeBasePath");
-    expect(source).toContain("VITE_VSCODE_TARGET:");
-
-    const viteConfig = readFileSync(
-      path.join(repoRoot, "vite.config.ts"),
-      "utf-8",
-    );
-    expect(viteConfig).toContain("VITE_VSCODE_BASE_PATH");
-    // The editor upgrades to a WebSocket as soon as the workbench loads, so
-    // the proxy entry has to carry ws.
-    expect(viteConfig).toMatch(
-      /\[VITE_VSCODE_BASE_PATH\]: \{[^}]*target: VITE_VSCODE_TARGET,[^}]*ws: true,/s,
-    );
-  });
-
   it("dev-extra-backend stays out of prefix-mode", () => {
     // Its browser origin belongs to a different stack, so a prefix there either
     // does not resolve or resolves to the bundled stack's editor — handing back

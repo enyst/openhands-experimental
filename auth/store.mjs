@@ -21,6 +21,8 @@ import { DatabaseSync } from "node:sqlite";
 export const ROLES = /** @type {const} */ (["read", "write"]);
 export const PROVIDERS = /** @type {const} */ (["github", "google"]);
 export const GUEST_ID = "guest";
+/** This computer's own write member, signed in by a launcher's link. */
+export const LOCAL_ID = "local";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A member's browser session: renewed by use for 30 days, re-login after 90. */
@@ -647,6 +649,52 @@ export function openMemberStore({ dir, file, now = Date.now }) {
            expires_at, absolute_expires_at, sliding) VALUES (?, ?, ?, 1, ?, ?, ?, ?, 0)`,
         ).run(randomUUID(), sha256(secret), id, t, t, NEVER, NEVER);
         return { member: describe(getMemberRow(id)), secret };
+      });
+    },
+
+    /**
+     * A one-time sign-in link for this computer: a Canvas on loopback has no
+     * provider before anyone sets one up, so its launcher prints this link
+     * (as Jupyter prints its token). Makes the `local` write member once;
+     * the link is an unspent session of it that `redeemLocalLink` swaps for
+     * a browser session. Disabling the member ends its links too.
+     */
+    createLocalLink() {
+      const t = now();
+      q(
+        `INSERT OR IGNORE INTO members (id, display_name, role, status, created_at, updated_at)
+         VALUES (?, 'This computer', 'write', 'active', ?, ?)`,
+      ).run(LOCAL_ID, t, t);
+      const secret = newSecret();
+      q(
+        `INSERT INTO sessions (id, secret_hash, member_id, generation, created_at, last_seen,
+         expires_at, absolute_expires_at, sliding)
+         SELECT ?, ?, id, generation, ?, ?, ?, ?, 0 FROM members WHERE id = ?`,
+      ).run(
+        randomUUID(),
+        sha256(secret),
+        t,
+        t,
+        t + DAY_MS,
+        t + DAY_MS,
+        LOCAL_ID,
+      );
+      return secret;
+    },
+
+    /** Spend a local sign-in link for a browser session, or null. */
+    redeemLocalLink(secret, options = {}) {
+      if (typeof secret !== "string" || !secret) return null;
+      return transaction(() => {
+        const link = q(
+          `SELECT s.id FROM sessions s JOIN members m ON m.id = s.member_id
+           WHERE s.secret_hash = ? AND m.id = ? AND m.status = 'active'
+           AND s.generation = m.generation AND s.sliding = 0
+           AND s.revoked_at IS NULL AND s.expires_at > ?`,
+        ).get(sha256(secret), LOCAL_ID, now());
+        if (!link) return null;
+        this.revokeSession(link.id);
+        return this.createSession(LOCAL_ID, options);
       });
     },
 

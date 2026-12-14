@@ -165,7 +165,6 @@ async function startHost(
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as { port: number }).port;
   const env = {
-    OH_CANVAS_AUTH: "members",
     OH_CANVAS_AUTH_STATE_DIR: stateDir,
     OH_CANVAS_GITHUB_CLIENT_ID: "gh-client",
     OH_CANVAS_AUTH_GITHUB_BASE_URL: standIn.githubBase,
@@ -1471,7 +1470,6 @@ describe("provider secrets", () => {
           env: {
             ...process.env,
             ...testKeyring.env,
-            OH_CANVAS_AUTH: "members",
             OH_CANVAS_AUTH_STATE_DIR: mkdtempSync(join(tmpdir(), "ia-")),
             OH_CANVAS_FIRST_MEMBER: `github:${ENGEL.id}`,
             OH_CANVAS_GITHUB_CLIENT_ID: "gh-client",
@@ -1505,13 +1503,13 @@ describe("provider secrets", () => {
 });
 
 describe("configuration", () => {
-  it("stays off unless members are turned on, and needs a public origin off loopback", () => {
+  it("is always on, and needs a public origin off loopback", () => {
     expect(
       resolveAuthConfig({ env: {}, host: "127.0.0.1", port: 8000 }),
-    ).toBeNull();
+    ).toMatchObject({ publicOrigin: "http://127.0.0.1:8000", secure: false });
     expect(() =>
       resolveAuthConfig({
-        env: { OH_CANVAS_AUTH: "members" },
+        env: {},
         host: "0.0.0.0",
         port: 8000,
       }),
@@ -1519,7 +1517,6 @@ describe("configuration", () => {
     expect(() =>
       resolveAuthConfig({
         env: {
-          OH_CANVAS_AUTH: "members",
           OH_CANVAS_FIRST_MEMBER: "invalid-bootstrap",
         },
         host: "127.0.0.1",
@@ -1529,7 +1526,6 @@ describe("configuration", () => {
     expect(
       resolveAuthConfig({
         env: {
-          OH_CANVAS_AUTH: "members",
           PUBLIC_URL: "https://openhands.liberty-labs.org",
         },
         host: "127.0.0.1",
@@ -1539,6 +1535,57 @@ describe("configuration", () => {
       publicOrigin: "https://openhands.liberty-labs.org",
       secure: true,
     });
+  });
+});
+
+describe("the launcher's one-time sign-in link", () => {
+  it("signs this computer's write member in once", async () => {
+    const host = await startHost();
+    const store = openMemberStore({ dir: host.stateDir });
+    const link = store.createLocalLink();
+    store.close();
+
+    const person = browser(host);
+    const first = await person.get(`/auth/local?link=${link}`);
+    expect(first.status).toBe(302);
+    expect(first.headers.get("location")).toBe("/");
+    const me = await (await person.get("/auth/me")).json();
+    expect(me.member).toMatchObject({
+      id: "local",
+      display_name: "This computer",
+      role: "write",
+    });
+
+    const again = await browser(host).get(`/auth/local?link=${link}`);
+    expect(again.status).toBe(401);
+    expect(await again.text()).toContain("used or has expired");
+  });
+
+  it("refuses an expired link, a disabled member and a public origin", async () => {
+    let t = Date.UTC(2026, 11, 14);
+    const dir = mkdtempSync(join(tmpdir(), "canvas-auth-store-"));
+    const store = openMemberStore({ dir, now: () => t });
+    store.addFirstMember(String(ENGEL.id));
+    const old = store.createLocalLink();
+    t += 25 * 60 * 60 * 1000;
+    expect(store.redeemLocalLink(old)).toBeNull();
+    const fresh = store.createLocalLink();
+    store.updateMember("local", { role: "write", status: "disabled" });
+    expect(store.redeemLocalLink(fresh)).toBeNull();
+    store.updateMember("local", { role: "write", status: "active" });
+    expect(store.redeemLocalLink(store.createLocalLink())).toMatchObject({
+      secret: expect.any(String),
+    });
+    store.close();
+
+    const host = await startHost({
+      OH_CANVAS_PUBLIC_URL: "https://canvas.example",
+    });
+    const hostStore = openMemberStore({ dir: host.stateDir });
+    const link = hostStore.createLocalLink();
+    hostStore.close();
+    const response = await browser(host).get(`/auth/local?link=${link}`);
+    expect(response.status).not.toBe(302);
   });
 });
 

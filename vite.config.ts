@@ -134,7 +134,7 @@ export default defineConfig(({ command, mode }) => {
   // the local dev server may bake one in.
   if (command === "build" && VITE_SESSION_API_KEY) {
     throw new Error(
-      "VITE_SESSION_API_KEY is set, but a build must not carry a shared key. Unset it: the static server or sign-in supplies access at runtime.",
+      "VITE_SESSION_API_KEY is set, but a build must not carry a shared key. Unset it: people sign in, agents use their own keys.",
     );
   }
 

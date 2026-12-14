@@ -44,7 +44,8 @@ describe("agent-canvas CLI", () => {
     expect(stdout).toContain("USAGE:");
     expect(stdout).toContain("--frontend-only");
     expect(stdout).toContain("--backend-only");
-    expect(stdout).toContain("--allow-lan-session-key");
+    expect(stdout).toContain("SIGN-IN:");
+    expect(stdout).not.toContain("--allow-lan-session-key");
     expect(stdout).toContain("--help");
   });
 

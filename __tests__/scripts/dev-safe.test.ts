@@ -6,19 +6,14 @@
 // the Node environment has the standard WHATWG URL behavior that honors
 // the file:// base.
 import net from "node:net";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import process from "node:process";
-import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { server as mswServer } from "#/mocks/node";
 import {
   assertPortsFree,
   buildSafeDevConfig,
-  buildSafeDevConfigAsync,
   buildNpmScriptCommand,
   buildAgentServerCommand,
   buildAgentServerEnv,
@@ -29,19 +24,15 @@ import {
   formatMissingUvxGuidance,
   formatMissingFrontendDependenciesGuidance,
   getMissingFrontendDependencyBins,
-  getViteSessionApiKey,
   validateFrontendDependencies,
   validateLocalAgentServerPath,
   findFreePort,
   findFreePorts,
-  getOrCreatePersistedSessionApiKey,
-  resetPersistedSessionApiKeyCache,
   resolveExtensionsDir,
   resolveFrontendPort,
   UVX_CONSTRAINTS_FILE,
 } from "../../scripts/dev-safe.mjs";
 import {
-  chmodSync,
   existsSync,
   mkdtempSync,
   mkdirSync,
@@ -49,7 +40,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 
 beforeAll(() => mswServer.close());
 afterAll(() => mswServer.listen({ onUnhandledFrame: "bypass" }));
@@ -258,65 +248,6 @@ describe("findFreePorts", () => {
     // (or a fallback if 19800 happens to be busy)
     expect(typeof result.free).toBe("number");
     expect(result.free).toBeGreaterThan(0);
-  });
-});
-
-describe("buildSafeDevConfigAsync", () => {
-  const servers: net.Server[] = [];
-  let keyTmp: string | null = null;
-
-  afterEach(() => {
-    for (const server of servers) {
-      server.close();
-    }
-    servers.length = 0;
-    if (keyTmp) {
-      rmSync(keyTmp, { recursive: true, force: true });
-      keyTmp = null;
-    }
-    resetPersistedSessionApiKeyCache();
-  });
-
-  function tempKeyPath(): string {
-    keyTmp = mkdtempSync(path.join(tmpdir(), "dev-safe-async-key-"));
-    return path.join(keyTmp, "session-api-key.txt");
-  }
-
-  it("returns config with dynamically allocated ports", async () => {
-    // Use a high port so the assertPortsFree check passes even when a real
-    // dev stack is running on the default port (18000).
-    const config = await buildSafeDevConfigAsync(repoRoot, {
-      OH_CANVAS_SAFE_BACKEND_PORT: "19800",
-      OH_SESSION_API_KEY_PATH: tempKeyPath(),
-    });
-
-    expect(typeof config.backendPort).toBe("number");
-    expect(config.backendPort).toBeGreaterThan(0);
-    expect(typeof config.vscodePort).toBe("number");
-    expect(config.vscodePort).toBeGreaterThan(0);
-    // Ports should be different
-    expect(config.backendPort).not.toBe(config.vscodePort);
-  });
-
-  it("throws when preferred port is busy", async () => {
-    // Block a specific high port we'll request
-    const busyPort = 19600;
-    const server = net.createServer();
-    await new Promise<void>((resolve, reject) => {
-      server.listen(busyPort, "127.0.0.1", () => {
-        servers.push(server);
-        resolve();
-      });
-      server.on("error", reject);
-    });
-
-    // Request the busy port via env var — should throw instead of falling back
-    await expect(
-      buildSafeDevConfigAsync(repoRoot, {
-        OH_CANVAS_SAFE_BACKEND_PORT: busyPort.toString(),
-        OH_SESSION_API_KEY_PATH: tempKeyPath(),
-      }),
-    ).rejects.toThrow(/agent-server.*port 19600/i);
   });
 });
 
@@ -542,23 +473,8 @@ describe("buildAgentServerTelemetryEnv", () => {
 
     expect(env).toMatchObject({
       OH_TELEMETRY_EXPORTER: "posthog",
-      OH_SESSION_API_KEYS_0: "session",
     });
-  });
-
-  it("keeps a member-mode agent server closed until trust is set", () => {
-    const members = { OH_CANVAS_AUTH: "members" };
-    const locked = buildAgentServerEnv(agentServerConfig, { env: members });
-    expect(locked.OH_AUTH_PUBLIC_KEYS_0_KID).toBe("no-trust-yet");
-    expect(locked.OH_AUTH_PUBLIC_KEYS_0_PUBLIC_KEY).toContain("PUBLIC KEY");
-
-    const trusted = buildAgentServerEnv(agentServerConfig, {
-      env: { ...members, OH_AUTH_PUBLIC_KEYS_0_KID: "front" },
-    });
-    expect(trusted).not.toHaveProperty("OH_AUTH_PUBLIC_KEYS_0_KID");
-    expect(
-      buildAgentServerEnv(agentServerConfig, { env: {} }),
-    ).not.toHaveProperty("OH_AUTH_PUBLIC_KEYS_0_KID");
+    expect(env).not.toHaveProperty("OH_SESSION_API_KEYS_0");
   });
 
   it("forwards configured Docker conversation runtime settings", () => {
@@ -941,42 +857,11 @@ describe("validateLocalAgentServerPath", () => {
   });
 });
 
-describe("getViteSessionApiKey", () => {
-  it("only injects the key on loopback listeners", () => {
-    const config = { sessionApiKey: "local-secret" };
-
-    expect(getViteSessionApiKey(config, {})).toBe("local-secret");
-    expect(getViteSessionApiKey(config, { VITE_BIND_HOST: "127.0.0.1" })).toBe(
-      "local-secret",
-    );
-    expect(getViteSessionApiKey(config, { VITE_BIND_HOST: "0.0.0.0" })).toBe(
-      "",
-    );
-  });
-});
-
 describe("buildSafeDevConfig", () => {
-  let keyTmp: string | null = null;
-
-  afterEach(() => {
-    if (keyTmp) {
-      rmSync(keyTmp, { recursive: true, force: true });
-      keyTmp = null;
-    }
-    resetPersistedSessionApiKeyCache();
-  });
-
-  function tempKeyPath(): string {
-    keyTmp = mkdtempSync(path.join(tmpdir(), "dev-safe-key-"));
-    return path.join(keyTmp, "session-api-key.txt");
-  }
-
   it("builds isolated default paths and ports", () => {
     const cwd = "/workspace/project/agent-canvas";
 
-    const config = buildSafeDevConfig(cwd, {
-      OH_SESSION_API_KEY_PATH: tempKeyPath(),
-    });
+    const config = buildSafeDevConfig(cwd, {});
 
     expect(config.backendPort).toBe(18000);
     expect(config.vscodePort).toBe(18001);
@@ -1006,7 +891,6 @@ describe("buildSafeDevConfig", () => {
       OH_CANVAS_SAFE_VSCODE_PORT: "19010",
       OH_CANVAS_SAFE_STATE_DIR: ".tmp/dev-safe",
       VITE_WORKING_DIR: "/workspace/custom-repo",
-      OH_SESSION_API_KEY_PATH: tempKeyPath(),
     });
 
     expect(config.backendPort).toBe(19000);
@@ -1022,109 +906,9 @@ describe("buildSafeDevConfig", () => {
   it("honors TMUX_TMPDIR for hosts without socket-capable homes", () => {
     const config = buildSafeDevConfig("/workspace/project/agent-canvas", {
       TMUX_TMPDIR: "/tmp",
-      OH_SESSION_API_KEY_PATH: tempKeyPath(),
     });
 
     expect(config.tmuxTmpDir).toBe("/tmp");
-  });
-
-  it("falls back to the persisted session key file when no env override is set", () => {
-    const keyPath = tempKeyPath();
-    const config = buildSafeDevConfig("/workspace/project/agent-canvas", {
-      OH_SESSION_API_KEY_PATH: keyPath,
-    });
-
-    // A fresh hex key was generated and persisted.
-    expect(config.sessionApiKey).toMatch(/^[a-f0-9]{64}$/);
-    expect(readFileSync(keyPath, "utf8").trim()).toBe(config.sessionApiKey);
-  });
-
-  it("reuses the same key across config builds, simulating restarts", () => {
-    const keyPath = tempKeyPath();
-
-    const first = buildSafeDevConfig("/workspace/project/agent-canvas", {
-      OH_SESSION_API_KEY_PATH: keyPath,
-    });
-
-    // Simulate a fresh process by clearing the in-memory cache; the file
-    // on disk is what should make the key stable.
-    resetPersistedSessionApiKeyCache();
-
-    const second = buildSafeDevConfig("/workspace/project/agent-canvas", {
-      OH_SESSION_API_KEY_PATH: keyPath,
-    });
-
-    expect(second.sessionApiKey).toBe(first.sessionApiKey);
-  });
-
-  it("LOCAL_BACKEND_API_KEY takes precedence over the persisted file", () => {
-    const keyPath = tempKeyPath();
-    // Pre-seed the file with one key.
-    mkdirSync(path.dirname(keyPath), { recursive: true });
-    writeFileSync(keyPath, "persisted-key-value\n");
-
-    const config = buildSafeDevConfig("/workspace/project/agent-canvas", {
-      LOCAL_BACKEND_API_KEY: "env-key-wins",
-      OH_SESSION_API_KEY_PATH: keyPath,
-    });
-
-    expect(config.sessionApiKey).toBe("env-key-wins");
-    // The file is left untouched.
-    expect(readFileSync(keyPath, "utf8").trim()).toBe("persisted-key-value");
-  });
-});
-
-describe("getOrCreatePersistedSessionApiKey", () => {
-  let dir: string | null = null;
-
-  afterEach(() => {
-    if (dir) {
-      rmSync(dir, { recursive: true, force: true });
-      dir = null;
-    }
-    resetPersistedSessionApiKeyCache();
-  });
-
-  function tempPath(): string {
-    dir = mkdtempSync(path.join(tmpdir(), "session-key-"));
-    return path.join(dir, "nested", "session-api-key.txt");
-  }
-
-  it("creates the file (and parent dirs) with a hex key on first call", () => {
-    const filePath = tempPath();
-    const key = getOrCreatePersistedSessionApiKey(filePath);
-
-    expect(key).toMatch(/^[a-f0-9]{64}$/);
-    expect(readFileSync(filePath, "utf8").trim()).toBe(key);
-  });
-
-  it("returns the existing key on subsequent calls (after cache reset)", () => {
-    const filePath = tempPath();
-    const first = getOrCreatePersistedSessionApiKey(filePath);
-
-    resetPersistedSessionApiKeyCache();
-
-    const second = getOrCreatePersistedSessionApiKey(filePath);
-    expect(second).toBe(first);
-  });
-
-  it("trims surrounding whitespace from the persisted file", () => {
-    const filePath = tempPath();
-    mkdirSync(path.dirname(filePath), { recursive: true });
-    writeFileSync(filePath, "  abcdef1234  \n");
-
-    const key = getOrCreatePersistedSessionApiKey(filePath);
-    expect(key).toBe("abcdef1234");
-  });
-
-  it("regenerates and overwrites when the file is empty", () => {
-    const filePath = tempPath();
-    mkdirSync(path.dirname(filePath), { recursive: true });
-    writeFileSync(filePath, "   \n");
-
-    const key = getOrCreatePersistedSessionApiKey(filePath);
-    expect(key).toMatch(/^[a-f0-9]{64}$/);
-    expect(readFileSync(filePath, "utf8").trim()).toBe(key);
   });
 });
 
@@ -1199,159 +983,6 @@ describe("buildNpmScriptCommand", () => {
       args: ["/d", "/s", "/c", "npm", "run", "dev:frontend"],
     });
   });
-});
-
-describe("dev-safe CLI startup", () => {
-  it("exits promptly when uvx is missing", async () => {
-    // Skip this test if uvx is globally installed via /usr/local/bin symlink
-    // that may still be accessible even with a stripped PATH
-    const child = spawn(process.execPath, ["scripts/dev-safe.mjs"], {
-      cwd: repoRoot,
-      env: {
-        // Use empty PATH to ensure uvx is not found.
-        PATH: "",
-        // Redirect the agent-server port to a high free port so the
-        // assertPortsFree pre-flight check passes when a real dev stack is
-        // running on the default port (18000) — the test is about uvx, not
-        // port detection.
-        OH_CANVAS_SAFE_BACKEND_PORT: "19810",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-
-    let output = "";
-    child.stdout.on("data", (chunk) => {
-      output += chunk.toString();
-    });
-    child.stderr.on("data", (chunk) => {
-      output += chunk.toString();
-    });
-
-    const exitResult = await Promise.race([
-      once(child, "exit").then(([code, signal]) => ({
-        code,
-        signal,
-        timedOut: false,
-      })),
-      delay(4_000).then(() => ({ code: null, signal: null, timedOut: true })),
-    ]);
-
-    if (exitResult.timedOut) {
-      child.kill("SIGKILL");
-    }
-
-    expect(exitResult.timedOut).toBe(false);
-    expect(exitResult.code).toBe(1);
-    expect(output).toContain("Failed to start uvx");
-    expect(output).toContain("curl -LsSf https://astral.sh/uv/install.sh | sh");
-    expect(output).toContain(
-      "https://docs.astral.sh/uv/getting-started/installation/",
-    );
-    expect(output).toContain("README.md");
-    expect(output).toContain("npm run dev:mock");
-    expect(output).toContain("spawn uvx ENOENT");
-  });
-
-  it.skipIf(process.platform === "win32")(
-    "cleans up the detached agent-server when the launcher receives SIGHUP",
-    async () => {
-      // Services are spawned detached (getProcessTreeSpawnOptions), so killing
-      // the launcher does not kill them. Drive the real launcher with a stub
-      // agent-server, then SIGHUP the launcher and assert the stub's port is
-      // released rather than held by a survivor.
-      const stubDir = mkdtempSync(path.join(tmpdir(), "dev-safe-sighup-"));
-      const stubJs = path.join(stubDir, "stub-agent-server.mjs");
-      const uvxStub = path.join(stubDir, "uvx");
-
-      writeFileSync(
-        stubJs,
-        [
-          'import net from "node:net";',
-          'const portIndex = process.argv.indexOf("--port");',
-          "const port = Number(process.argv[portIndex + 1]);",
-          "const server = net.createServer(() => {});",
-          'server.listen(port, "127.0.0.1", () => {',
-          '  console.log("STUB_LISTENING", process.pid, port);',
-          "});",
-          "setInterval(() => {}, 1_000);",
-        ].join("\n"),
-      );
-      writeFileSync(
-        uvxStub,
-        `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(stubJs)} "$@"\n`,
-      );
-      chmodSync(uvxStub, 0o755);
-
-      const backendPort = await findFreePort(0);
-      const isPortListening = async () =>
-        new Promise<boolean>((resolve) => {
-          const socket = net
-            .connect(backendPort, "127.0.0.1")
-            .on("connect", () => {
-              socket.destroy();
-              resolve(true);
-            })
-            .on("error", () => resolve(false));
-        });
-
-      const launcher = spawn(process.execPath, ["scripts/dev-safe.mjs"], {
-        cwd: repoRoot,
-        env: {
-          ...process.env,
-          PATH: `${stubDir}${path.delimiter}${process.env.PATH ?? ""}`,
-          OH_CANVAS_SAFE_BACKEND_PORT: String(backendPort),
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-
-      let output = "";
-      let stubPid: number | undefined;
-      const capture = (chunk: Buffer) => {
-        output += chunk.toString();
-        const stubMatch = output.match(/STUB_LISTENING (\d+)/);
-        if (stubMatch) stubPid = Number(stubMatch[1]);
-      };
-      launcher.stdout.on("data", capture);
-      launcher.stderr.on("data", capture);
-
-      try {
-        const readyDeadline = Date.now() + 20_000;
-        let listening = false;
-        while (!listening && Date.now() < readyDeadline) {
-          if (launcher.exitCode !== null) break;
-          listening = await isPortListening();
-          if (!listening) await delay(100);
-        }
-        expect(listening, output).toBe(true);
-
-        launcher.kill("SIGHUP");
-        await Promise.race([once(launcher, "exit"), delay(10_000)]);
-
-        // shutdown() forwards SIGTERM, then SIGKILLs after 3s.
-        const freeDeadline = Date.now() + 12_000;
-        let stillListening = true;
-        while (stillListening && Date.now() < freeDeadline) {
-          stillListening = await isPortListening();
-          if (stillListening) await delay(200);
-        }
-        expect(stillListening, output).toBe(false);
-      } finally {
-        if (launcher.exitCode === null) launcher.kill("SIGKILL");
-        // The stub is a detached process-group leader, so killing the launcher
-        // does not reap it. Without this, the regression path this test exists
-        // to catch would itself leave the stub holding its port indefinitely.
-        if (stubPid !== undefined) {
-          try {
-            process.kill(-stubPid, "SIGKILL");
-          } catch {
-            // Already gone, which is the passing path.
-          }
-        }
-        rmSync(stubDir, { recursive: true, force: true });
-      }
-    },
-    45_000,
-  );
 });
 
 interface RuntimeServiceEntry {

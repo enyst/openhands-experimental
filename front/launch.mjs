@@ -1,56 +1,74 @@
 /**
- * For the dev launchers: with member sign-in on, the front takes the
- * ingress's place, on the same port with the same routes, so every port a
- * browser, the verify harness or an agent uses stays the same.
+ * For the dev launchers: the front takes the public port with the routes the
+ * ingress had, so every port a browser, the verify harness or an agent uses
+ * stays the same. There is no shared key: people sign in, agents use keys a
+ * write member makes on the Members page. On loopback, the launcher prints a
+ * one-time sign-in link for this computer (localSignInLink).
  */
 
-import { generateKeyPairSync } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { DEFAULT_BIND_HOST } from "../scripts/bind-host.mjs";
-
-/** Member-mode pages sit behind the front, even when it listens on a LAN address. */
-export function pagesHost(host, env = process.env) {
-  return membersOn(env) ? DEFAULT_BIND_HOST : host;
-}
-
-const here = dirname(fileURLToPath(import.meta.url));
+import { resolveAuthConfig } from "../auth/index.mjs";
+import { authStateDir } from "../auth/secrets.mjs";
+import { openMemberStore } from "../auth/store.mjs";
+import { loadSigningKey } from "../auth/tokens.mjs";
+import { openSecretStore } from "../scripts/mars-secret-store.mjs";
 
 /** The script a launcher runs as its public entry point. */
-export function entryScript(projectRoot, env = process.env) {
-  return membersOn(env)
-    ? join(here, "server.mjs")
-    : join(projectRoot, "scripts", "ingress.mjs");
-}
-
-export function membersOn(env = process.env) {
-  return env.OH_CANVAS_AUTH?.trim() === "members";
-}
+export const FRONT_SCRIPT = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "server.mjs",
+);
 
 /**
- * With members on and no trust set yet (`OH_AUTH_PUBLIC_KEYS_0_*`), the agent
- * server trusts a key nobody holds: it then needs a credential and refuses
- * everyone, instead of serving anyone on loopback, until trust is set.
+ * The agent server's trust in the front's tokens (`OH_AUTH_PUBLIC_KEYS_0_*`):
+ * the public half of the signing key the front will load from the same
+ * store, so the agent server needs a member's or agent's token from its
+ * first request. A trust already set (a deployment, the verify stand-in)
+ * stays.
+ *
+ * @param {Record<string, string | undefined>} env The front's environment
+ * @param {{ host: string, port: number }} bind Where the front listens
  */
-export function agentServerTrustUntilSet(env = process.env) {
-  if (!membersOn(env) || env.OH_AUTH_PUBLIC_KEYS_0_KID) return {};
-  const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-384" });
+export function agentServerTrust(env, { host, port }) {
+  if (env.OH_AUTH_PUBLIC_KEYS_0_KID) return {};
+  const { publicOrigin } = resolveAuthConfig({ env, host, port });
+  const log = (message) => console.warn(`[front] ${message}`);
+  const key = loadSigningKey({
+    env,
+    secretStore: openSecretStore({ env, dir: authStateDir(env), log }),
+    log,
+  });
   return {
-    OH_AUTH_PUBLIC_KEYS_0_KID: "no-trust-yet",
-    OH_AUTH_PUBLIC_KEYS_0_PUBLIC_KEY: publicKey.export({
-      type: "spki",
-      format: "pem",
-    }),
-    OH_AUTH_PUBLIC_KEYS_0_ISSUER: "none",
+    OH_AUTH_PUBLIC_KEYS_0_KID: key.kid,
+    OH_AUTH_PUBLIC_KEYS_0_PUBLIC_KEY: JSON.stringify(key.publicJwk),
+    OH_AUTH_PUBLIC_KEYS_0_ISSUER: publicOrigin,
     OH_AUTH_PUBLIC_KEYS_0_AUDIENCE: "agent-server",
   };
 }
 
 /**
+ * A one-time link that signs this computer's own write member in, for a
+ * front on loopback; null for a public one (it has providers instead).
+ *
+ * @param {Record<string, string | undefined>} env The front's environment
+ * @param {{ host: string, port: number }} bind Where the front listens
+ */
+export function localSignInLink(env, { host, port }) {
+  const { publicOrigin, secure } = resolveAuthConfig({ env, host, port });
+  if (secure) return null;
+  const store = openMemberStore({ dir: authStateDir(env) });
+  try {
+    return `${publicOrigin}/auth/local?link=${store.createLocalLink()}`;
+  } finally {
+    store.close();
+  }
+}
+
+/**
  * What the front gets on top of the launcher's environment: where the
  * members database lives and the settings key that keeps the signing key.
- * No shared key: people sign in, agents use keys made on the Members page.
  * `secrets` is what the launcher took out of its own environment at start
  * (auth/secrets.mjs takeAuthSecrets): only the front gets it back.
  *

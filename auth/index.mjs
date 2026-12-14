@@ -9,8 +9,11 @@
  * member may read everything, a write member may change everything,
  * including the member list.
  *
- * Off unless `OH_CANVAS_AUTH=members`. The front (front/server.mjs) mounts it
- * and calls this narrow surface; the gates live in gate.mjs:
+ * Always on: the front (front/server.mjs) mounts it and calls this narrow
+ * surface; the gates live in gate.mjs. There is no shared key: people sign
+ * in (on loopback, also through a launcher's one-time link), agents use
+ * keys.
+ *
  *
  *   handleHttp(req, res)       — serves everything under /auth
  *   guardPage(req, res)        — sends a page navigation with no session to sign-in
@@ -26,7 +29,6 @@
  * cookie.
  *
  * Settings (environment):
- *   OH_CANVAS_AUTH=members             turn it on
  *   OH_CANVAS_PUBLIC_URL / PUBLIC_URL  the origin people use; issuer and callbacks
  *   OH_CANVAS_GITHUB_CLIENT_ID         GitHub OAuth app
  *   OH_CANVAS_GOOGLE_CLIENT_ID         Google OAuth client
@@ -70,6 +72,7 @@ import {
 } from "./secrets.mjs";
 import {
   GUEST_ID,
+  LOCAL_ID,
   KEY_PREFIX,
   SESSION_ABSOLUTE_MS,
   GUEST_SESSION_MS,
@@ -167,14 +170,13 @@ function toIso(ms) {
   return ms === null || ms === undefined ? null : new Date(ms).toISOString();
 }
 
-/** The settings the module runs with, or null when members are off. */
+/** The settings the module runs with. */
 export function resolveAuthConfig({
   env = process.env,
   host,
   port,
   basePath = "/",
 }) {
-  if (env.OH_CANVAS_AUTH?.trim() !== "members") return null;
   const configured = (env.OH_CANVAS_PUBLIC_URL || env.PUBLIC_URL || "").trim();
   let publicOrigin;
   if (configured) {
@@ -189,7 +191,7 @@ export function resolveAuthConfig({
     publicOrigin = `http://127.0.0.1:${port}`;
   } else {
     throw new Error(
-      "OH_CANVAS_AUTH=members needs OH_CANVAS_PUBLIC_URL (or PUBLIC_URL) on a non-loopback host, so sign-in callbacks have one fixed address.",
+      "Member sign-in needs OH_CANVAS_PUBLIC_URL (or PUBLIC_URL) on a non-loopback host, so sign-in callbacks have one fixed address.",
     );
   }
   const first = env.OH_CANVAS_FIRST_MEMBER?.trim();
@@ -215,8 +217,7 @@ export function resolveAuthConfig({
 }
 
 /**
- * Mount member sign-in, or return null when `OH_CANVAS_AUTH` is not
- * `members`. Throws on a configuration that would let nobody in or point
+ * Mount member sign-in. Throws on a configuration that would point
  * callbacks nowhere.
  *
  * @param {object} options
@@ -246,7 +247,6 @@ export function mountCanvasAuth({
   dropAuthSecrets(env);
   if (env !== process.env) dropAuthSecrets(process.env);
   const config = resolveAuthConfig({ env, host, port, basePath });
-  if (!config) return null;
   return createCanvasAuth({
     env: signingKey ? { ...env, [SIGNING_KEY_ENV_NAME]: signingKey } : env,
     config,
@@ -287,7 +287,8 @@ export function createCanvasAuth({
   });
   const store = openMemberStore({ dir: config.stateDir, file: storeFile, now });
   store.ensureGuest();
-  if (providers.size === 0 && !store.guestOn()) {
+  // On loopback a launcher's link signs this computer in (createLocalLink).
+  if (config.secure && providers.size === 0 && !store.guestOn()) {
     log(
       "no GitHub or Google client is configured and guest is off, so nobody can sign in.",
     );
@@ -296,7 +297,7 @@ export function createCanvasAuth({
     log("added the first GitHub writer.");
   }
   fillGithubProfiles({ github: providers.get("github"), store, log });
-  if (store.activeWriters() === 0) {
+  if (config.secure && store.activeWriters() === 0) {
     log("there is no active write member yet; set OH_CANVAS_FIRST_MEMBER.");
   }
   const writeLog = openWriteLog({
@@ -873,6 +874,34 @@ export function createCanvasAuth({
 
     if (p === `${AUTH_PREFIX}/guest` && method === "POST")
       return guestSignIn(req, res);
+
+    // A launcher's one-time link signs this computer's own member in. Only
+    // a Canvas on loopback (http) takes it; a public one has providers.
+    if (p === `${AUTH_PREFIX}/local` && isGet && !config.secure) {
+      const session = store.redeemLocalLink(url.searchParams.get("link"), {
+        userAgent: req.headers["user-agent"],
+        ip: clientIp(req),
+      });
+      if (!session) {
+        throw new HttpError(
+          401,
+          "unauthenticated",
+          "This sign-in link was used or has expired. Start Canvas again for a new one.",
+        );
+      }
+      writeLog.record(memberPrincipal(store.getMember(LOCAL_ID)), "sign_in", {
+        provider: "local",
+        session: session.id,
+      });
+      res.writeHead(302, {
+        Location: config.homePath,
+        "Set-Cookie": sessionCookie(session.secret, SESSION_ABSOLUTE_MS),
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+      });
+      res.end();
+      return;
+    }
 
     // An agent opens the app in a browser with its key: the browser gets a
     // one-day session of the agent member, so no page ever carries a key and

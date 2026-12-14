@@ -4,13 +4,7 @@ import {
   type IncomingMessage,
   type Server,
 } from "node:http";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
@@ -136,67 +130,6 @@ describe("static-server.mjs", () => {
   describe("parseArgs", () => {
     it("defaults host to IPv4 loopback", () => {
       expect(parseArgs([]).host).toBe("127.0.0.1");
-    });
-
-    it("defaults sessionApiKey to null", () => {
-      const config = parseArgs([]);
-      expect(config.sessionApiKey).toBeNull();
-    });
-
-    it("parses --session-api-key", () => {
-      const config = parseArgs(["--session-api-key", "my-test-key"]);
-      expect(config.sessionApiKey).toBe("my-test-key");
-    });
-
-    it("treats empty string as null for session key", () => {
-      const config = parseArgs(["--session-api-key", ""]);
-      expect(config.sessionApiKey).toBeNull();
-    });
-
-    it("falls back to the SESSION_API_KEY env var when no flag is given", () => {
-      const previous = process.env.SESSION_API_KEY;
-      try {
-        process.env.SESSION_API_KEY = "env-key";
-        const config = parseArgs([]);
-        expect(config.sessionApiKey).toBe("env-key");
-      } finally {
-        if (previous === undefined) {
-          delete process.env.SESSION_API_KEY;
-        } else {
-          process.env.SESSION_API_KEY = previous;
-        }
-      }
-    });
-
-    it("prefers --session-api-key over the SESSION_API_KEY env var", () => {
-      const previous = process.env.SESSION_API_KEY;
-      try {
-        process.env.SESSION_API_KEY = "env-key";
-        const config = parseArgs(["--session-api-key", "argv-key"]);
-        expect(config.sessionApiKey).toBe("argv-key");
-      } finally {
-        if (previous === undefined) {
-          delete process.env.SESSION_API_KEY;
-        } else {
-          process.env.SESSION_API_KEY = previous;
-        }
-      }
-    });
-
-    it("ignores the SESSION_API_KEY env var in public mode (--auth-required)", () => {
-      const previous = process.env.SESSION_API_KEY;
-      try {
-        process.env.SESSION_API_KEY = "env-key";
-        const config = parseArgs(["--auth-required"]);
-        expect(config.sessionApiKey).toBeNull();
-        expect(config.authRequired).toBe(true);
-      } finally {
-        if (previous === undefined) {
-          delete process.env.SESSION_API_KEY;
-        } else {
-          process.env.SESSION_API_KEY = previous;
-        }
-      }
     });
 
     it("defaults runtimeServicesInfo to null", () => {
@@ -701,14 +634,14 @@ describe("static-server.mjs", () => {
     });
   });
 
-  describe("session key injection", () => {
-    async function startServerWithKey(dir: string, sessionApiKey: string) {
+  describe("index.html injection", () => {
+    async function startServerWithKey(dir: string, lockToCloud: string) {
       const server = await startStaticServer({
         port: 0,
         host: "127.0.0.1",
         dir,
         routes: {},
-        sessionApiKey,
+        lockToCloud,
       });
       servers.push(server);
       const address = server.address();
@@ -717,70 +650,6 @@ describe("static-server.mjs", () => {
       }
       return `http://127.0.0.1:${address.port}`;
     }
-
-    it("injects session key script into index.html", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      const origin = await startServerWithKey(buildDir, "test-session-key");
-      const response = await fetch(`${origin}/`);
-
-      expect(response.status).toBe(200);
-      const body = await response.text();
-      expect(body).toContain("openhands-agent-server-config");
-      expect(body).toContain("test-session-key");
-      expect(body).toContain("sessionApiKey");
-    });
-
-    // Regression test: the published `agent-canvas` binary builds without
-    // VITE_SESSION_API_KEY baked in, so the React app reads the key from
-    // `window.__AGENT_CANVAS_SESSION_API_KEY__` (see
-    // `getBakedSessionApiKey()` in `src/api/agent-server-config.ts`).
-    // Without this assignment, `makeDefaultLocalBackend()` returns null
-    // on a fresh install and the user gets the Manage Backends modal
-    // instead of onboarding.
-    it("exposes the session key on window.__AGENT_CANVAS_SESSION_API_KEY__", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      const origin = await startServerWithKey(buildDir, "runtime-key");
-      const response = await fetch(`${origin}/`);
-      const body = await response.text();
-
-      expect(body).toContain("window.__AGENT_CANVAS_SESSION_API_KEY__");
-      expect(body).toContain('"runtime-key"');
-      // The window assignment must precede the localStorage write so the
-      // global is set even if storage access throws (private mode, etc.).
-      const windowIdx = body.indexOf("__AGENT_CANVAS_SESSION_API_KEY__");
-      const localStorageIdx = body.indexOf("openhands-agent-server-config");
-      expect(windowIdx).toBeGreaterThan(-1);
-      expect(localStorageIdx).toBeGreaterThan(-1);
-      expect(windowIdx).toBeLessThan(localStorageIdx);
-    });
-
-    it("injects session key into SPA fallback index.html", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      const origin = await startServerWithKey(buildDir, "fallback-key");
-      const response = await fetch(`${origin}/some/deep/route`);
-
-      expect(response.status).toBe(200);
-      const body = await response.text();
-      expect(body).toContain("fallback-key");
-    });
 
     it("does not inject into non-html asset responses", async () => {
       const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
@@ -803,21 +672,7 @@ describe("static-server.mjs", () => {
       expect(body).not.toContain("should-not-inject");
     });
 
-    it("sets Cache-Control: no-store when session key is injected", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      const origin = await startServerWithKey(buildDir, "cache-test-key");
-      const response = await fetch(`${origin}/`);
-
-      expect(response.headers.get("cache-control")).toBe("no-store");
-    });
-
-    it("sets Cache-Control: no-cache when session key is not present but other config is injected", async () => {
+    it("sets Cache-Control: no-cache on an injected page", async () => {
       const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
       tempDirs.push(buildDir);
       writeFileSync(
@@ -840,131 +695,6 @@ describe("static-server.mjs", () => {
       const response = await fetch(`${origin}/`);
 
       expect(response.headers.get("cache-control")).toBe("no-cache");
-    });
-
-    it("does not inject the env session key when bound off-loopback", async () => {
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      try {
-        const server = await startStaticServer({
-          ...parseArgs(["--host", "0.0.0.0"], {
-            SESSION_API_KEY: "lan-secret",
-          }),
-          port: 0,
-          dir: buildDir,
-        });
-        servers.push(server);
-        const address = server.address();
-        if (!address || typeof address === "string") {
-          throw new Error("Static server did not bind to a TCP port");
-        }
-        const origin = `http://127.0.0.1:${address.port}`;
-        const body = await (await fetch(`${origin}/`)).text();
-
-        expect(body).not.toContain("lan-secret");
-        expect(body).not.toContain("__AGENT_CANVAS_SESSION_API_KEY__");
-        expect(body).toContain("__AGENT_CANVAS_AUTH_REQUIRED__");
-        expect(warn).toHaveBeenCalled();
-      } finally {
-        warn.mockRestore();
-      }
-    });
-
-    it("injects the session key off-loopback only with --allow-lan-session-key", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      const server = await startStaticServer({
-        port: 0,
-        host: "0.0.0.0",
-        dir: buildDir,
-        routes: {},
-        sessionApiKey: "container-key",
-        allowLanSessionKey: true,
-      });
-      servers.push(server);
-      const address = server.address();
-      if (!address || typeof address === "string") {
-        throw new Error("Static server did not bind to a TCP port");
-      }
-      const origin = `http://127.0.0.1:${address.port}`;
-      const body = await (await fetch(`${origin}/`)).text();
-
-      expect(body).toContain("container-key");
-      expect(body).toContain("__AGENT_CANVAS_SESSION_API_KEY__");
-    });
-
-    it("escapes HTML special characters and script closing tags in injected values", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      const payload = '</script><script>alert("xss")</script>';
-      const origin = await startServerWithKey(buildDir, payload);
-      const response = await fetch(`${origin}/`);
-      const body = await response.text();
-
-      expect(body).not.toContain("</script><script>");
-      expect(body).toContain("\\u003c/script\\u003e\\u003cscript\\u003e");
-    });
-
-    it("does not inject when sessionApiKey is null", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><head></head><body>app</body></html>",
-      );
-
-      const server = await startStaticServer({
-        port: 0,
-        host: "127.0.0.1",
-        dir: buildDir,
-        routes: {},
-        sessionApiKey: null,
-      });
-      servers.push(server);
-      const address = server.address();
-      if (!address || typeof address === "string") throw new Error("No port");
-      const origin = `http://127.0.0.1:${(address as { port: number }).port}`;
-
-      const response = await fetch(`${origin}/`);
-      const body = await response.text();
-      expect(body).not.toContain("openhands-agent-server-config");
-      expect(body).not.toContain("__AGENT_CANVAS_SESSION_API_KEY__");
-    });
-
-    it("injects session key into HTML without </head> tag (falls back to </body>)", async () => {
-      const buildDir = mkdtempSync(path.join(tmpdir(), "agent-canvas-build-"));
-      tempDirs.push(buildDir);
-      writeFileSync(
-        path.join(buildDir, "index.html"),
-        "<html><body>no-head</body></html>",
-      );
-
-      const origin = await startServerWithKey(buildDir, "no-head-key");
-      const response = await fetch(`${origin}/`);
-
-      expect(response.status).toBe(200);
-      const body = await response.text();
-      expect(body).toContain("no-head-key");
-      expect(body).toContain("openhands-agent-server-config");
-      // Script should appear before </body>, not at the very front of the document
-      expect(body.indexOf("no-head-key")).toBeLessThan(body.indexOf("</body>"));
-      expect(body.indexOf("no-head-key")).toBeGreaterThan(0);
     });
   });
 
@@ -1343,13 +1073,12 @@ describe("static-server.mjs MARS web bridge (Docker arguments)", () => {
     return `http://127.0.0.1:${address.port}`;
   }
 
-  // docker/entrypoint.sh passes the key via SESSION_API_KEY with --host ::
-  // but no --allow-lan-session-key: HTML omits the key while the opted-in
-  // bridge still mounts behind it.
-  it("mounts with MARS_WEB=1 and the entrypoint's non-loopback host and key", async () => {
+  // The bridge's key is MARS_WEB_KEY; this server lends it no agent-server key.
+  it("mounts with MARS_WEB=1 on a non-loopback host behind MARS_WEB_KEY", async () => {
     vi.stubEnv("MARS_WEB", "1");
+    vi.stubEnv("MARS_WEB_KEY", "docker-key");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const origin = await start({ host: "::", sessionApiKey: "docker-key" });
+    const origin = await start({ host: "0.0.0.0" });
     expect(await (await fetch(`${origin}/mars/health`)).json()).toEqual({
       ok: true,
       authRequired: true,
@@ -1364,7 +1093,7 @@ describe("static-server.mjs MARS web bridge (Docker arguments)", () => {
   it("does not mount on a LAN bind with no key (public mode), and warns", async () => {
     vi.stubEnv("MARS_WEB", "1");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const origin = await start({ host: "::", authRequired: true });
+    const origin = await start({ host: "0.0.0.0", authRequired: true });
     const response = await fetch(`${origin}/mars/health`);
     expect(response.headers.get("content-type")).toMatch(/text\/html/);
     expect(
@@ -1374,27 +1103,11 @@ describe("static-server.mjs MARS web bridge (Docker arguments)", () => {
     ).toBe(true);
   });
 
-  // The public-mode instance binds `::` with no key, so a container-wide
-  // MARS_WEB=1 would make it warn on every start, or, with MARS_WEB_KEY set
-  // too, host a second bridge with its own sign-in state.
-  it("pins the entrypoint's public-mode instance to MARS_WEB=0", () => {
-    const entrypoint = readFileSync(
-      path.resolve(import.meta.dirname, "../../docker/entrypoint.sh"),
-      "utf-8",
-    );
-    expect(
-      entrypoint.match(/^.*node \/opt\/agent-canvas\/static-server\.mjs/gm),
-    ).toEqual([
-      'SESSION_API_KEY="$EFFECTIVE_SESSION_KEY" node /opt/agent-canvas/static-server.mjs',
-      "  MARS_WEB=0 node /opt/agent-canvas/static-server.mjs",
-    ]);
-  });
-
   it.each([undefined, "0"])(
     "does not mount with MARS_WEB=%s",
     async (value) => {
       vi.stubEnv("MARS_WEB", value);
-      const origin = await start({ host: "127.0.0.1", sessionApiKey: "k" });
+      const origin = await start({ host: "127.0.0.1" });
       const response = await fetch(`${origin}/mars/health`);
       expect(response.headers.get("content-type")).toMatch(/text\/html/);
     },
@@ -1475,7 +1188,7 @@ describe("static-server.mjs loopback Host and Origin protection", () => {
     );
   }
 
-  it("rejects DNS-rebound and userinfo-spoofed Host headers on loopback without leaking the session key", async () => {
+  it("rejects DNS-rebound and userinfo-spoofed Host headers on loopback", async () => {
     let backendHits = 0;
     const backend = createServer((_req, res) => {
       backendHits += 1;
@@ -1503,7 +1216,6 @@ describe("static-server.mjs loopback Host and Origin protection", () => {
       host: "127.0.0.1",
       dir: buildDir,
       routes: { "/api": `http://127.0.0.1:${backendAddr.port}` },
-      sessionApiKey: "super-secret-loopback-key",
     });
     servers.push(server);
     const addr = server.address();
@@ -1519,7 +1231,6 @@ describe("static-server.mjs loopback Host and Origin protection", () => {
     ]) {
       const rootRes = await sendRawHttp(addr.port, "/", { Host: badHost });
       expect(rootRes.status).toBe(403);
-      expect(rootRes.body).not.toContain("super-secret-loopback-key");
 
       const apiRes = await sendRawHttp(addr.port, "/api/health", {
         Host: badHost,
@@ -1532,7 +1243,7 @@ describe("static-server.mjs loopback Host and Origin protection", () => {
       Host: `app.localhost:${addr.port}`,
     });
     expect(okLocalhost.status).toBe(200);
-    expect(okLocalhost.body).toContain("super-secret-loopback-key");
+    expect(okLocalhost.body).toContain("app");
   });
 
   it("rejects cross-origin WebSocket upgrades and unsafe POSTs on loopback while allowing reverse-proxy Hosts off-loopback", async () => {

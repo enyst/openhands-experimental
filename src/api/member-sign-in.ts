@@ -13,8 +13,8 @@ import { membersService } from "./members-service/members-service.api";
 import type { MemberSession } from "./members-service/members-service.types";
 
 /**
- * Member sign-in on this Canvas host (auth/index.mjs, on when the host
- * runs with `OH_CANVAS_AUTH=members`). A signed-in member holds only the
+ * Member sign-in on this Canvas host (auth/index.mjs, served by the front).
+ * A signed-in member holds only the
  * host's session cookie. The host checks it on every request it forwards to
  * the agent-server and sends a short-lived token in its place, so the page
  * needs no API key: none is typed, stored or sent.

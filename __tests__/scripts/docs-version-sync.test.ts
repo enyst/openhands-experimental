@@ -41,12 +41,13 @@ describe("docs/example references stay in sync with config/defaults.json", () =>
     );
   });
 
+  // This fork's READMEs no longer offer the Docker image; any reference left
+  // must still use the pinned tag.
   it("every README Docker image reference uses the pinned tag", () => {
     const imageRefPattern = /ghcr\.io\/openhands\/agent-canvas:[^\s`"]+/g;
 
     for (const file of ["README.md", "README.windows.md"]) {
       const refs = read(file).match(imageRefPattern) ?? [];
-      expect(refs.length).toBeGreaterThan(0);
       for (const ref of refs) {
         expect(ref).toBe(dockerImage);
       }

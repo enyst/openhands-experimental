@@ -19,7 +19,7 @@
  * they listen on loopback only, so there is no way in that skips sign-in.
  *
  * Usage:
- *   OH_CANVAS_AUTH=members OH_CANVAS_PUBLIC_URL=https://openhands.example.org \
+ *   OH_CANVAS_PUBLIC_URL=https://openhands.example.org \
  *   node front/server.mjs --port 8000 \
  *     --route "/api=http://127.0.0.1:18000" \
  *     --default "http://127.0.0.1:3001"
@@ -123,7 +123,7 @@ function showHelp() {
 The front: member sign-in in front of the agent-server and Canvas pages.
 
 USAGE:
-  OH_CANVAS_AUTH=members node front/server.mjs [options]
+  node front/server.mjs [options]
 
 OPTIONS:
   -p, --port <port>           Port to listen on (default: 8000)
@@ -217,12 +217,7 @@ function portOf(value) {
 }
 
 /** The front's settings; throws when it could not do its job. */
-export function buildConfig(args, env = process.env) {
-  if (env.OH_CANVAS_AUTH?.trim() !== "members") {
-    throw new Error(
-      "The front is member sign-in: set OH_CANVAS_AUTH=members, or run scripts/ingress.mjs instead.",
-    );
-  }
+export function buildConfig(args) {
   if (!args.routes[AGENT_SERVER_ROUTE]) {
     throw new Error(
       `The front needs the agent-server: --route "${AGENT_SERVER_ROUTE}=http://127.0.0.1:<port>".`,
@@ -440,31 +435,6 @@ export function startFront(config, { env = process.env, auth } = {}) {
   });
 }
 
-/**
- * Whether the pages server writes a shared key into its HTML (the static
- * server does when its environment holds SESSION_API_KEY). Retries until the
- * pages answer, since a launcher may start them after the front.
- */
-export async function pagesCarryKey(
-  target,
-  { tries = 60, waitMs = 1000 } = {},
-) {
-  for (let i = 0; i < tries; i++) {
-    try {
-      const response = await fetch(new URL("/", target), {
-        headers: { Accept: "text/html" },
-        signal: AbortSignal.timeout(5000),
-      });
-      return (await response.text()).includes(
-        "__AGENT_CANVAS_SESSION_API_KEY__=",
-      );
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
-    }
-  }
-  return false;
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // Main
 // ═══════════════════════════════════════════════════════════════════════════
@@ -481,14 +451,6 @@ if (isMainModule) {
     }
     const config = buildConfig(args);
     const server = await startFront(config);
-    // Member sign-in uses no shared key, so pages that carry one stop it.
-    pagesCarryKey(config.defaultBackend).then((carries) => {
-      if (!carries) return;
-      console.error(
-        `The pages at ${config.defaultBackend} carry a shared session key. Start the static server without SESSION_API_KEY (or with --auth-required); agents use keys made on the Members page.`,
-      );
-      process.exit(1);
-    });
     const stop = () => {
       server.close();
       process.exit(0);
