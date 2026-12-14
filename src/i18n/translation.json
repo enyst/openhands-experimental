@@ -50812,5 +50812,23 @@
     "uk": "Не вдалося прочитати використання деяких розмов, тож підсумок їх не враховує.",
     "ca": "No s'ha pogut llegir l'ús d'algunes converses, així que el total les deixa fora.",
     "id": "Penggunaan beberapa percakapan tidak dapat dibaca, jadi totalnya tidak menyertakannya."
+  },
+  "PROJECT_USAGE$AT_LEAST": {
+    "en": "At least {{cost}}",
+    "ja": "{{cost}} 以上",
+    "zh-CN": "至少 {{cost}}",
+    "zh-TW": "至少 {{cost}}",
+    "ko-KR": "최소 {{cost}}",
+    "no": "Minst {{cost}}",
+    "it": "Almeno {{cost}}",
+    "pt": "Pelo menos {{cost}}",
+    "es": "Al menos {{cost}}",
+    "ar": "{{cost}} على الأقل",
+    "fr": "Au moins {{cost}}",
+    "tr": "En az {{cost}}",
+    "de": "Mindestens {{cost}}",
+    "uk": "Щонайменше {{cost}}",
+    "ca": "Com a mínim {{cost}}",
+    "id": "Setidaknya {{cost}}"
   }
 }

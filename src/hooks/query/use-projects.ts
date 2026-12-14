@@ -80,9 +80,13 @@ export function useProjectConversations(projectId: string | undefined) {
   });
 }
 
+/** Whether the server has no project usage route (older than the route). */
+export const isUnsupportedProjectUsage = isNotFound;
+
 /**
  * What the project has cost, summed over its conversations. Polled like a
- * conversation's own usage, since workers spend on their own.
+ * conversation's own usage, since workers spend on their own; a server
+ * without the route (404) is asked once.
  */
 export function useProjectUsage(projectId: string | undefined) {
   const { backend } = useActiveBackend();
@@ -91,7 +95,9 @@ export function useProjectUsage(projectId: string | undefined) {
     queryKey: [...projectsQueryRoot(backend), "usage", projectId],
     queryFn: () => ProjectsService.getUsage(projectId!),
     enabled: enabled && !!projectId,
-    refetchInterval: 30_000,
+    retry: (count, error) => !isNotFound(error) && count < 2,
+    refetchInterval: (query) =>
+      isNotFound(query.state.error) ? false : 30_000,
     refetchIntervalInBackground: false,
     meta: { disableToast: true },
   });

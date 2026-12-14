@@ -7,11 +7,12 @@ import {
   type ProjectUsageSnapshot,
 } from "#/api/projects-service/projects-service.api";
 import {
+  isUnsupportedProjectUsage,
   useProjectConversations,
   useProjectUsage,
 } from "#/hooks/query/use-projects";
 import type { UsageBreakdownEntry } from "#/api/conversation-service/agent-server-conversation-service.types";
-import { formatUsageCost } from "#/utils/conversation-metrics";
+import { formatUsageCost, isUnpricedUsage } from "#/utils/conversation-metrics";
 import { ModelBreakdown } from "./model-breakdown";
 
 const tokensOf = (snapshot: ProjectUsageSnapshot | null) => ({
@@ -81,10 +82,12 @@ function ConversationUsageRow({
  */
 export function ProjectUsageCard({ projectId }: { projectId: string }) {
   const { t } = useTranslation("openhands");
-  const { data: usage, isError } = useProjectUsage(projectId);
+  const { data: usage, error } = useProjectUsage(projectId);
   const { data: board } = useProjectConversations(projectId);
 
-  if (isError) {
+  // A server older than the route: the tab stays the coordinator's own.
+  if (isUnsupportedProjectUsage(error)) return null;
+  if (error) {
     return (
       <p className="text-sm text-danger" data-testid="project-usage-error">
         {t(I18nKey.PROJECT_USAGE$LOAD_FAILED)}
@@ -99,6 +102,22 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
       .map((conversation) => projectIdKey(conversation.conversation_id)),
   );
   const { input, output } = tokensOf(usage.total);
+  const readable = usage.conversations.filter((row) => row.usage !== null);
+  const unpriced = usage.models.some((model) => {
+    const tokens = tokensOf(model);
+    return isUnpricedUsage(
+      model.accumulated_cost ?? 0,
+      tokens.input + tokens.output,
+    );
+  });
+  const pricedCost = usage.total.accumulated_cost ?? 0;
+  // Unknown when nothing could be read; a lower bound when some usage is
+  // missing or has no price; otherwise the measured total, zero included.
+  let headline = costText(usage.total);
+  if (readable.length === 0) headline = "—";
+  else if ((!usage.complete || unpriced) && pricedCost > 0) {
+    headline = t(I18nKey.PROJECT_USAGE$AT_LEAST, { cost: headline });
+  }
 
   return (
     <section
@@ -114,7 +133,7 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
             className="text-lg font-semibold tabular-nums"
             data-testid="project-usage-total"
           >
-            {costText(usage.total)}
+            {headline}
           </span>
         </div>
         <span className="-mt-2 text-xs text-muted">
@@ -144,9 +163,22 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
             {t(I18nKey.PROJECT_USAGE$INCOMPLETE)}
           </span>
         )}
+        {unpriced && (
+          <span
+            className="text-xs text-muted"
+            data-testid="project-usage-unpriced"
+          >
+            {t(I18nKey.CONVERSATION$NO_COST_DATA)}
+          </span>
+        )}
         <span className="text-xs text-muted">
-          {t(I18nKey.PROJECT_USAGE$NOTE)}
+          {t(I18nKey.CONVERSATION$COST_ESTIMATE_NOTE)}
         </span>
+        {usage.complete && (
+          <span className="text-xs text-muted">
+            {t(I18nKey.PROJECT_USAGE$NOTE)}
+          </span>
+        )}
       </div>
     </section>
   );

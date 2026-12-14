@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
+import { HttpError } from "@openhands/typescript-client";
 import { UsagePanel } from "#/components/features/conversation/usage-panel/usage-panel";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import type {
@@ -286,8 +287,9 @@ describe("UsagePanel in a project", () => {
       { project: PROJECT_ID },
     );
 
+    // One member couldn't be read, so the total is a lower bound.
     expect(await screen.findByTestId("project-usage-total")).toHaveTextContent(
-      "$0.3300",
+      I18nKey.PROJECT_USAGE$AT_LEAST,
     );
     const rows = await screen.findAllByTestId("project-usage-conversation");
     expect(rows.map((row) => row.getAttribute("href"))).toEqual([
@@ -335,6 +337,91 @@ describe("UsagePanel in a project", () => {
     expect(screen.queryByTestId("project-usage")).not.toBeInTheDocument();
     expect(
       screen.getByText(I18nKey.CONVERSATION$TOKEN_USAGE),
+    ).toBeInTheDocument();
+  });
+
+  const coordinatorTab = () => {
+    ledBy(CONVERSATION_ID);
+    renderPanel(
+      { agent: llmMetrics("deepseek/deepseek-flash", 0.03, 3_000, 300) },
+      "openhands",
+      { project: PROJECT_ID },
+    );
+  };
+
+  it("shows the measured total when every conversation was read", async () => {
+    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
+      ...projectUsage,
+      complete: true,
+      conversations: projectUsage.conversations.slice(0, 2),
+    });
+    coordinatorTab();
+
+    expect(await screen.findByTestId("project-usage-total")).toHaveTextContent(
+      "$0.3300",
+    );
+    expect(
+      screen.queryByTestId("project-usage-incomplete"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says the total is unknown when no conversation could be read", async () => {
+    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
+      ...projectUsage,
+      total: { accumulated_cost: 0, accumulated_token_usage: null },
+      models: [],
+      complete: false,
+      conversations: [{ ...projectUsage.conversations[2] }],
+    });
+    coordinatorTab();
+
+    expect(await screen.findByTestId("project-usage-total")).toHaveTextContent(
+      "—",
+    );
+    expect(screen.queryByText("$0.0000")).not.toBeInTheDocument();
+  });
+
+  it("marks a total that leaves out an unpriced model", async () => {
+    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
+      ...projectUsage,
+      complete: true,
+      models: [
+        snapshot(0.33, 30_000, 3_000),
+        { ...snapshot(0, 50_000, 5_000), model_name: "openai/acme-coder" },
+      ],
+    });
+    coordinatorTab();
+
+    expect(await screen.findByTestId("project-usage-total")).toHaveTextContent(
+      I18nKey.PROJECT_USAGE$AT_LEAST,
+    );
+    expect(screen.getByTestId("project-usage-unpriced")).toBeInTheDocument();
+  });
+
+  it("keeps the coordinator's own usage, quietly, on a server without the route", async () => {
+    vi.mocked(ProjectsService.getUsage).mockRejectedValue(
+      new HttpError(404, "Not Found", {}, "Not Found"),
+    );
+    coordinatorTab();
+
+    expect(await screen.findByTestId("total-cost-value")).toHaveTextContent(
+      "$0.0300",
+    );
+    await waitFor(() =>
+      expect(ProjectsService.getUsage).toHaveBeenCalledTimes(1),
+    );
+    expect(screen.queryByTestId("project-usage")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("project-usage-error")).not.toBeInTheDocument();
+  });
+
+  it("says so when the project's usage fails to load", async () => {
+    vi.mocked(ProjectsService.getUsage).mockRejectedValue(
+      new HttpError(500, "Server Error", {}, "boom"),
+    );
+    coordinatorTab();
+
+    expect(
+      await screen.findByTestId("project-usage-error", {}, { timeout: 5_000 }),
     ).toBeInTheDocument();
   });
 });
