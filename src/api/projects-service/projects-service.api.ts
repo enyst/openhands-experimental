@@ -85,6 +85,8 @@ export interface ProjectUsageSnapshot {
 export interface ProjectUsage {
   project_id: string;
   total: ProjectUsageSnapshot;
+  /** `false` when some member's usage couldn't be read; `total` leaves it out. */
+  complete: boolean;
   models: ProjectUsageSnapshot[];
   conversations: ProjectConversationUsage[];
 }

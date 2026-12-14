@@ -223,6 +223,7 @@ const snapshot = (cost: number, input: number, output: number) => ({
 const projectUsage: ProjectUsage = {
   project_id: PROJECT_ID,
   total: snapshot(0.33, 30_000, 3_000),
+  complete: false,
   models: [snapshot(0.33, 30_000, 3_000)],
   conversations: [
     {
@@ -299,6 +300,7 @@ describe("UsagePanel in a project", () => {
       expect(rows[1]).toHaveTextContent(I18nKey.PROJECT_USAGE$RESOLVED),
     );
     expect(rows[2]).toHaveTextContent(I18nKey.PROJECT_USAGE$UNREADABLE);
+    expect(screen.getByTestId("project-usage-incomplete")).toBeInTheDocument();
     // The coordinator's own usage stays below, named as its own.
     expect(
       screen.getByText(I18nKey.PROJECT_USAGE$THIS_CONVERSATION),

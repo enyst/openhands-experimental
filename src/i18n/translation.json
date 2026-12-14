@@ -50794,5 +50794,23 @@
     "uk": "Ця розмова",
     "ca": "Aquesta conversa",
     "id": "Percakapan ini"
+  },
+  "PROJECT_USAGE$INCOMPLETE": {
+    "en": "Some conversations' usage couldn't be read, so the total leaves them out.",
+    "ja": "一部の会話の使用量を読み取れなかったため、合計には含まれていません。",
+    "zh-CN": "部分对话的用量无法读取，总计未包含它们。",
+    "zh-TW": "部分對話的用量無法讀取，總計未包含它們。",
+    "ko-KR": "일부 대화의 사용량을 읽을 수 없어 합계에서 제외되었습니다.",
+    "no": "Forbruket for noen samtaler kunne ikke leses, så totalen utelater dem.",
+    "it": "Non è stato possibile leggere l'utilizzo di alcune conversazioni, quindi il totale le esclude.",
+    "pt": "Não foi possível ler o uso de algumas conversas, então o total as deixa de fora.",
+    "es": "No se pudo leer el uso de algunas conversaciones, así que el total las deja fuera.",
+    "ar": "تعذّرت قراءة استخدام بعض المحادثات، لذا لا يشملها الإجمالي.",
+    "fr": "L'utilisation de certaines conversations n'a pas pu être lue ; le total les exclut.",
+    "tr": "Bazı konuşmaların kullanımı okunamadı, bu yüzden toplam onları içermiyor.",
+    "de": "Die Nutzung einiger Unterhaltungen konnte nicht gelesen werden; die Summe lässt sie aus.",
+    "uk": "Не вдалося прочитати використання деяких розмов, тож підсумок їх не враховує.",
+    "ca": "No s'ha pogut llegir l'ús d'algunes converses, així que el total les deixa fora.",
+    "id": "Penggunaan beberapa percakapan tidak dapat dibaca, jadi totalnya tidak menyertakannya."
   }
 }

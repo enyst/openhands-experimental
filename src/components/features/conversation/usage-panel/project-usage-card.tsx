@@ -136,6 +136,14 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
           </ul>
         </div>
         <ModelBreakdown entries={usage.models.map(breakdownEntry)} />
+        {!usage.complete && (
+          <span
+            className="text-xs text-muted"
+            data-testid="project-usage-incomplete"
+          >
+            {t(I18nKey.PROJECT_USAGE$INCOMPLETE)}
+          </span>
+        )}
         <span className="text-xs text-muted">
           {t(I18nKey.PROJECT_USAGE$NOTE)}
         </span>
