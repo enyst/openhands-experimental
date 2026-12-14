@@ -4,6 +4,7 @@
  * browser, the verify harness or an agent uses stays the same.
  */
 
+import { generateKeyPairSync } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +26,25 @@ export function entryScript(projectRoot, env = process.env) {
 
 export function membersOn(env = process.env) {
   return env.OH_CANVAS_AUTH?.trim() === "members";
+}
+
+/**
+ * With members on and no trust set yet (`OH_AUTH_PUBLIC_KEYS_0_*`), the agent
+ * server trusts a key nobody holds: it then needs a credential and refuses
+ * everyone, instead of serving anyone on loopback, until trust is set.
+ */
+export function agentServerTrustUntilSet(env = process.env) {
+  if (!membersOn(env) || env.OH_AUTH_PUBLIC_KEYS_0_KID) return {};
+  const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-384" });
+  return {
+    OH_AUTH_PUBLIC_KEYS_0_KID: "no-trust-yet",
+    OH_AUTH_PUBLIC_KEYS_0_PUBLIC_KEY: publicKey.export({
+      type: "spki",
+      format: "pem",
+    }),
+    OH_AUTH_PUBLIC_KEYS_0_ISSUER: "none",
+    OH_AUTH_PUBLIC_KEYS_0_AUDIENCE: "agent-server",
+  };
 }
 
 /**

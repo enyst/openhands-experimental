@@ -546,6 +546,21 @@ describe("buildAgentServerTelemetryEnv", () => {
     });
   });
 
+  it("keeps a member-mode agent server closed until trust is set", () => {
+    const members = { OH_CANVAS_AUTH: "members" };
+    const locked = buildAgentServerEnv(agentServerConfig, { env: members });
+    expect(locked.OH_AUTH_PUBLIC_KEYS_0_KID).toBe("no-trust-yet");
+    expect(locked.OH_AUTH_PUBLIC_KEYS_0_PUBLIC_KEY).toContain("PUBLIC KEY");
+
+    const trusted = buildAgentServerEnv(agentServerConfig, {
+      env: { ...members, OH_AUTH_PUBLIC_KEYS_0_KID: "front" },
+    });
+    expect(trusted).not.toHaveProperty("OH_AUTH_PUBLIC_KEYS_0_KID");
+    expect(
+      buildAgentServerEnv(agentServerConfig, { env: {} }),
+    ).not.toHaveProperty("OH_AUTH_PUBLIC_KEYS_0_KID");
+  });
+
   it("forwards configured Docker conversation runtime settings", () => {
     const configured = buildAgentServerEnv(agentServerConfig, {
       env: {

@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Copy, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type {
   AgentKey,
   Member,
@@ -21,85 +21,7 @@ import {
 } from "#/utils/settings-list-classes";
 import { cn } from "#/utils/utils";
 import { MEMBER_ROLES, ROLE_LABEL_KEYS } from "./member-list-item";
-
-/** The new key's secret: the host keeps only its digest, so this is the one time. */
-function NewKey({
-  name,
-  secret,
-  onDone,
-}: {
-  name: string;
-  secret: string;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation("openhands");
-  const field = React.useRef<HTMLInputElement>(null);
-  const [copyState, setCopyState] = React.useState<
-    "idle" | "copied" | "failed"
-  >("idle");
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(secret);
-      setCopyState("copied");
-    } catch {
-      field.current?.focus();
-      field.current?.select();
-      setCopyState("failed");
-    }
-  };
-
-  return (
-    <div data-testid="agent-key-new" className="flex flex-col gap-2">
-      <p className="text-sm text-content-2">
-        {t(I18nKey.KEYS$READY, { name })}
-      </p>
-      <div className="flex items-center gap-2">
-        <input
-          ref={field}
-          data-testid="agent-key-secret"
-          readOnly
-          value={secret}
-          aria-label={t(I18nKey.KEYS$READY, { name })}
-          onFocus={(event) => event.currentTarget.select()}
-          className={cn(formControlFieldClassName, "min-w-0 flex-1 font-mono")}
-        />
-        <BrandButton
-          testId="agent-key-copy"
-          type="button"
-          variant="secondary"
-          onClick={copy}
-          startContent={
-            copyState === "copied" ? (
-              <Check aria-hidden className="size-4" />
-            ) : (
-              <Copy aria-hidden className="size-4" />
-            )
-          }
-        >
-          {copyState === "copied"
-            ? t(I18nKey.MEMBERS$COPIED)
-            : t(I18nKey.KEYS$COPY)}
-        </BrandButton>
-      </div>
-      <p className="text-xs text-muted">
-        {copyState === "failed"
-          ? t(I18nKey.MEMBERS$COPY_FAILED)
-          : t(I18nKey.KEYS$SHOWN_ONCE)}
-      </p>
-      <div>
-        <BrandButton
-          testId="agent-key-done"
-          type="button"
-          variant="primary"
-          onClick={onDone}
-        >
-          {t(I18nKey.MEMBERS$DONE)}
-        </BrandButton>
-      </div>
-    </div>
-  );
-}
+import { ShownOnce } from "./shown-once";
 
 interface AgentKeysProps {
   keys: AgentKey[] | undefined;
@@ -150,9 +72,13 @@ export function AgentKeys({ keys, members, onRevoke }: AgentKeysProps) {
       </p>
 
       {created ? (
-        <NewKey
-          name={created.name}
-          secret={created.secret}
+        <ShownOnce
+          value={created.secret}
+          title={t(I18nKey.KEYS$READY, { name: created.name })}
+          copyLabel={t(I18nKey.KEYS$COPY)}
+          shownOnceNote={t(I18nKey.KEYS$SHOWN_ONCE)}
+          testId="agent-key"
+          valueTestId="agent-key-secret"
           onDone={() => setCreated(null)}
         />
       ) : (

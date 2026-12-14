@@ -16,7 +16,7 @@ import { Typography } from "#/ui/typography";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { settingsListContainerClassName } from "#/utils/settings-list-classes";
 import { cn } from "#/utils/utils";
-import { InviteLink } from "./invite-link";
+import { ShownOnce } from "./shown-once";
 import { MemberAvatar } from "./member-avatar";
 import { MEMBER_ROLES, ROLE_LABEL_KEYS } from "./member-list-item";
 
@@ -103,7 +103,17 @@ export function InviteForm() {
   };
 
   if (created) {
-    return <InviteLink url={created.url} who={created.who} onDone={reset} />;
+    return (
+      <ShownOnce
+        value={created.url}
+        title={t(I18nKey.MEMBERS$INVITE_READY, { who: created.who })}
+        copyLabel={t(I18nKey.MEMBERS$COPY_LINK)}
+        shownOnceNote={t(I18nKey.MEMBERS$INVITE_SHOWN_ONCE)}
+        testId="invite-link"
+        valueTestId="invite-link-url"
+        onDone={reset}
+      />
+    );
   }
 
   const trimmedLogin = loginInput.trim().replace(/^@/, "");

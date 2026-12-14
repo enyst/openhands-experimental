@@ -884,9 +884,7 @@ describe("agent keys", () => {
     const signIn = await agent.post(
       "/auth/key-session",
       {},
-      {
-        "X-Session-API-Key": writer.secret,
-      },
+      { Authorization: `Bearer ${writer.secret}` },
     );
     const me = await (await agent.get("/auth/me")).json();
     const page = await agent.get("/conversations", { Accept: "text/html" });
@@ -894,6 +892,10 @@ describe("agent keys", () => {
     const makeKeyAsAgent = await agent.post("/auth/keys", {
       name: "x",
       role: "write",
+    });
+    // A token would outlive a revoked key.
+    const tokenAsAgent = await agent.post("/auth/token", {
+      audience: "agent-server",
     });
     const badKey = await browser(host).post(
       "/auth/key-session",
@@ -916,24 +918,12 @@ describe("agent keys", () => {
       decodeJwt(host.toAgentServer[0].authorization!.replace(/^Bearer /, ""))
         .payload,
     ).toMatchObject({ sub: `key:${writer.key.id}`, name: "Grumpy" });
-    expect([makeKeyAsAgent.status, badKey.status, afterRevoke.status]).toEqual([
-      403, 401, 401,
-    ]);
-  });
-
-  it("refuses to start member sign-in while a shared key is set", async () => {
-    const { mountCanvasAuth } = await import("../../auth/index.mjs");
-    expect(() =>
-      mountCanvasAuth({
-        env: {
-          OH_CANVAS_AUTH: "members",
-          OH_CANVAS_AUTH_STATE_DIR: mkdtempSync(join(tmpdir(), "canvas-auth-")),
-          SESSION_API_KEY: "old-shared-key",
-        },
-        host: "127.0.0.1",
-        port: 1,
-      }),
-    ).toThrow(/does not use a shared key, but SESSION_API_KEY is set/);
+    expect([
+      makeKeyAsAgent.status,
+      tokenAsAgent.status,
+      badKey.status,
+      afterRevoke.status,
+    ]).toEqual([403, 403, 401, 401]);
   });
 });
 
@@ -1591,23 +1581,6 @@ describe("provider secrets", () => {
 
     expect(launcherEnv).toEqual({ PATH: "/usr/bin" });
     expect(forFront).toEqual({ OH_CANVAS_AUTH_SIGNING_KEY: "{}" });
-  });
-
-  it("drops a shared key from a launcher with members on, and keeps it without", () => {
-    const withMembers: Record<string, string | undefined> = {
-      OH_CANVAS_AUTH: "members",
-      LOCAL_BACKEND_API_KEY: "old",
-      SESSION_API_KEY: "old",
-    };
-    const withoutMembers: Record<string, string | undefined> = {
-      LOCAL_BACKEND_API_KEY: "local",
-    };
-
-    takeAuthSecrets(withMembers);
-    takeAuthSecrets(withoutMembers);
-
-    expect(withMembers).toEqual({ OH_CANVAS_AUTH: "members" });
-    expect(withoutMembers).toEqual({ LOCAL_BACKEND_API_KEY: "local" });
   });
 
   // A real front process, so the order is what is tested: secrets leave the

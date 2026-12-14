@@ -29,7 +29,7 @@ import {
 import { buildRuntimeServicesInfo } from "./runtime-services-info.mjs";
 import { fileLog, stripAnsi } from "./logger.mjs";
 import { dropAuthSecrets } from "../auth/secrets.mjs";
-import { membersOn } from "../front/launch.mjs";
+import { agentServerTrustUntilSet, membersOn } from "../front/launch.mjs";
 
 // ── Centralized config (single source of truth for versions, ports, etc.) ───
 const __dev_safe_dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1132,6 +1132,7 @@ export function buildAgentServerEnv(config, options = {}) {
     ...(config.sessionApiKey
       ? { OH_SESSION_API_KEYS_0: config.sessionApiKey }
       : {}),
+    ...agentServerTrustUntilSet(env),
     // Alias for the agent-server's own URL. The agent-server itself sets
     // OH_INTERNAL_SERVER_URL at startup, but downstream consumers (the
     // OpenHands SDK boilerplate emitted by automation prompt/plugin

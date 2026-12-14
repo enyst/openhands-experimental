@@ -193,7 +193,7 @@ export function MembersSettingsScreen() {
   React.useEffect(() => {
     if (!refused || !me) return;
     void refetchMembers();
-    if (me.role === "write" && !me.is_agent_key) {
+    if (canManage) {
       void refetchInvites();
       void refetchKeys();
     }

@@ -46,13 +46,6 @@ const RETIRED_SECRET_ENV_NAMES = [
   "OH_CANVAS_GOOGLE_CLIENT_SECRET",
 ];
 
-/** Where the old shared key was handed around; none is used with members on. */
-export const SHARED_KEY_ENV_NAMES = [
-  "SESSION_API_KEY",
-  "LOCAL_BACKEND_API_KEY",
-  "OH_SESSION_API_KEYS_0",
-];
-
 /** Kept by the auth-owning process alone: a pinned token signing key. */
 export const SIGNING_KEY_ENV_NAME = "OH_CANVAS_AUTH_SIGNING_KEY";
 
@@ -71,11 +64,6 @@ export function withoutAuthSecrets(env) {
 export function takeAuthSecrets(env) {
   const signingKey = env[SIGNING_KEY_ENV_NAME];
   dropAuthSecrets(env);
-  // People sign in, agents use keys: with members on, a launcher makes and
-  // passes no shared key, and drops one it was given.
-  if (env.OH_CANVAS_AUTH?.trim() === "members") {
-    for (const name of SHARED_KEY_ENV_NAMES) delete env[name];
-  }
   return signingKey ? { [SIGNING_KEY_ENV_NAME]: signingKey } : {};
 }
 

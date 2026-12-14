@@ -29,9 +29,11 @@ const SOCKET_SWEEP_MS = 10 * 1000;
 const WORKSPACE_SESSION_PATH = "/api/auth/workspace-session";
 
 /**
- * Take the agent-server's own credential carriers off a request: only the
- * token this host adds may reach it, so a shared key, wherever it leaked,
- * opens nothing through here.
+ * Take the agent-server's own credential carriers off a request's headers
+ * and query: the agent-server acts only on the token this host adds, so a
+ * shared key, wherever it leaked, opens nothing through here. A socket's
+ * first frame passes untouched (the SDK repeats its key there); the
+ * agent-server ignores a frame once the upgrade carried a token.
  */
 function dropCallerCredentials(req) {
   delete req.headers.authorization;
@@ -59,9 +61,10 @@ function isWorkspaceSessionPath(url) {
 /**
  * @param {object} options
  * @param {{ audiences: string[] }} options.config
- * @param {{ resolveSession: Function }} options.store
  * @param {string} options.cookieName
  * @param {(req: import("node:http").IncomingMessage) => any} options.sessionFromCookie
+ * @param {(secret: string, options?: { touch?: boolean }) => any} options.resolveSecret
+ * @param {(req: import("node:http").IncomingMessage) => string | null} options.presentedKey
  * @param {(member: any, sessionId?: string | null) => any} options.memberPrincipal
  * @param {(req: import("node:http").IncomingMessage, options?: object) => any} options.authorize
  * @param {(principal: any, audience: string) => { token: string, expiresAt: number }} options.mint
@@ -72,9 +75,10 @@ function isWorkspaceSessionPath(url) {
  */
 export function createGates({
   config,
-  store,
   cookieName,
   sessionFromCookie,
+  resolveSecret,
+  presentedKey,
   memberPrincipal,
   authorize,
   mint,
@@ -134,9 +138,14 @@ export function createGates({
     const agent = bringsCredential
       ? authorize(req, { audience: AGENT_SERVER_AUDIENCE, cookie: false })
       : null;
-    const keySecret = agent?.kind === "key" ? keySecretOf(req) : null;
+    // The secret a socket is checked against later: the key, or the cookie.
+    const secret =
+      agent?.kind === "key"
+        ? presentedKey(req)
+        : bringsCredential
+          ? null
+          : readCookie(req, cookieName);
     dropCallerCredentials(req);
-    const secret = bringsCredential ? null : readCookie(req, cookieName);
     const resolved = bringsCredential ? null : sessionFromCookie(req);
     const cookie = withoutCookie(req.headers.cookie, cookieName);
     if (cookie === undefined) delete req.headers.cookie;
@@ -148,7 +157,7 @@ export function createGates({
       // Agents are not browsers: no Origin rule for a key.
       const cacheId = agent.sessionId ?? agent.subject;
       req.headers.authorization = `Bearer ${forwardTokenFor(agent, cacheId)}`;
-      return { principal: agent, method, changes, refused: false, keySecret };
+      return { principal: agent, method, changes, refused: false, secret };
     }
     if (!resolved) return null;
     const principal = memberPrincipal(resolved.member, resolved.session.id);
@@ -161,15 +170,6 @@ export function createGates({
     return { principal, method, changes, refused: false, secret };
   }
 
-  function keySecretOf(req) {
-    const bearer = String(req.headers.authorization ?? "")
-      .replace(/^Bearer\s+/i, "")
-      .trim();
-    return bearer.startsWith("ohk_")
-      ? bearer
-      : req.headers["x-session-api-key"];
-  }
-
   // Sockets the host let through, with the session or key that opened them.
   const memberSockets = new Set();
 
@@ -177,10 +177,7 @@ export function createGates({
   function sweepMemberSockets() {
     for (const entry of memberSockets) {
       // A check, not use: an idle open socket must not keep its session alive.
-      const secret = entry.keySecret ?? entry.secret;
-      const role = secret.startsWith("ohk_")
-        ? store.resolveKey(secret, { touch: false })?.role
-        : store.resolveSession(secret, { touch: false })?.member.role;
+      const role = resolveSecret(entry.secret, { touch: false })?.member.role;
       if (role !== entry.role) {
         memberSockets.delete(entry);
         entry.socket.destroy();
@@ -338,11 +335,10 @@ export function createGates({
     }
     if (!outcome.refused) {
       // A host-signed token the caller brought ends at its own expiry.
-      if (!outcome.secret && !outcome.keySecret) return false;
+      if (!outcome.secret) return false;
       const entry = {
         socket,
         secret: outcome.secret,
-        keySecret: outcome.keySecret,
         role: outcome.principal.role,
       };
       memberSockets.add(entry);

@@ -67,7 +67,6 @@ import {
   authStateDir,
   dropAuthSecrets,
   missingKeyringReason,
-  SHARED_KEY_ENV_NAMES,
   SIGNING_KEY_ENV_NAME,
 } from "./secrets.mjs";
 import {
@@ -251,15 +250,6 @@ export function mountCanvasAuth({
   if (env !== process.env) dropAuthSecrets(process.env);
   const config = resolveAuthConfig({ env, host, port, basePath });
   if (!config) return null;
-  // People sign in, agents use keys made on the Keys page. The old shared
-  // key has no place here: refuse to start rather than let it linger.
-  const shared = SHARED_KEY_ENV_NAMES.filter((name) => env[name]?.trim());
-  if (shared.length > 0) {
-    throw new Error(
-      `Member sign-in does not use a shared key, but ${shared.join(", ")} is set. ` +
-        "Remove it; agents use keys a write member makes on the Keys page.",
-    );
-  }
   return createCanvasAuth({
     env: signingKey ? { ...env, [SIGNING_KEY_ENV_NAME]: signingKey } : env,
     config,
@@ -403,10 +393,15 @@ export function createCanvasAuth({
    * its key's name and role; the key is checked on every request.
    */
   function sessionFromCookie(req) {
-    const secret = readCookie(req, cookieName);
+    return resolveSecret(readCookie(req, cookieName));
+  }
+
+  /** A session or agent key secret, as the session it stands for. */
+  function resolveSecret(secret, { touch = true } = {}) {
     if (!secret) return null;
-    if (!secret.startsWith(KEY_PREFIX)) return store.resolveSession(secret);
-    const key = store.resolveKey(secret);
+    if (!secret.startsWith(KEY_PREFIX))
+      return store.resolveSession(secret, { touch });
+    const key = store.resolveKey(secret, { touch });
     if (!key) return null;
     return {
       session: { id: `key:${key.id}`, expiresAt: null },
@@ -431,14 +426,8 @@ export function createCanvasAuth({
    */
   function authorize(req, { audience = null, cookie = true } = {}) {
     const authorization = req.headers.authorization;
-    const bearer =
-      typeof authorization === "string" && /^Bearer\s+/i.test(authorization)
-        ? authorization.replace(/^Bearer\s+/i, "").trim()
-        : null;
-    const keySecret = bearer?.startsWith(KEY_PREFIX)
-      ? bearer
-      : req.headers["x-session-api-key"];
-    if (typeof keySecret === "string") {
+    const keySecret = presentedKey(req);
+    if (keySecret !== null) {
       const key = store.resolveKey(keySecret);
       return key ? keyPrincipal(key) : null;
     }
@@ -469,6 +458,16 @@ export function createCanvasAuth({
     return null;
   }
 
+  /** The agent key a request brings: `Bearer ohk_…` or `X-Session-API-Key`. */
+  function presentedKey(req) {
+    const bearer = String(req.headers.authorization ?? "")
+      .replace(/^Bearer\s+/i, "")
+      .trim();
+    if (bearer.startsWith(KEY_PREFIX)) return bearer;
+    const header = req.headers["x-session-api-key"];
+    return typeof header === "string" ? header.trim() : null;
+  }
+
   function mint(principal, audience) {
     if (!config.audiences.includes(audience)) {
       throw new HttpError(
@@ -487,9 +486,10 @@ export function createCanvasAuth({
 
   const gates = createGates({
     config,
-    store,
     cookieName,
     sessionFromCookie,
+    resolveSecret,
+    presentedKey,
     memberPrincipal,
     authorize,
     mint,
@@ -610,16 +610,18 @@ export function createCanvasAuth({
     if (!resolved)
       throw new HttpError(401, "unauthenticated", "Sign in first.");
     const principal = memberPrincipal(resolved.member, resolved.session.id);
-    if (role === WRITE && principal.role !== WRITE) {
-      throw new HttpError(403, "forbidden", "This needs a write member.");
-    }
     // People manage people and keys: an agent's key, even a write key,
     // changes nothing here.
-    if (role === WRITE && principal.kind === "key") {
+    if (
+      role === WRITE &&
+      (principal.role !== WRITE || principal.kind === "key")
+    ) {
       throw new HttpError(
         403,
         "forbidden",
-        "Members and keys are managed by people.",
+        principal.kind === "key"
+          ? "Members and keys are managed by people."
+          : "This needs a write member.",
       );
     }
     return { principal, member: resolved.member, session: resolved.session };
@@ -934,10 +936,7 @@ export function createCanvasAuth({
       if (principal?.kind !== "key") {
         throw new HttpError(401, "unauthenticated", "Bring a valid agent key.");
       }
-      const secret = String(
-        req.headers["x-session-api-key"] ??
-          String(req.headers.authorization).replace(/^Bearer\s+/i, ""),
-      ).trim();
+      const secret = presentedKey(req);
       writeLog.record(principal, "sign_in", { provider: "key" });
       send(res, 204, null, {
         "Set-Cookie": sessionCookie(secret, GUEST_SESSION_MS),
@@ -981,6 +980,15 @@ export function createCanvasAuth({
 
     if (p === `${AUTH_PREFIX}/token` && method === "POST") {
       const { principal } = requireMember(req);
+      // A key's token would outlive the key: the host mints those itself,
+      // per request, after checking the key.
+      if (principal.kind === "key") {
+        throw new HttpError(
+          403,
+          "forbidden",
+          "Agent keys do not get tokens. Send the key itself.",
+        );
+      }
       const body = await readJson(req);
       const audience =
         typeof body.audience === "string" ? body.audience : config.audiences[0];
