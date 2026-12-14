@@ -11,6 +11,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { AxiosError } from "axios";
+import { HttpError } from "@openhands/typescript-client";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { useActiveBackend } from "#/contexts/active-backend-context";
@@ -62,9 +63,18 @@ function userConversationQueryOptions(
         return null;
 
       // Use the V1 batch API endpoint to get a single conversation
-      const results =
-        await AgentServerConversationService.batchGetAppConversations([cid]);
-      return results[0] ?? null;
+      try {
+        const results =
+          await AgentServerConversationService.batchGetAppConversations([cid]);
+        return results[0] ?? null;
+      } catch (error) {
+        // 422: the id in the URL is not a conversation id at all (a file
+        // name from a link, a typo). Same answer as an unknown id.
+        if (error instanceof HttpError && error.status === 422) {
+          return null;
+        }
+        throw error;
+      }
     },
     retry: retryTransientRequest,
     staleTime: FIVE_MINUTES,

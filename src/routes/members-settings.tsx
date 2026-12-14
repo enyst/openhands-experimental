@@ -279,20 +279,27 @@ export function MembersSettingsScreen() {
         <div className={settingsListScrollContainerClassName}>
           <table
             data-testid="members-table"
-            className="w-full min-w-full table-fixed"
+            // Fixed columns sized to their controls; Member takes the rest.
+            // Below the managers' minimum width the list scrolls sideways.
+            className={cn(
+              "w-full table-fixed",
+              canManage ? "min-w-[32rem]" : "min-w-full",
+            )}
           >
             <thead className={settingsListTableHeadClassName}>
               <tr>
-                <th
-                  className={cn(settingsListTableHeaderCellClassName, "w-1/2")}
-                >
+                <th className={settingsListTableHeaderCellClassName}>
                   {t(I18nKey.MEMBERS$COLUMN_MEMBER)}
                 </th>
-                <th className={settingsListTableHeaderCellClassName}>
+                <th
+                  className={cn(settingsListTableHeaderCellClassName, "w-36")}
+                >
                   {t(I18nKey.MEMBERS$COLUMN_ROLE)}
                 </th>
                 {canManage ? (
-                  <th className={settingsListTableHeaderCellClassName}>
+                  <th
+                    className={cn(settingsListTableHeaderCellClassName, "w-36")}
+                  >
                     {t(I18nKey.MEMBERS$COLUMN_STATUS)}
                   </th>
                 ) : null}
@@ -300,7 +307,7 @@ export function MembersSettingsScreen() {
                   <th
                     className={cn(
                       settingsListTableHeaderCellClassName,
-                      "text-right",
+                      "w-20 text-right",
                     )}
                   >
                     {t(I18nKey.SETTINGS$ACTIONS)}
