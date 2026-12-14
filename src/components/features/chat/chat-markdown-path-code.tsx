@@ -151,11 +151,50 @@ export function ChatStrong(props: StrongProps) {
   return <strong>{children}</strong>;
 }
 
-/** Marks descendants so nested path tokens are not turned into a button. */
+/**
+ * A link without a scheme (`notes.md`, `./src/a.ts`, `/workspace/x.md`):
+ * agents write these for files they made. As an href it would resolve
+ * against the conversation's own URL and open the file name as a
+ * conversation, so it is read as a workspace path instead.
+ */
+function workspaceLinkPath(href: string | undefined): string | null {
+  if (
+    !href ||
+    href.startsWith("#") ||
+    /^([a-z][a-z\d+.-]*:|\/\/)/i.test(href)
+  ) {
+    return null;
+  }
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
+}
+
+/**
+ * Marks descendants so nested path tokens are not turned into a button.
+ * A link to an existing workspace file opens it in the Files drawer, like
+ * a path in backticks; any other scheme-less link reads as its text.
+ */
 export function ChatAnchor(props: AnchorProps) {
+  const linkPath = workspaceLinkPath(props.href);
+  const existingPath = useExistingWorkspacePath(linkPath ?? "");
+  let link: React.ReactNode;
+  if (existingPath) {
+    link = (
+      <ChatMarkdownPathLink path={existingPath}>
+        {props.children}
+      </ChatMarkdownPathLink>
+    );
+  } else if (linkPath !== null) {
+    link = <span title={linkPath}>{props.children}</span>;
+  } else {
+    link = defaultAnchor(props);
+  }
   return (
     <InMarkdownLinkContext.Provider value>
-      {defaultAnchor(props)}
+      {link}
     </InMarkdownLinkContext.Provider>
   );
 }
