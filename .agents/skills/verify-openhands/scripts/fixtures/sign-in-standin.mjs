@@ -71,11 +71,12 @@
  *
  *   node .../sign-in-standin.mjs key --run "$OH_VERIFY_RUN" <write|read>
  *
- * signs qa-writer in on the second device, makes an agent key with that
- * role on the Members page's route (POST /auth/keys, name `verify harness
- * (<role>)`) and keeps it in the run's private folder (`agent-key-<role>`).
- * `control-openhands` then sends the write key wherever it sent the run's
- * session key (API calls, doctor); the stand-in's stop deletes both files.
+ * signs qa-writer in on the second device, makes an agent member with that
+ * role on the Members page's route (POST /auth/agents, name `verify harness
+ * (<role>)`) and keeps its key in the run's private folder
+ * (`agent-key-<role>`). `control-openhands` then sends the write key, as
+ * `Authorization: Bearer`, wherever it sent the run's session key (API calls,
+ * doctor); the stand-in's stop deletes both files.
  * The secret is never printed.
  *
  * `<run>/private/sign-in-standin/` holds standin.json (port, PID, deadline,
@@ -402,7 +403,7 @@ async function me(options, person) {
 export const agentKeyFile = (run, role) =>
   join(run, "private", "sign-in-standin", `agent-key-${role}`);
 
-/** Make an agent key as qa-writer and keep it for the harness. */
+/** Make an agent (a member) and its key as qa-writer; keep the key for the harness. */
 async function makeAgentKey(options, role) {
   if (!["write", "read"].includes(role))
     throw new Error("key needs a role: write or read");
@@ -410,7 +411,7 @@ async function makeAgentKey(options, role) {
     await session(options, "qa-writer");
   const { cookie } = readJson(cookieFile(options.run, "qa-writer"));
   const base = runBase(options.run);
-  const res = await fetch(`${base}/auth/keys`, {
+  const res = await fetch(`${base}/auth/agents`, {
     method: "POST",
     headers: {
       Cookie: cookie,
@@ -421,10 +422,17 @@ async function makeAgentKey(options, role) {
     body: JSON.stringify({ name: `verify harness (${role})`, role }),
   });
   if (res.status !== 201)
-    throw new Error(`POST /auth/keys answered ${res.status}`);
-  const { key, secret } = await res.json();
+    throw new Error(`POST /auth/agents answered ${res.status}`);
+  const { member, secret } = await res.json();
   writeFileSync(agentKeyFile(options.run, role), secret, { mode: 0o600 });
-  console.log(JSON.stringify({ ok: true, role, id: key.id, name: key.name }));
+  console.log(
+    JSON.stringify({
+      ok: true,
+      role,
+      id: member.id,
+      name: member.display_name,
+    }),
+  );
 }
 
 /**

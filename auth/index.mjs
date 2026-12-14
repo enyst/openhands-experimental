@@ -363,9 +363,8 @@ export function createCanvasAuth({
   // ── Principals ──────────────────────────────────────────────────────────
 
   function memberPrincipal(member, sessionId = null) {
-    if (member.key) return keyPrincipal(member.key);
     return {
-      kind: "member",
+      kind: member.is_agent ? "agent" : "member",
       id: member.id,
       subject: `member:${member.id}`,
       name: member.display_name,
@@ -375,51 +374,16 @@ export function createCanvasAuth({
     };
   }
 
-  function keyPrincipal(key) {
-    return {
-      kind: "key",
-      id: key.id,
-      subject: `key:${key.id}`,
-      name: key.name,
-      role: key.role,
-      isGuest: false,
-      sessionId: null,
-    };
-  }
-
-  /**
-   * The session a cookie names. An agent's browser carries its key as the
-   * cookie (POST /auth/key-session), so an agent sees and uses the app with
-   * its key's name and role; the key is checked on every request.
-   */
   function sessionFromCookie(req) {
-    return resolveSecret(readCookie(req, cookieName));
-  }
-
-  /** A session or agent key secret, as the session it stands for. */
-  function resolveSecret(secret, { touch = true } = {}) {
-    if (!secret) return null;
-    if (!secret.startsWith(KEY_PREFIX))
-      return store.resolveSession(secret, { touch });
-    const key = store.resolveKey(secret, { touch });
-    if (!key) return null;
-    return {
-      session: { id: `key:${key.id}`, expiresAt: null },
-      member: {
-        id: `key:${key.id}`,
-        display_name: key.name,
-        avatar_url: null,
-        role: key.role,
-        is_guest: false,
-        key,
-      },
-    };
+    const secret = readCookie(req, cookieName);
+    return store.resolveSession(secret);
   }
 
   /**
-   * The principal a request carries: a member session cookie, an agent key
-   * (`Authorization: Bearer ohk_…` or `X-Session-API-Key`), or a bearer token
-   * this host signed (for `audience`). Null when none is valid.
+   * The principal a request carries: a member session cookie, an agent's key
+   * (`Authorization: Bearer ohk_…`; the key is the
+   * agent member's session), or a bearer token this host signed (for
+   * `audience`). Null when none is valid.
    *
    * @param {import("node:http").IncomingMessage} req
    * @param {{ audience?: string, cookie?: boolean }} [options]
@@ -428,8 +392,10 @@ export function createCanvasAuth({
     const authorization = req.headers.authorization;
     const keySecret = presentedKey(req);
     if (keySecret !== null) {
-      const key = store.resolveKey(keySecret);
-      return key ? keyPrincipal(key) : null;
+      const resolved = store.resolveSession(keySecret);
+      return resolved?.member.is_agent
+        ? memberPrincipal(resolved.member, resolved.session.id)
+        : null;
     }
     if (
       audience &&
@@ -458,14 +424,12 @@ export function createCanvasAuth({
     return null;
   }
 
-  /** The agent key a request brings: `Bearer ohk_…` or `X-Session-API-Key`. */
+  /** The agent key a request brings (`Authorization: Bearer ohk_…`), or null. */
   function presentedKey(req) {
     const bearer = String(req.headers.authorization ?? "")
       .replace(/^Bearer\s+/i, "")
       .trim();
-    if (bearer.startsWith(KEY_PREFIX)) return bearer;
-    const header = req.headers["x-session-api-key"];
-    return typeof header === "string" ? header.trim() : null;
+    return bearer.startsWith(KEY_PREFIX) ? bearer : null;
   }
 
   function mint(principal, audience) {
@@ -486,9 +450,9 @@ export function createCanvasAuth({
 
   const gates = createGates({
     config,
+    store,
     cookieName,
     sessionFromCookie,
-    resolveSecret,
     presentedKey,
     memberPrincipal,
     authorize,
@@ -610,17 +574,17 @@ export function createCanvasAuth({
     if (!resolved)
       throw new HttpError(401, "unauthenticated", "Sign in first.");
     const principal = memberPrincipal(resolved.member, resolved.session.id);
-    // People manage people and keys: an agent's key, even a write key,
+    // People manage members and agents: an agent, even a write agent,
     // changes nothing here.
     if (
       role === WRITE &&
-      (principal.role !== WRITE || principal.kind === "key")
+      (principal.role !== WRITE || principal.kind === "agent")
     ) {
       throw new HttpError(
         403,
         "forbidden",
-        principal.kind === "key"
-          ? "Members and keys are managed by people."
+        principal.kind === "agent"
+          ? "Members and agents are managed by people."
           : "This needs a write member.",
       );
     }
@@ -642,7 +606,7 @@ export function createCanvasAuth({
       avatar_url: member.avatar_url,
       role: member.role,
       is_guest: member.is_guest,
-      ...(member.key ? { is_agent_key: true } : {}),
+      is_agent: member.is_agent,
     };
     if (!full) return base;
     return {
@@ -670,17 +634,6 @@ export function createCanvasAuth({
       expires_at: toIso(invite.expires_at),
       created_by: invite.created_by,
       used_at: toIso(invite.used_at),
-    };
-  }
-
-  function keyView(key) {
-    return {
-      id: key.id,
-      name: key.name,
-      role: key.role,
-      created_by: key.created_by,
-      created_at: toIso(key.created_at),
-      last_used_at: toIso(key.last_used_at),
     };
   }
 
@@ -929,17 +882,25 @@ export function createCanvasAuth({
     if (p === `${AUTH_PREFIX}/guest` && method === "POST")
       return guestSignIn(req, res);
 
-    // An agent opens the app in a browser with its key: the key becomes this
-    // browser's session cookie, so no page ever carries a key.
+    // An agent opens the app in a browser with its key: the browser gets a
+    // one-day session of the agent member, so no page ever carries a key and
+    // signing that browser out leaves the key alone.
     if (p === `${AUTH_PREFIX}/key-session` && method === "POST") {
       const principal = authorize(req, { cookie: false });
-      if (principal?.kind !== "key") {
+      if (principal?.kind !== "agent") {
         throw new HttpError(401, "unauthenticated", "Bring a valid agent key.");
       }
-      const secret = presentedKey(req);
-      writeLog.record(principal, "sign_in", { provider: "key" });
+      const session = store.createSession(principal.id, {
+        guest: true,
+        userAgent: req.headers["user-agent"],
+        ip: clientIp(req),
+      });
+      writeLog.record(principal, "sign_in", {
+        provider: "key",
+        session: session.id,
+      });
       send(res, 204, null, {
-        "Set-Cookie": sessionCookie(secret, GUEST_SESSION_MS),
+        "Set-Cookie": sessionCookie(session.secret, GUEST_SESSION_MS),
       });
       return;
     }
@@ -980,9 +941,9 @@ export function createCanvasAuth({
 
     if (p === `${AUTH_PREFIX}/token` && method === "POST") {
       const { principal } = requireMember(req);
-      // A key's token would outlive the key: the host mints those itself,
+      // An agent's token would outlive its key: the host mints those itself,
       // per request, after checking the key.
-      if (principal.kind === "key") {
+      if (principal.kind === "agent") {
         throw new HttpError(
           403,
           "forbidden",
@@ -1128,36 +1089,21 @@ export function createCanvasAuth({
       return;
     }
 
-    if (p === `${AUTH_PREFIX}/keys` && isGet) {
-      requireMember(req, WRITE);
-      send(res, 200, { keys: store.listKeys().map(keyView) });
-      return;
-    }
-
-    if (p === `${AUTH_PREFIX}/keys` && method === "POST") {
+    // People sign in, agents use keys: a new agent member and its key,
+    // shown once. Disabling the agent (Members) revokes the key.
+    if (p === `${AUTH_PREFIX}/agents` && method === "POST") {
       const { principal } = requireMember(req, WRITE);
       const body = await readJson(req);
-      const { key, secret } = store.createKey({
+      const { member, secret } = store.createAgent({
         name: body.name,
         role: body.role,
-        createdBy: principal.id,
       });
-      writeLog.record(principal, "key.create", {
-        key: key.id,
-        name: key.name,
-        role: key.role,
+      writeLog.record(principal, "agent.create", {
+        member: member.id,
+        name: member.display_name,
+        role: member.role,
       });
-      send(res, 201, { key: keyView(key), secret });
-      return;
-    }
-
-    match = /^\/auth\/keys\/([^/]+)$/.exec(p);
-    if (match && method === "DELETE") {
-      const { principal } = requireMember(req, WRITE);
-      const keyId = decodeURIComponent(match[1]);
-      store.revokeKey(keyId);
-      writeLog.record(principal, "key.revoke", { key: keyId });
-      send(res, 204, null);
+      send(res, 201, { member: memberView(member, { full: true }), secret });
       return;
     }
 

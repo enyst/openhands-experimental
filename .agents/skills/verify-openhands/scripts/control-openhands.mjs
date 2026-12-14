@@ -228,6 +228,13 @@ function apiKey(run) {
     : sessionKey(run);
 }
 
+/** An agent key goes as Bearer (people sign in, agents use keys); a session key as before. */
+function apiKeyHeaders(key) {
+  return key.startsWith("ohk_")
+    ? { Authorization: `Bearer ${key}` }
+    : { "X-Session-API-Key": key };
+}
+
 function git(args, cwd = repoRoot) {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
@@ -351,7 +358,7 @@ async function http(
     redirect: "manual",
     signal: AbortSignal.timeout(timeout),
     headers: {
-      ...(auth ? { "X-Session-API-Key": apiKey(run) } : {}),
+      ...(auth ? apiKeyHeaders(apiKey(run)) : {}),
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...headers,
     },

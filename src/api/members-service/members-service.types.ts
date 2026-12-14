@@ -12,24 +12,13 @@ export interface CurrentMember {
   avatar_url: string | null;
   role: MemberRole;
   is_guest: boolean;
-  /** An agent's browser, signed in with its key: it manages nothing here. */
-  is_agent_key?: boolean;
+  /** An agent (people sign in, agents use keys): it manages nothing here. */
+  is_agent?: boolean;
 }
 
-/** An agent key as `GET /auth/keys` lists it; the secret is never listed. */
-export interface AgentKey {
-  id: string;
-  name: string;
-  role: MemberRole;
-  /** The member who made it: a label, not an owner. */
-  created_by: string;
-  created_at: string;
-  last_used_at: string | null;
-}
-
-export interface CreatedAgentKey {
-  key: AgentKey;
-  /** Shown once: the host keeps only its digest. */
+/** A new agent member and its key, shown once (the host keeps a digest). */
+export interface CreatedAgent {
+  member: Member;
   secret: string;
 }
 
@@ -60,6 +49,7 @@ export interface Member {
   avatar_url: string | null;
   role: MemberRole;
   is_guest: boolean;
+  is_agent?: boolean;
   status?: MemberStatus;
   identities?: MemberIdentity[];
   /** Has an unexpired session on some device. */

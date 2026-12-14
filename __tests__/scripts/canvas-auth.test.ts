@@ -58,19 +58,28 @@ const MALLORY = {
 };
 const LEGACY_KEY = "legacy-session-key";
 
-/** Make an agent key as a write member does on the Members page. */
+/** Make an agent and its key as a write member does on the Members page. */
 async function makeKey(
   writer: ReturnType<typeof browser>,
   role: "read" | "write",
   name = `${role} agent`,
 ) {
-  const response = await writer.post("/auth/keys", { name, role });
+  const response = await writer.post("/auth/agents", { name, role });
   expect(response.status).toBe(201);
   return (await response.json()) as {
-    key: { id: string; name: string; role: string };
+    member: { id: string; display_name: string; role: string };
     secret: string;
   };
 }
+
+/** Revoke an agent's key the one way there is: disable the agent. */
+const disableAgent = (
+  writer: ReturnType<typeof browser>,
+  agent: { member: { id: string } },
+) =>
+  writer.patch(`/auth/members/${encodeURIComponent(agent.member.id)}`, {
+    status: "disabled",
+  });
 const AUTOMATION_KEY = "automation-local-key";
 
 let standIn: StandIn;
@@ -776,7 +785,7 @@ describe("agent keys", () => {
 
     fetch(`${host.origin}${path}`, init);
 
-  it("lets write members make, list and revoke keys, shown once and kept only as a digest", async () => {
+  it("makes an agent a member with a key, shown once and kept only as a digest; only write members make agents", async () => {
     const host = await startHost();
     const engel = await signedInWriter(host);
     const created = await invite(engel, {
@@ -788,39 +797,57 @@ describe("agent keys", () => {
     await rosa.signIn("github", ROSA, { invite: created.secret });
 
     const made = await makeKey(engel, "write", "Grumpy");
-    const listed = await (await engel.get("/auth/keys")).json();
-    const byReader = await rosa.post("/auth/keys", {
+    const members = (await (await engel.get("/auth/members")).json()).members;
+    const byReader = await rosa.post("/auth/agents", {
       name: "x",
       role: "read",
     });
-    const unnamed = await engel.post("/auth/keys", { name: " ", role: "read" });
-    const revoked = await engel.del(`/auth/keys/${made.key.id}`);
-    const afterRevoke = await (await engel.get("/auth/keys")).json();
+    const unnamed = await engel.post("/auth/agents", {
+      name: " ",
+      role: "read",
+    });
+    const disabled = await disableAgent(engel, made);
 
     expect(made.secret).toMatch(/^ohk_[A-Za-z0-9_-]{43}$/);
-    expect(listed.keys).toEqual([
-      expect.objectContaining({ name: "Grumpy", role: "write" }),
-    ]);
-    expect(JSON.stringify(listed)).not.toContain(made.secret);
+    expect(made.member.id).toMatch(/^agent:/);
+    expect(members).toContainEqual(
+      expect.objectContaining({
+        id: made.member.id,
+        display_name: "Grumpy",
+        role: "write",
+        is_agent: true,
+      }),
+    );
+    expect(JSON.stringify(members)).not.toContain(made.secret);
     expect(
       readFileSync(join(host.stateDir, "members.sqlite")).includes(made.secret),
     ).toBe(false);
-    expect([byReader.status, unnamed.status, revoked.status]).toEqual([
-      403, 400, 204,
+    expect([byReader.status, unnamed.status, disabled.status]).toEqual([
+      403, 400, 200,
     ]);
-    expect(afterRevoke.keys).toEqual([]);
     const log = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8")
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l));
     expect(
       log
-        .filter((e) => e.action.startsWith("key."))
-        .map((e) => [e.action, e.actor.name]),
-    ).toEqual([
-      ["key.create", "Engel"],
-      ["key.revoke", "Engel"],
-    ]);
+        .filter((e) => e.action === "agent.create")
+        .map((e) => [e.actor.name, e.name, e.role]),
+    ).toEqual([["Engel", "Grumpy", "write"]]);
+  });
+
+  it("never counts an agent as the last writer, so the last person can't be replaced by a key", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    await makeKey(engel, "write", "Grumpy");
+    const engelId = (await (await engel.get("/auth/me")).json()).member.id;
+
+    const lastPerson = await engel.patch(`/auth/members/${engelId}`, {
+      role: "read",
+    });
+
+    expect(lastPerson.status).toBe(409);
+    expect((await lastPerson.json()).error.code).toBe("last_writer");
   });
 
   it("swaps a key for a token with its name and role, drops other credentials, and refuses a revoked key at once", async () => {
@@ -831,14 +858,18 @@ describe("agent keys", () => {
 
     await raw(host, "/api/conversations", {
       method: "POST",
-      headers: { "X-Session-API-Key": writer.secret },
+      headers: { Authorization: `Bearer ${writer.secret}` },
     });
     await raw(host, "/api/settings?session_api_key=old&limit=5", {
       headers: { Authorization: `Bearer ${reader.secret}` },
     });
-    await engel.del(`/auth/keys/${writer.key.id}`);
+    // A key travels as Bearer only; the old session-key header is not a way in.
+    const asSessionKey = await raw(host, "/api/settings", {
+      headers: { "X-Session-API-Key": reader.secret },
+    });
+    await disableAgent(engel, writer);
     const afterRevoke = await raw(host, "/api/settings", {
-      headers: { "X-Session-API-Key": writer.secret },
+      headers: { Authorization: `Bearer ${writer.secret}` },
     });
 
     const [write, read] = host.toAgentServer;
@@ -846,7 +877,7 @@ describe("agent keys", () => {
     expect(
       decodeJwt(write.authorization!.replace(/^Bearer /, "")).payload,
     ).toMatchObject({
-      sub: `key:${writer.key.id}`,
+      sub: `member:${writer.member.id}`,
       name: "Grumpy",
       scope: "api",
     });
@@ -855,7 +886,7 @@ describe("agent keys", () => {
     ).toMatchObject({ name: "Demo bot", scope: "api:read" });
     // A key in the query (the sockets' old way) never reaches the backend.
     expect(read.url).toBe("/api/settings?limit=5");
-    expect(afterRevoke.status).toBe(401);
+    expect([asSessionKey.status, afterRevoke.status]).toEqual([401, 401]);
     expect(host.toAgentServer).toHaveLength(2);
   });
 
@@ -889,7 +920,7 @@ describe("agent keys", () => {
     const me = await (await agent.get("/auth/me")).json();
     const page = await agent.get("/conversations", { Accept: "text/html" });
     await agent.get("/api/settings");
-    const makeKeyAsAgent = await agent.post("/auth/keys", {
+    const makeKeyAsAgent = await agent.post("/auth/agents", {
       name: "x",
       role: "write",
     });
@@ -901,23 +932,35 @@ describe("agent keys", () => {
       "/auth/key-session",
       {},
       {
-        "X-Session-API-Key": "ohk_nope",
+        Authorization: "Bearer ohk_nope",
       },
     );
-    await engel.del(`/auth/keys/${writer.key.id}`);
+    // Signing the agent's browser out ends that browser only, not the key.
+    const second = browser(host);
+    await second.post(
+      "/auth/key-session",
+      {},
+      { Authorization: `Bearer ${writer.secret}` },
+    );
+    await second.post("/auth/sign-out", {});
+    const keyAfterSignOut = await raw(host, "/api/settings", {
+      headers: { Authorization: `Bearer ${writer.secret}` },
+    });
+    await disableAgent(engel, writer);
     const afterRevoke = await agent.get("/auth/me");
 
     expect(signIn.status).toBe(204);
     expect(me.member).toMatchObject({
       display_name: "Grumpy",
       role: "write",
-      is_agent_key: true,
+      is_agent: true,
     });
     expect(page.status).toBe(200);
+    expect(keyAfterSignOut.status).toBe(200);
     expect(
       decodeJwt(host.toAgentServer[0].authorization!.replace(/^Bearer /, ""))
         .payload,
-    ).toMatchObject({ sub: `key:${writer.key.id}`, name: "Grumpy" });
+    ).toMatchObject({ sub: `member:${writer.member.id}`, name: "Grumpy" });
     expect([
       makeKeyAsAgent.status,
       tokenAsAgent.status,
@@ -986,6 +1029,7 @@ describe("members", () => {
         "avatar_url",
         "display_name",
         "id",
+        "is_agent",
         "is_guest",
         "role",
       ]),

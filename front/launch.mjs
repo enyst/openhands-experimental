@@ -50,7 +50,7 @@ export function agentServerTrustUntilSet(env = process.env) {
 /**
  * What the front gets on top of the launcher's environment: where the
  * members database lives and the settings key that keeps the signing key.
- * No shared key: people sign in, agents use keys from the Keys page.
+ * No shared key: people sign in, agents use keys made on the Members page.
  * `secrets` is what the launcher took out of its own environment at start
  * (auth/secrets.mjs takeAuthSecrets): only the front gets it back.
  *

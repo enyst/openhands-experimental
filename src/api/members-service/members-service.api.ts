@@ -17,16 +17,15 @@
  */
 
 import type {
-  AgentKey,
-  CreatedAgentKey,
+  CreatedAgent,
   CreatedInvite,
   CreateInviteRequest,
   CurrentMember,
   GitHubUser,
   Invite,
   Member,
-  MemberSession,
   MemberRole,
+  MemberSession,
   MemberUpdate,
 } from "./members-service.types";
 
@@ -204,16 +203,14 @@ export const membersService = {
   revokeInvite: async (id: string, fetchImpl?: FetchImpl): Promise<void> =>
     request<void>(`/invites/${encode(id)}`, { method: "DELETE" }, fetchImpl),
 
-  /** Agent keys: people sign in, agents use keys. Write members only. */
-  listKeys: async (fetchImpl?: FetchImpl): Promise<AgentKey[]> =>
-    (await request<{ keys: AgentKey[] }>("/keys", {}, fetchImpl)).keys,
-
-  createKey: async (
-    key: { name: string; role: MemberRole },
+  /** A new agent member and its key. Write members only. */
+  createAgent: async (
+    agent: { name: string; role: MemberRole },
     fetchImpl?: FetchImpl,
-  ): Promise<CreatedAgentKey> =>
-    request<CreatedAgentKey>("/keys", { method: "POST", body: key }, fetchImpl),
-
-  revokeKey: async (id: string, fetchImpl?: FetchImpl): Promise<void> =>
-    request<void>(`/keys/${encode(id)}`, { method: "DELETE" }, fetchImpl),
+  ): Promise<CreatedAgent> =>
+    request<CreatedAgent>(
+      "/agents",
+      { method: "POST", body: agent },
+      fetchImpl,
+    ),
 };

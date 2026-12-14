@@ -1,6 +1,7 @@
 /**
- * The member store: members, their sign-in identities, invites, sessions
- * and agent keys, in one SQLite file under the Canvas state directory.
+ * The member store: members, their sign-in identities, invites and
+ * sessions, in one SQLite file under the Canvas state directory. An agent is
+ * a member too (id `agent:<uuid>`), whose key is a session that never expires.
  *
  * No table names a conversation, project or any other resource, so nothing
  * here can become an owner: access is the member's role and nothing else.
@@ -8,7 +9,7 @@
  * The SQL is plain (no SQLite-only features beyond `INSERT OR IGNORE`), so a
  * Cloudflare deployment can later run the same statements on D1.
  *
- * Secrets are never stored: a session, invite or key keeps only the SHA-256
+ * Secrets are never stored: a session, invite or agent key keeps only the SHA-256
  * of its random secret, and provider tokens never reach this file.
  */
 
@@ -81,16 +82,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   revoked_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS sessions_member ON sessions(member_id);
-CREATE TABLE IF NOT EXISTS keys (
-  id TEXT PRIMARY KEY,
-  digest TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('read', 'write')),
-  created_by TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  last_used_at INTEGER,
-  revoked_at INTEGER
-);
 `;
 
 export class StoreError extends Error {
@@ -114,8 +105,12 @@ export function newSecret() {
 
 /** Agent keys start with this, so a leaked one is easy to spot. */
 export const KEY_PREFIX = "ohk_";
-const KEY_PATTERN = /^ohk_[A-Za-z0-9_-]{43}$/;
-const KEY_NAME_MAX = 80;
+const AGENT_PREFIX = "agent:";
+const AGENT_NAME_MAX = 80;
+/** An agent's key lasts until its member is disabled or changes role. */
+const NEVER = Number.MAX_SAFE_INTEGER;
+
+export const isAgentId = (id) => String(id).startsWith(AGENT_PREFIX);
 
 /**
  * @param {{ dir?: string, file?: string, now?: () => number }} options
@@ -178,6 +173,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       role: row.role,
       status: row.status,
       is_guest: Boolean(row.is_guest),
+      is_agent: isAgentId(row.id),
       generation: row.generation,
       identities: identitiesOf(row.id),
       signed_in: isSignedIn(row.id, row.generation),
@@ -185,9 +181,11 @@ export function openMemberStore({ dir, file, now = Date.now }) {
     };
   }
 
+  /** People with write: agents and Guest never keep an instance open. */
   function activeWriters() {
     return q(
-      "SELECT COUNT(*) AS n FROM members WHERE role = 'write' AND status = 'active' AND is_guest = 0",
+      `SELECT COUNT(*) AS n FROM members WHERE role = 'write' AND status = 'active'
+       AND is_guest = 0 AND id NOT LIKE '${AGENT_PREFIX}%'`,
     ).get().n;
   }
 
@@ -338,6 +336,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
           return describe(row);
         }
         const losesWrite =
+          !isAgentId(row.id) &&
           row.role === "write" &&
           row.status === "active" &&
           (nextRole !== "write" || nextStatus !== "active");
@@ -619,72 +618,36 @@ export function openMemberStore({ dir, file, now = Date.now }) {
     },
 
     /**
-     * An agent key: people sign in, agents use keys. Shown once; only its
-     * digest is kept. No ownership: `created_by` is a label, and any write
-     * member may revoke any key.
+     * People sign in, agents use keys: an agent is a member with no sign-in
+     * identity, and its key is a session that does not expire. Disabling the
+     * agent or changing its role ends the key (generation), like any session.
+     * The key is shown once; only its hash is kept.
      */
-    createKey({ name, role, createdBy }) {
+    createAgent({ name, role }) {
       if (!ROLES.includes(role)) {
         throw new StoreError("invalid", "Role must be read or write.");
       }
       const label = String(name ?? "").trim();
-      if (!label || label.length > KEY_NAME_MAX) {
+      if (!label || label.length > AGENT_NAME_MAX) {
         throw new StoreError(
           "invalid",
-          `Name the key (up to ${KEY_NAME_MAX} characters).`,
+          `Name the agent (up to ${AGENT_NAME_MAX} characters).`,
         );
       }
-      const secret = `${KEY_PREFIX}${newSecret()}`;
-      const id = randomUUID();
-      q(
-        `INSERT INTO keys (id, digest, name, role, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      ).run(id, sha256(secret), label, role, createdBy, now());
-      return { key: this.getKey(id), secret };
-    },
-
-    getKey(id) {
-      const row = q("SELECT * FROM keys WHERE id = ?").get(id);
-      if (!row) return null;
-      return {
-        id: row.id,
-        name: row.name,
-        role: row.role,
-        created_by: row.created_by,
-        created_at: row.created_at,
-        last_used_at: row.last_used_at ?? null,
-      };
-    },
-
-    /** Keys still in force, newest first. */
-    listKeys() {
-      return q(
-        "SELECT id FROM keys WHERE revoked_at IS NULL ORDER BY created_at DESC",
-      )
-        .all()
-        .map((row) => this.getKey(row.id));
-    },
-
-    revokeKey(id) {
-      const result = q(
-        "UPDATE keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
-      ).run(now(), id);
-      if (result.changes === 0)
-        throw new StoreError("not_found", "No such key.");
-    },
-
-    /** The key a secret names, or null; `touch` records the use. */
-    resolveKey(secret, { touch = true } = {}) {
-      if (typeof secret !== "string" || !KEY_PATTERN.test(secret)) return null;
-      const row = q(
-        "SELECT * FROM keys WHERE digest = ? AND revoked_at IS NULL",
-      ).get(sha256(secret));
-      if (!row) return null;
-      const t = now();
-      if (touch && t - (row.last_used_at ?? 0) >= TOUCH_INTERVAL_MS) {
-        q("UPDATE keys SET last_used_at = ? WHERE id = ?").run(t, row.id);
-      }
-      return this.getKey(row.id);
+      return transaction(() => {
+        const id = `${AGENT_PREFIX}${randomUUID()}`;
+        const secret = `${KEY_PREFIX}${newSecret()}`;
+        const t = now();
+        q(
+          `INSERT INTO members (id, display_name, role, status, created_at, updated_at)
+           VALUES (?, ?, ?, 'active', ?, ?)`,
+        ).run(id, label, role, t, t);
+        q(
+          `INSERT INTO sessions (id, secret_hash, member_id, generation, created_at, last_seen,
+           expires_at, absolute_expires_at, sliding) VALUES (?, ?, ?, 1, ?, ?, ?, ?, 0)`,
+        ).run(randomUUID(), sha256(secret), id, t, t, NEVER, NEVER);
+        return { member: describe(getMemberRow(id)), secret };
+      });
     },
 
     activeWriters,

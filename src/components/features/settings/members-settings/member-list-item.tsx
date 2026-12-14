@@ -103,6 +103,14 @@ export function MemberListItem({
                   {t(I18nKey.MEMBERS$YOU)}
                 </span>
               ) : null}
+              {member.is_agent ? (
+                <span
+                  data-testid="member-agent-tag"
+                  className="shrink-0 text-xs text-muted"
+                >
+                  {t(I18nKey.KEYS$AGENT_TAG)}
+                </span>
+              ) : null}
             </div>
             {/* Logins and email are for write members; a page whose role
                 was just lowered hides them before the list is read again. */}

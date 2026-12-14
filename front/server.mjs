@@ -515,7 +515,7 @@ if (isMainModule) {
     pagesCarryKey(config.defaultBackend).then((carries) => {
       if (!carries) return;
       console.error(
-        `The pages at ${config.defaultBackend} carry a shared session key. Start the static server without SESSION_API_KEY (or with --auth-required); agents use keys from the Keys page.`,
+        `The pages at ${config.defaultBackend} carry a shared session key. Start the static server without SESSION_API_KEY (or with --auth-required); agents use keys made on the Members page.`,
       );
       process.exit(1);
     });

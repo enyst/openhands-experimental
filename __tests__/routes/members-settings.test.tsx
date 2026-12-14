@@ -82,7 +82,6 @@ const rowFor = (name: string) =>
 describe("Members settings", () => {
   beforeEach(() => {
     vi.spyOn(membersService, "listInvites").mockResolvedValue([]);
-    vi.spyOn(membersService, "listKeys").mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -367,28 +366,22 @@ describe("Members settings", () => {
     expect(revoke).toHaveBeenCalledWith("i1");
   });
 
-  it("makes an agent key with read or write access, shows it once, and revokes it after confirming", async () => {
+  it("makes an agent with read or write access, lists it as a member, and shows its key once", async () => {
     vi.spyOn(membersService, "getMemberSession").mockResolvedValue(
       signedIn(writer),
     );
-    vi.spyOn(membersService, "listMembers").mockResolvedValue([ada]);
-    const grumpy = {
-      id: "k1",
-      name: "Grumpy",
-      role: "write" as const,
-      created_by: "m-ada",
-      created_at: "2026-12-14T00:00:00Z",
-      last_used_at: null,
-    };
-    vi.spyOn(membersService, "listKeys")
-      .mockResolvedValueOnce([])
-      .mockResolvedValue([grumpy]);
+    const grumpy = member({
+      id: "agent:a1",
+      display_name: "Grumpy",
+      is_agent: true,
+      signed_in: false,
+    });
+    vi.spyOn(membersService, "listMembers")
+      .mockResolvedValueOnce([ada])
+      .mockResolvedValue([ada, grumpy]);
     const create = vi
-      .spyOn(membersService, "createKey")
-      .mockResolvedValue({ key: grumpy, secret: "ohk_secret" });
-    const revoke = vi
-      .spyOn(membersService, "revokeKey")
-      .mockResolvedValue(undefined);
+      .spyOn(membersService, "createAgent")
+      .mockResolvedValue({ member: grumpy, secret: "ohk_secret" });
     const user = userEvent.setup();
 
     renderWithProviders(<MembersSettingsScreen />);
@@ -396,6 +389,7 @@ describe("Members settings", () => {
     expect(await screen.findByTestId("agent-keys-tagline")).toHaveTextContent(
       "KEYS$TAGLINE",
     );
+    expect(screen.getByTestId("agent-key-create")).toBeDisabled();
     await user.type(screen.getByTestId("agent-key-name"), "Grumpy");
     await user.selectOptions(screen.getByTestId("agent-key-role"), "write");
     await user.click(screen.getByTestId("agent-key-create"));
@@ -406,24 +400,24 @@ describe("Members settings", () => {
     await user.click(screen.getByTestId("agent-key-done"));
     expect(screen.queryByTestId("agent-key-secret")).toBeNull();
 
-    const row = await screen.findByTestId("agent-key-item");
-    expect(within(row).getByText("Ada")).toBeInTheDocument();
-    await user.click(within(row).getByTestId("agent-key-revoke"));
-    await user.click(screen.getByTestId("confirm-button"));
-    expect(revoke).toHaveBeenCalledWith("k1");
+    // The agent is a member: it is revoked by disabling it in the list.
+    await waitFor(() => expect(rowFor("Grumpy")).toBeTruthy());
+    expect(
+      within(rowFor("Grumpy")).getByTestId("member-agent-tag"),
+    ).toBeInTheDocument();
   });
 
-  it("gives an agent's browser, even with a write key, no controls and no keys", async () => {
+  it("gives an agent's browser, even with write access, no controls and no keys", async () => {
     vi.spyOn(membersService, "getMemberSession").mockResolvedValue(
       signedIn({
         ...writer,
-        id: "key:k1",
+        id: "agent:a1",
         display_name: "Grumpy",
-        is_agent_key: true,
+        is_agent: true,
       }),
     );
     vi.spyOn(membersService, "listMembers").mockResolvedValue([ada]);
-    const listKeys = vi.spyOn(membersService, "listKeys");
+    const listInvites = vi.spyOn(membersService, "listInvites");
 
     renderWithProviders(<MembersSettingsScreen />);
 
@@ -431,7 +425,7 @@ describe("Members settings", () => {
     expect(screen.queryByTestId("member-disable-button")).toBeNull();
     expect(screen.queryByTestId("agent-keys")).toBeNull();
     expect(screen.queryByTestId("invite-form")).toBeNull();
-    expect(listKeys).not.toHaveBeenCalled();
+    expect(listInvites).not.toHaveBeenCalled();
   });
 
   it("shows a read member the list with no controls and no invites", async () => {

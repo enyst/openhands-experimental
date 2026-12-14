@@ -63,7 +63,7 @@ function isWorkspaceSessionPath(url) {
  * @param {{ audiences: string[] }} options.config
  * @param {string} options.cookieName
  * @param {(req: import("node:http").IncomingMessage) => any} options.sessionFromCookie
- * @param {(secret: string, options?: { touch?: boolean }) => any} options.resolveSecret
+ * @param {{ resolveSession: Function }} options.store
  * @param {(req: import("node:http").IncomingMessage) => string | null} options.presentedKey
  * @param {(member: any, sessionId?: string | null) => any} options.memberPrincipal
  * @param {(req: import("node:http").IncomingMessage, options?: object) => any} options.authorize
@@ -75,9 +75,9 @@ function isWorkspaceSessionPath(url) {
  */
 export function createGates({
   config,
+  store,
   cookieName,
   sessionFromCookie,
-  resolveSecret,
   presentedKey,
   memberPrincipal,
   authorize,
@@ -140,7 +140,7 @@ export function createGates({
       : null;
     // The secret a socket is checked against later: the key, or the cookie.
     const secret =
-      agent?.kind === "key"
+      agent?.kind === "agent"
         ? presentedKey(req)
         : bringsCredential
           ? null
@@ -177,7 +177,8 @@ export function createGates({
   function sweepMemberSockets() {
     for (const entry of memberSockets) {
       // A check, not use: an idle open socket must not keep its session alive.
-      const role = resolveSecret(entry.secret, { touch: false })?.member.role;
+      const role = store.resolveSession(entry.secret, { touch: false })?.member
+        .role;
       if (role !== entry.role) {
         memberSockets.delete(entry);
         entry.socket.destroy();
@@ -295,7 +296,7 @@ export function createGates({
         error: {
           code: "unauthenticated",
           message:
-            "This key or token is not valid here. Agents use keys a write member makes on the Keys page.",
+            "This key or token is not valid here. Agents use keys a write member makes on the Members page.",
         },
       });
       return true;

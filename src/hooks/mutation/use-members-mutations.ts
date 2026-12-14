@@ -55,19 +55,11 @@ export const useRevokeInvite = () => {
   });
 };
 
-export const useCreateAgentKey = () => {
+export const useCreateAgent = () => {
   const invalidate = useInvalidateMembers();
   return useMutation({
-    mutationFn: (key: { name: string; role: MemberRole }) =>
-      membersService.createKey(key),
-    onSettled: invalidate,
-  });
-};
-
-export const useRevokeAgentKey = () => {
-  const invalidate = useInvalidateMembers();
-  return useMutation({
-    mutationFn: (id: string) => membersService.revokeKey(id),
+    mutationFn: (agent: { name: string; role: MemberRole }) =>
+      membersService.createAgent(agent),
     onSettled: invalidate,
   });
 };

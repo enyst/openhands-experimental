@@ -497,16 +497,12 @@ describe("front/server.mjs with its upstreams", () => {
 
   it("forwards an agent key as a token and refuses a credential it does not know", async () => {
     const store = openMemberStore({ dir: stateDir });
-    const { secret } = store.createKey({
-      name: "Grumpy",
-      role: "read",
-      createdBy: "guest",
-    });
+    const { secret } = store.createAgent({ name: "Grumpy", role: "read" });
     store.close();
     seen.length = 0;
     // eslint-disable-next-line local/no-direct-agent-server-fetch
     const agent = await fetch(`${origin}/api/conversations`, {
-      headers: { "X-Session-API-Key": secret },
+      headers: { Authorization: `Bearer ${secret}` },
     });
     // eslint-disable-next-line local/no-direct-agent-server-fetch
     const shared = await fetch(`${origin}/api/conversations`, {

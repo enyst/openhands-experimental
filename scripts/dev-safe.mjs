@@ -828,7 +828,7 @@ function buildConfigFromPorts(ports, cwd, env) {
   // OH_SESSION_API_KEY_PATH overrides the persisted file path (used by tests).
   const persistedKeyPath = env.OH_SESSION_API_KEY_PATH || DEFAULT_API_KEY_PATH;
   // With member sign-in there is no shared key: people sign in and agents
-  // use keys a write member makes on the Keys page.
+  // use keys a write member makes on the Members page.
   const sessionApiKey = membersOn(env)
     ? null
     : env.LOCAL_BACKEND_API_KEY ||
