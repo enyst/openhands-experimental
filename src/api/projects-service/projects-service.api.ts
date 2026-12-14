@@ -67,6 +67,8 @@ export interface ProjectConversationUsage {
 export interface ProjectUsageSnapshot {
   model_name?: string;
   accumulated_cost?: number;
+  /** ISO 4217 code of the cost; null when it mixes currencies. */
+  currency?: string | null;
   accumulated_token_usage?: {
     prompt_tokens: number;
     completion_tokens: number;
@@ -85,6 +87,8 @@ export interface ProjectUsageSnapshot {
 export interface ProjectUsage {
   project_id: string;
   total: ProjectUsageSnapshot;
+  /** The cost split by currency, one entry each; never added across currencies. */
+  by_currency: ProjectUsageSnapshot[];
   /** `false` when some member's usage couldn't be read; `total` leaves it out. */
   complete: boolean;
   models: ProjectUsageSnapshot[];

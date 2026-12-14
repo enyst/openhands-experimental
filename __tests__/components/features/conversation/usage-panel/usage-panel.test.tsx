@@ -224,6 +224,7 @@ const snapshot = (cost: number, input: number, output: number) => ({
 const projectUsage: ProjectUsage = {
   project_id: PROJECT_ID,
   total: snapshot(0.33, 30_000, 3_000),
+  by_currency: [snapshot(0.33, 30_000, 3_000)],
   complete: false,
   models: [snapshot(0.33, 30_000, 3_000)],
   conversations: [
@@ -396,6 +397,33 @@ describe("UsagePanel in a project", () => {
       I18nKey.PROJECT_USAGE$AT_LEAST,
     );
     expect(screen.getByTestId("project-usage-unpriced")).toBeInTheDocument();
+  });
+
+  it("never adds up costs in different currencies", async () => {
+    const euros = { ...snapshot(2, 20_000, 2_000), currency: "EUR" };
+    const dollars = { ...snapshot(1, 10_000, 1_000), currency: "USD" };
+    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
+      ...projectUsage,
+      total: { ...snapshot(3, 30_000, 3_000), currency: null },
+      by_currency: [euros, dollars],
+      complete: true,
+      models: [
+        { ...euros, model_name: "acp/claude-code" },
+        { ...dollars, model_name: "deepseek/deepseek-flash" },
+      ],
+      conversations: [
+        { ...projectUsage.conversations[0], usage: dollars },
+        { ...projectUsage.conversations[1], usage: euros },
+      ],
+    });
+    coordinatorTab();
+
+    expect(await screen.findByTestId("project-usage-total")).toHaveTextContent(
+      "2.0000 EUR + $1.0000",
+    );
+    const rows = screen.getAllByTestId("project-usage-conversation");
+    expect(rows[1]).toHaveTextContent("2.0000 EUR");
+    expect(screen.getByText("acp/claude-code (EUR)")).toBeInTheDocument();
   });
 
   it("keeps the coordinator's own usage, quietly, on a server without the route", async () => {

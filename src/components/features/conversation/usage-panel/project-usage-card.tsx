@@ -20,13 +20,27 @@ const tokensOf = (snapshot: ProjectUsageSnapshot | null) => ({
   output: snapshot?.accumulated_token_usage?.completion_tokens ?? 0,
 });
 
+/** Dollars as on every Usage card; another currency by its code. */
+const withCurrency = (dollars: string, currency: string | null | undefined) =>
+  !isForeign(currency) || !dollars.includes("$")
+    ? dollars
+    : `${dollars.replace("$", "")} ${currency}`;
+
 const costText = (snapshot: ProjectUsageSnapshot | null) => {
   const { input, output } = tokensOf(snapshot);
-  return formatUsageCost(snapshot?.accumulated_cost ?? 0, input + output);
+  return withCurrency(
+    formatUsageCost(snapshot?.accumulated_cost ?? 0, input + output),
+    snapshot?.currency,
+  );
 };
 
+const isForeign = (currency: string | null | undefined) =>
+  !!currency && currency !== "USD";
+
 const breakdownEntry = (model: ProjectUsageSnapshot): UsageBreakdownEntry => ({
-  modelName: model.model_name ?? "",
+  modelName: isForeign(model.currency)
+    ? `${model.model_name ?? ""} (${model.currency})`
+    : (model.model_name ?? ""),
   accumulatedCost: model.accumulated_cost ?? 0,
   usage: {
     prompt_tokens: model.accumulated_token_usage?.prompt_tokens ?? 0,
@@ -110,10 +124,33 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
       tokens.input + tokens.output,
     );
   });
-  const pricedCost = usage.total.accumulated_cost ?? 0;
+  // Costs in different currencies are never added up: show each one.
+  const mixed = usage.total.currency === null && usage.by_currency.length > 1;
+  const pricedCost = mixed
+    ? usage.by_currency.reduce(
+        (sum, part) => sum + (part.accumulated_cost ?? 0),
+        0,
+      )
+    : (usage.total.accumulated_cost ?? 0);
+  const currencyOf = new Map(
+    usage.models.map((model) => [
+      breakdownEntry(model).modelName,
+      model.currency,
+    ]),
+  );
+  const formatModelCost = (entry: UsageBreakdownEntry) =>
+    withCurrency(
+      formatUsageCost(
+        entry.accumulatedCost,
+        entry.usage.prompt_tokens + entry.usage.completion_tokens,
+      ),
+      currencyOf.get(entry.modelName),
+    );
   // Unknown when nothing could be read; a lower bound when some usage is
   // missing or has no price; otherwise the measured total, zero included.
-  let headline = costText(usage.total);
+  let headline = mixed
+    ? usage.by_currency.map(costText).join(" + ")
+    : costText(usage.total);
   if (readable.length === 0) headline = "—";
   else if ((!usage.complete || unpriced) && pricedCost > 0) {
     headline = t(I18nKey.PROJECT_USAGE$AT_LEAST, { cost: headline });
@@ -154,7 +191,10 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
             ))}
           </ul>
         </div>
-        <ModelBreakdown entries={usage.models.map(breakdownEntry)} />
+        <ModelBreakdown
+          entries={usage.models.map(breakdownEntry)}
+          formatCost={formatModelCost}
+        />
         {!usage.complete && (
           <span
             className="text-xs text-muted"
