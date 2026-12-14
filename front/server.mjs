@@ -52,6 +52,10 @@ import {
 } from "../scripts/proxy-utils.mjs";
 
 const FORBIDDEN_UPGRADE = "HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n";
+// What the static server writes into a page when it holds the shared key
+// (scripts/static-server.mjs). Behind the front no page may carry it: anyone
+// who loads the page, signed in or not, would hold a write credential.
+const PAGE_KEY_MARKER = "__AGENT_CANVAS_SESSION_API_KEY__";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Configuration
@@ -211,6 +215,46 @@ export async function openGuardedAgent(target) {
   return null;
 }
 
+/**
+ * Pass a page on, unless it is HTML that carries the shared key; then the
+ * front keeps the pages closed, as it does an agent-server that takes no
+ * credential. HTML it cannot read (encoded) stays closed too.
+ */
+export function refuseKeyedPage(proxyRes, _req, res) {
+  const status = proxyRes.statusCode ?? 502;
+  const headers = { ...proxyRes.headers };
+  if (!/\btext\/html\b/i.test(headers["content-type"] ?? "")) {
+    res.writeHead(status, headers);
+    proxyRes.pipe(res);
+    return;
+  }
+  const chunks = [];
+  proxyRes.on("data", (chunk) => chunks.push(chunk));
+  proxyRes.on("error", () => res.destroy());
+  proxyRes.on("end", () => {
+    const body = Buffer.concat(chunks);
+    const encoding = headers["content-encoding"];
+    if (
+      (encoding && encoding !== "identity") ||
+      body.includes(PAGE_KEY_MARKER)
+    ) {
+      console.error(
+        "The pages carry the shared session key, so the front keeps them closed. Start the static server without SESSION_API_KEY or --session-api-key.",
+      );
+      res.writeHead(503, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      res.end("The pages are closed: they carry the shared session key.");
+      return;
+    }
+    delete headers["transfer-encoding"];
+    headers["content-length"] = String(body.length);
+    res.writeHead(status, headers);
+    res.end(body);
+  });
+}
+
 function portOf(value) {
   const url = new URL(value);
   return url.port || (url.protocol === "https:" ? "443" : "80");
@@ -330,7 +374,9 @@ export function startFront(config, { env = process.env, auth } = {}) {
       // Pages. A navigation without a session goes to sign-in first.
       if (canvasAuth.guardPage(req, res)) return;
       canvasAuth.stripSessionCookie(req);
-      proxy.proxyHttp(req, res, config.defaultBackend);
+      proxy.proxyHttp(req, res, config.defaultBackend, {
+        onResponse: refuseKeyedPage,
+      });
       return;
     }
 

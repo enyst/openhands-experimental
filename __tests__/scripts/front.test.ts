@@ -82,6 +82,18 @@ function recordingUpstream(name: string, seen: Seen[]): Server {
       return;
     }
     record(req);
+    // A static server that still holds the shared key (and one that does not).
+    if (req.url === "/keyed" || req.url === "/plain") {
+      const key =
+        req.url === "/keyed"
+          ? '<script>window.__AGENT_CANVAS_SESSION_API_KEY__="fixture-key";</script>'
+          : "";
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(
+        `<!doctype html><html><head>${key}</head><body>${name}</body></html>`,
+      );
+      return;
+    }
     if (req.url === "/server_info") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ version: "fixture" }));
@@ -466,6 +478,18 @@ describe("front/server.mjs with its upstreams", () => {
     expect(seen).toEqual([]);
     await close(open);
     await close(unready);
+  });
+
+  it("keeps a page closed when it carries the shared key, signed in or not", async () => {
+    const session = await guestSession();
+    for (const headers of [{}, { Cookie: session }]) {
+      const keyed = await fetch(`${origin}/keyed`, { headers });
+      expect(keyed.status).toBe(503);
+      expect(await keyed.text()).not.toContain("fixture-key");
+    }
+    const plain = await fetch(`${origin}/plain`);
+    expect(plain.status).toBe(200);
+    expect(await plain.text()).toContain("<body>pages</body>");
   });
 
   it("passes a request that brings its own credential on as it came", async () => {

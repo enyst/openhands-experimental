@@ -22,7 +22,8 @@ conversations.
 
 - Pages. Static files, `index.html` injection and the SPA fallback stay in the
   upstream `scripts/static-server.mjs` (or the dev server), unchanged. The
-  front forwards to it with `--default`.
+  front forwards to it with `--default`, and answers `503` instead of any
+  HTML page that carries the shared session key.
 - Conversations, events, files and the roles of routes. Those are the
   agent-server's, which stays a thin REST interface over the SDK.
 - Upstream files in `scripts/`. Import their helpers (`proxy-utils.mjs`,
