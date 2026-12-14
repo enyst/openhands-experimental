@@ -5,10 +5,7 @@ import { useNavigation } from "#/context/navigation-context";
 import { setConversationState } from "#/utils/conversation-local-storage";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
-import {
-  displayErrorToast,
-  displaySuccessToastWithLink,
-} from "#/utils/custom-toast-handlers";
+import { displaySuccessToastWithLink } from "#/utils/custom-toast-handlers";
 
 /** The app-relative path of a conversation's route. */
 const conversationPath = (conversationId: string) =>
@@ -76,7 +73,7 @@ interface ForkConversationResult {
  * the message; otherwise it branches at the message (inclusive). Local
  * agent-server only.
  *
- * Completion side effects (draft restoration, navigation, error toast) run in
+ * Completion side effects (draft restoration, navigation) run in
  * the mutation-level callbacks, not per-call ones: a virtualized chat can
  * unmount the message row — and with it the per-call `onSuccess` — while the
  * fork request is still in flight, which would strand the user on the source
@@ -109,8 +106,8 @@ export const useForkConversation = (sourceConversationId: string) => {
         // Branch action is already gated on a conversation, so this only guards
         // a stale render; fail fast rather than registering a fork under the
         // shared `["fork-conversation", ""]` key, which every id-less view would
-        // then match. `onError` forwards the message straight to the toast, so
-        // it has to be translated copy, not an English literal.
+        // then match. The global mutation handler shows this message as the
+        // toast, so it has to be translated copy, not an English literal.
         throw new Error(i18n.t(I18nKey.CONVERSATION$BRANCH_MISSING_SOURCE));
       }
       let fromEventId = eventId;
@@ -182,7 +179,8 @@ export const useForkConversation = (sourceConversationId: string) => {
         );
       }
     },
-    onError: (error) =>
-      displayErrorToast(error instanceof Error ? error.message : null),
+    // No onError: the query client's global mutation handler toasts the
+    // failure once, with the server's own `detail` rather than the raw
+    // `HTTP request failed (…)` transport text.
   });
 };

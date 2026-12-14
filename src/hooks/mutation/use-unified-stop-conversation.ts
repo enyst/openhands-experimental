@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import {
   TOAST_OPTIONS,
-  displayErrorToast,
+  displayApiErrorToast,
 } from "#/utils/custom-toast-handlers";
 import { useNavigation } from "#/context/navigation-context";
 import { useActiveBackend } from "#/contexts/active-backend-context";
@@ -22,6 +22,8 @@ export const useUnifiedPauseConversation = () => {
   const isCloud = useActiveBackend().backend.kind === "cloud";
 
   return useMutation({
+    // This hook toasts the server's reason itself; skip the global toast.
+    meta: { disableToast: true },
     mutationKey: ["stop-conversation"],
     mutationFn: async (variables: { conversationId: string }) =>
       pauseConversation(variables.conversationId),
@@ -43,11 +45,11 @@ export const useUnifiedPauseConversation = () => {
 
       return { previousConversations, toastId };
     },
-    onError: (_, __, context) => {
+    onError: (error, __, context) => {
       if (context?.toastId) {
         toast.dismiss(context.toastId);
       }
-      displayErrorToast(t(I18nKey.TOAST$FAILED_TO_STOP_CONVERSATION));
+      displayApiErrorToast(error, t(I18nKey.TOAST$FAILED_TO_STOP_CONVERSATION));
 
       if (context?.previousConversations) {
         queryClient.setQueryData(

@@ -1,11 +1,13 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { HttpError } from "@openhands/typescript-client";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useForkConversation } from "#/hooks/mutation/use-fork-conversation";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { getConversationState } from "#/utils/conversation-local-storage";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
+import { createAgentServerQueryClient } from "#/query-client-config";
 import {
   displayErrorToast,
   displaySuccessToastWithLink,
@@ -294,21 +296,31 @@ describe("useForkConversation", () => {
     expect(navigateMock).toHaveBeenCalledWith("/conversations/fork-1");
   });
 
-  it("surfaces a failed fork as an error toast", async () => {
+  it("toasts a refused fork once, with the server's detail", async () => {
+    // A read member's fork is refused by the agent-server. The app's query
+    // client toasts mutation errors itself; the hook must not add a second
+    // toast with the raw `HTTP request failed (403 …)` text.
+    const detail = "This needs write access";
     vi.mocked(
       AgentServerConversationService.forkConversation,
-    ).mockRejectedValue(new Error("fork failed"));
+    ).mockRejectedValue(
+      new HttpError(
+        403,
+        "Forbidden",
+        { detail },
+        `HTTP request failed (403 ): ${JSON.stringify({ detail })}`,
+      ),
+    );
 
-    const { Wrapper } = createWrapper();
+    const { Wrapper } = createWrapper(createAgentServerQueryClient());
     const { result } = renderHook(() => useForkConversation("conv-1"), {
       wrapper: Wrapper,
     });
 
     result.current.mutate({ eventId: "evt-2" });
 
-    await waitFor(() =>
-      expect(displayErrorToast).toHaveBeenCalledWith("fork failed"),
-    );
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(displayErrorToast).toHaveBeenCalledExactlyOnceWith(detail);
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
@@ -319,7 +331,7 @@ describe("useForkConversation", () => {
     // source, so the hook fails fast instead. The toast forwards the error
     // message verbatim, so it must carry translated copy (the I18nKey) rather
     // than an English literal.
-    const { Wrapper } = createWrapper();
+    const { Wrapper } = createWrapper(createAgentServerQueryClient());
     const { result } = renderHook(() => useForkConversation(""), {
       wrapper: Wrapper,
     });
