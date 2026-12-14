@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   items: [] as Row[],
   // Pages the server still has after the first one.
   laterPages: [] as Row[][],
+  failNextPage: false,
+  pageRequests: 0,
 }));
 
 vi.mock("#/hooks/query/use-member-sign-in", () => ({
@@ -28,12 +30,20 @@ vi.mock("#/hooks/query/use-member-sign-in", () => ({
 vi.mock("#/hooks/query/use-paginated-conversations", () => ({
   usePaginatedConversations: () => {
     const [pages, setPages] = React.useState(() => [state.items]);
+    const [failed, setFailed] = React.useState(false);
     return {
       data: { pages: pages.map((items) => ({ items })) },
       hasNextPage: pages.length <= state.laterPages.length,
       isFetchingNextPage: false,
-      fetchNextPage: async () =>
-        setPages((loaded) => [...loaded, state.laterPages[loaded.length - 1]]),
+      isFetchNextPageError: failed,
+      fetchNextPage: async () => {
+        state.pageRequests += 1;
+        if (state.failNextPage) {
+          setFailed(true);
+          return;
+        }
+        setPages((loaded) => [...loaded, state.laterPages[loaded.length - 1]]);
+      },
     };
   },
 }));
@@ -59,6 +69,8 @@ describe("a read member at /", () => {
     state.isReader = true;
     state.items = [];
     state.laterPages = [];
+    state.failNextPage = false;
+    state.pageRequests = 0;
   });
 
   it("opens the newest conversation the sidebar shows", () => {
@@ -97,6 +109,18 @@ describe("a read member at /", () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
+    expect(screen.getByText("home")).toBeInTheDocument();
+  });
+
+  it("asks for a failed page only once and stays on Home", async () => {
+    state.items = [{ id: "gone", sandbox_status: "MISSING" }];
+    state.laterPages = [[{ id: "visible" }]];
+    state.failNextPage = true;
+    renderAtRoot();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(state.pageRequests).toBe(1);
     expect(screen.getByText("home")).toBeInTheDocument();
   });
 

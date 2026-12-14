@@ -31,8 +31,13 @@ export const clientLoader = () => {
  */
 export default function IndexHome() {
   const isReadMember = useIsReadMember();
-  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    usePaginatedConversations();
+  const {
+    data,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = usePaginatedConversations();
   // The sidebar's rule: archived rows and rows whose runtime is gone for
   // good are hidden, so skip them here too.
   const latestId = data?.pages
@@ -48,7 +53,9 @@ export default function IndexHome() {
         ),
     )?.id;
   // Every loaded row hidden: look at the next page, until the list ends.
-  const needsNextPage = isReadMember && !!data && !latestId && hasNextPage;
+  // A failed page stops here (Home; the sidebar keeps its own retry).
+  const needsNextPage =
+    isReadMember && !!data && !latestId && hasNextPage && !isFetchNextPageError;
   useEffect(() => {
     if (needsNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [needsNextPage, isFetchingNextPage, fetchNextPage]);
