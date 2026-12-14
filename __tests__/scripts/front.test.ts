@@ -15,6 +15,7 @@ import { server as mswServer } from "#/mocks/node";
 import {
   buildConfig,
   openGuardedAgent,
+  pagesCarryKey,
   parseArgs,
   startFront,
 } from "../../front/server.mjs";
@@ -245,15 +246,41 @@ describe("front/server.mjs configuration", () => {
     );
     expect(
       frontEnv(
-        { sessionApiKey: "stack-key", stateDir: "/state", secretKey: "sk" },
+        { stateDir: "/state", secretKey: "sk" },
         { OH_CANVAS_AUTH_SIGNING_KEY: "jwk" },
       ),
     ).toEqual({
-      SESSION_API_KEY: "stack-key",
       OH_CANVAS_AUTH_STATE_DIR: "/state",
       OH_SECRET_KEY: "sk",
       OH_CANVAS_AUTH_SIGNING_KEY: "jwk",
     });
+  });
+});
+
+describe("pages that carry a shared key", () => {
+  it("are found once the pages server answers, so the front can stop", async () => {
+    const page = (html: string) =>
+      createServer((_req, res) => {
+        res.writeHead(200, { "Content-Type": "text/html" });
+        res.end(html);
+      });
+    const keyed = page(
+      '<script>window.__AGENT_CANVAS_SESSION_API_KEY__="k";</script>',
+    );
+    const clean = page(
+      "<script>window.__AGENT_CANVAS_AUTH_REQUIRED__=true;</script>",
+    );
+    const keyedUrl = `http://${loopbackHost}:${await listen(keyed)}`;
+    const cleanUrl = `http://${loopbackHost}:${await listen(clean)}`;
+
+    const results = await Promise.all([
+      pagesCarryKey(keyedUrl),
+      pagesCarryKey(cleanUrl),
+      pagesCarryKey(`http://${loopbackHost}:1`, { tries: 2, waitMs: 1 }),
+    ]);
+
+    expect(results).toEqual([true, false, false]);
+    await Promise.all([close(keyed), close(clean)]);
   });
 });
 
@@ -265,6 +292,7 @@ describe("front/server.mjs with its upstreams", () => {
   let front: Server;
   let origin: string;
   let port: number;
+  let stateDir: string;
 
   beforeAll(async () => {
     const agentServerPort = await listen(agentServer);
@@ -277,7 +305,7 @@ describe("front/server.mjs with its upstreams", () => {
     const env: Record<string, string> = {
       OH_CANVAS_AUTH: "members",
       OH_CANVAS_SECRET_STORE: "memory",
-      OH_CANVAS_AUTH_STATE_DIR: guestOnStateDir(),
+      OH_CANVAS_AUTH_STATE_DIR: (stateDir = guestOnStateDir()),
     };
     const config = buildConfig(
       parseArgs([
@@ -459,7 +487,6 @@ describe("front/server.mjs with its upstreams", () => {
     // eslint-disable-next-line local/no-direct-agent-server-fetch
     const response = await fetch(
       `http://${loopbackHost}:${openPort}/api/conversations`,
-      { headers: { "X-Session-API-Key": "agent-key" } },
     );
     expect(response.status).toBe(503);
     expect(requests).toEqual(["/api/conversations/count"]);
@@ -468,14 +495,30 @@ describe("front/server.mjs with its upstreams", () => {
     await close(unready);
   });
 
-  it("passes a request that brings its own credential on as it came", async () => {
+  it("forwards an agent key as a token and refuses a credential it does not know", async () => {
+    const store = openMemberStore({ dir: stateDir });
+    const { secret } = store.createKey({
+      name: "Grumpy",
+      role: "read",
+      createdBy: "guest",
+    });
+    store.close();
     seen.length = 0;
     // eslint-disable-next-line local/no-direct-agent-server-fetch
-    await fetch(`${origin}/api/conversations`, {
-      headers: { "X-Session-API-Key": "agent-key" },
+    const agent = await fetch(`${origin}/api/conversations`, {
+      headers: { "X-Session-API-Key": secret },
     });
+    // eslint-disable-next-line local/no-direct-agent-server-fetch
+    const shared = await fetch(`${origin}/api/conversations`, {
+      headers: { "X-Session-API-Key": "old-shared-key" },
+    });
+    expect([agent.status, shared.status]).toEqual([200, 401]);
     expect(seen).toEqual([
-      { upstream: "agent-server", url: "/api/conversations" },
+      {
+        upstream: "agent-server",
+        url: "/api/conversations",
+        authorization: expect.stringMatching(/^Bearer /),
+      },
     ]);
   });
 });

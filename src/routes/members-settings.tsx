@@ -1,12 +1,14 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type {
+  AgentKey,
   Invite,
   Member,
   MemberRole,
 } from "#/api/members-service/members-service.types";
 import { isAuthRefusal } from "#/api/members-service/members-service.api";
 import { BrandButton } from "#/components/features/settings/brand-button";
+import { AgentKeys } from "#/components/features/settings/members-settings/agent-keys";
 import { InviteForm } from "#/components/features/settings/members-settings/invite-form";
 import {
   InviteList,
@@ -16,11 +18,13 @@ import { MemberListItem } from "#/components/features/settings/members-settings/
 import { SecretListItemSkeleton } from "#/components/features/settings/secrets-settings/secret-list-item";
 import { ConfirmationModal } from "#/components/shared/modals/confirmation-modal";
 import {
+  useRevokeAgentKey,
   useRevokeInvite,
   useRevokeMemberSessions,
   useUpdateMember,
 } from "#/hooks/mutation/use-members-mutations";
 import {
+  useAgentKeys,
   useMemberInvites,
   useMembers,
   useMemberSession,
@@ -68,7 +72,8 @@ function LoadFailed({
 type PendingConfirmation =
   | { kind: "disable"; member: Member }
   | { kind: "sign-out"; member: Member }
-  | { kind: "revoke-invite"; invite: Invite };
+  | { kind: "revoke-invite"; invite: Invite }
+  | { kind: "revoke-key"; agentKey: AgentKey };
 
 /**
  * Members of this Canvas: everyone who can sign in, their access, and
@@ -90,9 +95,12 @@ export function MembersSettingsScreen() {
   const session = useMemberSession({ refetchInterval: MEMBERS_POLL_MS });
   const me = session.data?.member ?? null;
   const isLoadingMe = session.isLoading;
-  const canManage = me?.role === "write";
+  // An agent's browser (signed in with its key) manages nothing here.
+  const canManage = me?.role === "write" && !me.is_agent_key;
   const members = useMembers(!!me);
   const invites = useMemberInvites(canManage);
+  const agentKeys = useAgentKeys(canManage);
+  const revokeKey = useRevokeAgentKey();
   const updateMember = useUpdateMember();
   const revokeSessions = useRevokeMemberSessions();
   const revokeInvite = useRevokeInvite();
@@ -124,6 +132,8 @@ export function MembersSettingsScreen() {
       );
     } else if (confirmation.kind === "sign-out") {
       revokeSessions.mutate(confirmation.member.id, done);
+    } else if (confirmation.kind === "revoke-key") {
+      revokeKey.mutate(confirmation.agentKey.id, done);
     } else {
       revokeInvite.mutate(confirmation.invite.id, done);
     }
@@ -132,7 +142,8 @@ export function MembersSettingsScreen() {
   const isBusy =
     updateMember.isPending ||
     revokeSessions.isPending ||
-    revokeInvite.isPending;
+    revokeInvite.isPending ||
+    revokeKey.isPending;
 
   let confirmationText = "";
   if (confirmation?.kind === "disable") {
@@ -142,6 +153,10 @@ export function MembersSettingsScreen() {
   } else if (confirmation?.kind === "sign-out") {
     confirmationText = t(I18nKey.MEMBERS$CONFIRM_SIGN_OUT, {
       name: confirmation.member.display_name,
+    });
+  } else if (confirmation?.kind === "revoke-key") {
+    confirmationText = t(I18nKey.KEYS$CONFIRM_REVOKE, {
+      name: confirmation.agentKey.name,
     });
   } else if (confirmation?.kind === "revoke-invite") {
     confirmationText = t(I18nKey.MEMBERS$CONFIRM_REVOKE_INVITE, {
@@ -165,17 +180,23 @@ export function MembersSettingsScreen() {
   // the role lowered). Until /auth/me answers again, nothing loaded under
   // the old session is shown: not the rows, not invites, not controls.
   const refused =
-    isAuthRefusal(members.error) || (canManage && isAuthRefusal(invites.error));
+    isAuthRefusal(members.error) ||
+    (canManage &&
+      (isAuthRefusal(invites.error) || isAuthRefusal(agentKeys.error)));
   // Once the session check answers, read the list and invites again under
   // the session it reports (one retry per answer, so a lasting refusal
   // cannot loop).
   const sessionAnsweredAt = session.dataUpdatedAt;
   const refetchMembers = members.refetch;
   const refetchInvites = invites.refetch;
+  const refetchKeys = agentKeys.refetch;
   React.useEffect(() => {
     if (!refused || !me) return;
     void refetchMembers();
-    if (me.role === "write") void refetchInvites();
+    if (me.role === "write" && !me.is_agent_key) {
+      void refetchInvites();
+      void refetchKeys();
+    }
     // Runs on each new session answer only.
   }, [sessionAnsweredAt]);
 
@@ -340,6 +361,13 @@ export function MembersSettingsScreen() {
               }
             />
           ) : null}
+          <AgentKeys
+            keys={agentKeys.data}
+            members={memberRows}
+            onRevoke={(agentKey) =>
+              setConfirmation({ kind: "revoke-key", agentKey })
+            }
+          />
         </>
       ) : null}
 

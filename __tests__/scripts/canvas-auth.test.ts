@@ -57,6 +57,20 @@ const MALLORY = {
   avatar_url: null,
 };
 const LEGACY_KEY = "legacy-session-key";
+
+/** Make an agent key as a write member does on the Members page. */
+async function makeKey(
+  writer: ReturnType<typeof browser>,
+  role: "read" | "write",
+  name = `${role} agent`,
+) {
+  const response = await writer.post("/auth/keys", { name, role });
+  expect(response.status).toBe(201);
+  return (await response.json()) as {
+    key: { id: string; name: string; role: string };
+    secret: string;
+  };
+}
 const AUTOMATION_KEY = "automation-local-key";
 
 let standIn: StandIn;
@@ -175,7 +189,6 @@ async function startHost(
   auth = createCanvasAuth({
     env,
     config: config!,
-    sessionApiKey: LEGACY_KEY,
     secretStore,
     keyring,
     log,
@@ -633,13 +646,12 @@ describe("agent-server requests", () => {
     await engel.get("/api/conversations/search");
     await guest.get("/api/settings");
     await engel.post("/api/conversations", {}, { "X-OH-Auth": "" });
-    await raw(host, "/api/settings", {
+    const legacy = await raw(host, "/api/settings", {
       headers: { "X-Session-API-Key": LEGACY_KEY, Cookie: engel.cookie! },
     });
     await raw(host, "/api/settings", {});
 
-    const [settings, search, guestRead, write, legacy, anonymous] =
-      host.toAgentServer;
+    const [settings, search, guestRead, write, anonymous] = host.toAgentServer;
     const token = settings.authorization!.replace(/^Bearer /, "");
     expect(decodeJwt(token).payload).toMatchObject({
       aud: "agent-server",
@@ -656,12 +668,10 @@ describe("agent-server requests", () => {
     // Our cookie stays at the host; other cookies go on.
     expect(settings.cookie).toBe("theme=dark");
     expect(search.cookie).toBeUndefined();
-    // A request with its own credential goes on as it came.
-    expect(legacy).toMatchObject({
-      key: LEGACY_KEY,
-      authorization: undefined,
-      cookie: undefined,
-    });
+    // A credential the host does not know (the old shared key) opens
+    // nothing, cookie or not, and never reaches the agent-server.
+    expect(legacy.status).toBe(401);
+    expect(host.toAgentServer).toHaveLength(5);
     expect(anonymous.authorization).toBeUndefined();
     const log = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8")
       .trim()
@@ -756,6 +766,174 @@ describe("agent-server requests", () => {
         authorization: undefined,
       }),
     ]);
+  });
+});
+
+describe("agent keys", () => {
+  // People sign in, agents use keys.
+  const raw = (host: Host, path: string, init: RequestInit = {}) =>
+    // The host's gate is under test here, not an agent-server API call.
+
+    fetch(`${host.origin}${path}`, init);
+
+  it("lets write members make, list and revoke keys, shown once and kept only as a digest", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    const created = await invite(engel, {
+      role: "read",
+      for_provider: "github",
+      for_subject: String(ROSA.id),
+    });
+    const rosa = browser(host);
+    await rosa.signIn("github", ROSA, { invite: created.secret });
+
+    const made = await makeKey(engel, "write", "Grumpy");
+    const listed = await (await engel.get("/auth/keys")).json();
+    const byReader = await rosa.post("/auth/keys", {
+      name: "x",
+      role: "read",
+    });
+    const unnamed = await engel.post("/auth/keys", { name: " ", role: "read" });
+    const revoked = await engel.del(`/auth/keys/${made.key.id}`);
+    const afterRevoke = await (await engel.get("/auth/keys")).json();
+
+    expect(made.secret).toMatch(/^ohk_[A-Za-z0-9_-]{43}$/);
+    expect(listed.keys).toEqual([
+      expect.objectContaining({ name: "Grumpy", role: "write" }),
+    ]);
+    expect(JSON.stringify(listed)).not.toContain(made.secret);
+    expect(
+      readFileSync(join(host.stateDir, "members.sqlite")).includes(made.secret),
+    ).toBe(false);
+    expect([byReader.status, unnamed.status, revoked.status]).toEqual([
+      403, 400, 204,
+    ]);
+    expect(afterRevoke.keys).toEqual([]);
+    const log = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    expect(
+      log
+        .filter((e) => e.action.startsWith("key."))
+        .map((e) => [e.action, e.actor.name]),
+    ).toEqual([
+      ["key.create", "Engel"],
+      ["key.revoke", "Engel"],
+    ]);
+  });
+
+  it("swaps a key for a token with its name and role, drops other credentials, and refuses a revoked key at once", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    const writer = await makeKey(engel, "write", "Grumpy");
+    const reader = await makeKey(engel, "read", "Demo bot");
+
+    await raw(host, "/api/conversations", {
+      method: "POST",
+      headers: { "X-Session-API-Key": writer.secret },
+    });
+    await raw(host, "/api/settings?session_api_key=old&limit=5", {
+      headers: { Authorization: `Bearer ${reader.secret}` },
+    });
+    await engel.del(`/auth/keys/${writer.key.id}`);
+    const afterRevoke = await raw(host, "/api/settings", {
+      headers: { "X-Session-API-Key": writer.secret },
+    });
+
+    const [write, read] = host.toAgentServer;
+    expect(write.key).toBeUndefined();
+    expect(
+      decodeJwt(write.authorization!.replace(/^Bearer /, "")).payload,
+    ).toMatchObject({
+      sub: `key:${writer.key.id}`,
+      name: "Grumpy",
+      scope: "api",
+    });
+    expect(
+      decodeJwt(read.authorization!.replace(/^Bearer /, "")).payload,
+    ).toMatchObject({ name: "Demo bot", scope: "api:read" });
+    // A key in the query (the sockets' old way) never reaches the backend.
+    expect(read.url).toBe("/api/settings?limit=5");
+    expect(afterRevoke.status).toBe(401);
+    expect(host.toAgentServer).toHaveLength(2);
+  });
+
+  it("refuses a socket that brings no credential, since its first frame cannot be checked here", () => {
+    return startHost().then((host) => {
+      const ended: string[] = [];
+      const refused = host.auth.gateAgentServerUpgrade(
+        {
+          method: "GET",
+          url: "/sockets/events/abc?session_api_key=old",
+          headers: { host: new URL(host.origin).host },
+        } as never,
+        { end: (reply: string) => ended.push(reply) } as never,
+      );
+      expect(refused).toBe(true);
+      expect(ended).toEqual([expect.stringContaining("401")]);
+    });
+  });
+
+  it("turns a key into a browser session for an agent, which sees the app with the key's role and manages nothing", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    const writer = await makeKey(engel, "write", "Grumpy");
+    const agent = browser(host);
+
+    const signIn = await agent.post(
+      "/auth/key-session",
+      {},
+      {
+        "X-Session-API-Key": writer.secret,
+      },
+    );
+    const me = await (await agent.get("/auth/me")).json();
+    const page = await agent.get("/conversations", { Accept: "text/html" });
+    await agent.get("/api/settings");
+    const makeKeyAsAgent = await agent.post("/auth/keys", {
+      name: "x",
+      role: "write",
+    });
+    const badKey = await browser(host).post(
+      "/auth/key-session",
+      {},
+      {
+        "X-Session-API-Key": "ohk_nope",
+      },
+    );
+    await engel.del(`/auth/keys/${writer.key.id}`);
+    const afterRevoke = await agent.get("/auth/me");
+
+    expect(signIn.status).toBe(204);
+    expect(me.member).toMatchObject({
+      display_name: "Grumpy",
+      role: "write",
+      is_agent_key: true,
+    });
+    expect(page.status).toBe(200);
+    expect(
+      decodeJwt(host.toAgentServer[0].authorization!.replace(/^Bearer /, ""))
+        .payload,
+    ).toMatchObject({ sub: `key:${writer.key.id}`, name: "Grumpy" });
+    expect([makeKeyAsAgent.status, badKey.status, afterRevoke.status]).toEqual([
+      403, 401, 401,
+    ]);
+  });
+
+  it("refuses to start member sign-in while a shared key is set", async () => {
+    const { mountCanvasAuth } = await import("../../auth/index.mjs");
+    expect(() =>
+      mountCanvasAuth({
+        env: {
+          OH_CANVAS_AUTH: "members",
+          OH_CANVAS_AUTH_STATE_DIR: mkdtempSync(join(tmpdir(), "canvas-auth-")),
+          SESSION_API_KEY: "old-shared-key",
+        },
+        host: "127.0.0.1",
+        port: 1,
+      }),
+    ).toThrow(/does not use a shared key, but SESSION_API_KEY is set/);
   });
 });
 
@@ -1167,8 +1345,9 @@ describe("automation gate", () => {
       Cookie: engel.cookie!,
       Origin: "http://sibling.localhost",
     });
+    const agent = await makeKey(engel, "write", "Grumpy");
     const legacy = await call("DELETE", "/v1/abc", {
-      "X-Session-API-Key": LEGACY_KEY,
+      "X-Session-API-Key": agent.secret,
     });
 
     expect([
@@ -1212,7 +1391,7 @@ describe("automation gate", () => {
         .map((e) => [e.actor.name, e.method, e.route, e.status]),
     ).toEqual([
       ["Engel", "POST", "/api/automation/v1/abc/dispatch", 200],
-      ["Legacy session key", "DELETE", "/api/automation/v1/abc", 200],
+      ["Grumpy", "DELETE", "/api/automation/v1/abc", 200],
     ]);
   });
 });
@@ -1412,6 +1591,23 @@ describe("provider secrets", () => {
 
     expect(launcherEnv).toEqual({ PATH: "/usr/bin" });
     expect(forFront).toEqual({ OH_CANVAS_AUTH_SIGNING_KEY: "{}" });
+  });
+
+  it("drops a shared key from a launcher with members on, and keeps it without", () => {
+    const withMembers: Record<string, string | undefined> = {
+      OH_CANVAS_AUTH: "members",
+      LOCAL_BACKEND_API_KEY: "old",
+      SESSION_API_KEY: "old",
+    };
+    const withoutMembers: Record<string, string | undefined> = {
+      LOCAL_BACKEND_API_KEY: "local",
+    };
+
+    takeAuthSecrets(withMembers);
+    takeAuthSecrets(withoutMembers);
+
+    expect(withMembers).toEqual({ OH_CANVAS_AUTH: "members" });
+    expect(withoutMembers).toEqual({ LOCAL_BACKEND_API_KEY: "local" });
   });
 
   // A real front process, so the order is what is tested: secrets leave the

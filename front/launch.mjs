@@ -28,18 +28,17 @@ export function membersOn(env = process.env) {
 }
 
 /**
- * What the front gets on top of the launcher's environment: the stack's
- * shared key (still a write credential for scripts and agents), where the
- * members database lives, and the settings key that keeps the signing key.
+ * What the front gets on top of the launcher's environment: where the
+ * members database lives and the settings key that keeps the signing key.
+ * No shared key: people sign in, agents use keys from the Keys page.
  * `secrets` is what the launcher took out of its own environment at start
  * (auth/secrets.mjs takeAuthSecrets): only the front gets it back.
  *
- * @param {{ sessionApiKey?: string | null, stateDir?: string | null, secretKey?: string | null }} config
+ * @param {{ stateDir?: string | null, secretKey?: string | null }} config
  * @param {Record<string, string>} [secrets]
  */
 export function frontEnv(config, secrets = {}) {
   return {
-    ...(config.sessionApiKey ? { SESSION_API_KEY: config.sessionApiKey } : {}),
     ...(config.stateDir ? { OH_CANVAS_AUTH_STATE_DIR: config.stateDir } : {}),
     ...(config.secretKey ? { OH_SECRET_KEY: config.secretKey } : {}),
     ...secrets,

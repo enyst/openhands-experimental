@@ -82,6 +82,7 @@ const rowFor = (name: string) =>
 describe("Members settings", () => {
   beforeEach(() => {
     vi.spyOn(membersService, "listInvites").mockResolvedValue([]);
+    vi.spyOn(membersService, "listKeys").mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -364,6 +365,73 @@ describe("Members settings", () => {
     await user.click(within(invite).getByTestId("invite-revoke-button"));
     await user.click(screen.getByTestId("confirm-button"));
     expect(revoke).toHaveBeenCalledWith("i1");
+  });
+
+  it("makes an agent key with read or write access, shows it once, and revokes it after confirming", async () => {
+    vi.spyOn(membersService, "getMemberSession").mockResolvedValue(
+      signedIn(writer),
+    );
+    vi.spyOn(membersService, "listMembers").mockResolvedValue([ada]);
+    const grumpy = {
+      id: "k1",
+      name: "Grumpy",
+      role: "write" as const,
+      created_by: "m-ada",
+      created_at: "2026-12-14T00:00:00Z",
+      last_used_at: null,
+    };
+    vi.spyOn(membersService, "listKeys")
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([grumpy]);
+    const create = vi
+      .spyOn(membersService, "createKey")
+      .mockResolvedValue({ key: grumpy, secret: "ohk_secret" });
+    const revoke = vi
+      .spyOn(membersService, "revokeKey")
+      .mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    renderWithProviders(<MembersSettingsScreen />);
+
+    expect(await screen.findByTestId("agent-keys-tagline")).toHaveTextContent(
+      "KEYS$TAGLINE",
+    );
+    await user.type(screen.getByTestId("agent-key-name"), "Grumpy");
+    await user.selectOptions(screen.getByTestId("agent-key-role"), "write");
+    await user.click(screen.getByTestId("agent-key-create"));
+    expect(create).toHaveBeenCalledWith({ name: "Grumpy", role: "write" });
+    expect(await screen.findByTestId("agent-key-secret")).toHaveValue(
+      "ohk_secret",
+    );
+    await user.click(screen.getByTestId("agent-key-done"));
+    expect(screen.queryByTestId("agent-key-secret")).toBeNull();
+
+    const row = await screen.findByTestId("agent-key-item");
+    expect(within(row).getByText("Ada")).toBeInTheDocument();
+    await user.click(within(row).getByTestId("agent-key-revoke"));
+    await user.click(screen.getByTestId("confirm-button"));
+    expect(revoke).toHaveBeenCalledWith("k1");
+  });
+
+  it("gives an agent's browser, even with a write key, no controls and no keys", async () => {
+    vi.spyOn(membersService, "getMemberSession").mockResolvedValue(
+      signedIn({
+        ...writer,
+        id: "key:k1",
+        display_name: "Grumpy",
+        is_agent_key: true,
+      }),
+    );
+    vi.spyOn(membersService, "listMembers").mockResolvedValue([ada]);
+    const listKeys = vi.spyOn(membersService, "listKeys");
+
+    renderWithProviders(<MembersSettingsScreen />);
+
+    await screen.findByTestId("members-table");
+    expect(screen.queryByTestId("member-disable-button")).toBeNull();
+    expect(screen.queryByTestId("agent-keys")).toBeNull();
+    expect(screen.queryByTestId("invite-form")).toBeNull();
+    expect(listKeys).not.toHaveBeenCalled();
   });
 
   it("shows a read member the list with no controls and no invites", async () => {

@@ -29,6 +29,7 @@ import {
 import { buildRuntimeServicesInfo } from "./runtime-services-info.mjs";
 import { fileLog, stripAnsi } from "./logger.mjs";
 import { dropAuthSecrets } from "../auth/secrets.mjs";
+import { membersOn } from "../front/launch.mjs";
 
 // ── Centralized config (single source of truth for versions, ports, etc.) ───
 const __dev_safe_dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -826,9 +827,12 @@ function buildConfigFromPorts(ports, cwd, env) {
   // LOCAL_BACKEND_API_KEY is the single user-facing env var for the API key.
   // OH_SESSION_API_KEY_PATH overrides the persisted file path (used by tests).
   const persistedKeyPath = env.OH_SESSION_API_KEY_PATH || DEFAULT_API_KEY_PATH;
-  const sessionApiKey =
-    env.LOCAL_BACKEND_API_KEY ||
-    getOrCreatePersistedApiKeyFile(persistedKeyPath);
+  // With member sign-in there is no shared key: people sign in and agents
+  // use keys a write member makes on the Keys page.
+  const sessionApiKey = membersOn(env)
+    ? null
+    : env.LOCAL_BACKEND_API_KEY ||
+      getOrCreatePersistedApiKeyFile(persistedKeyPath);
 
   // Host directory containing the legacy canvas_ui Python module. Persisted
   // conversations created before the client_tools migration still reference
@@ -1125,7 +1129,9 @@ export function buildAgentServerEnv(config, options = {}) {
     ...(vscodeBasePath ? { OH_VSCODE_BASE_PATH: vscodeBasePath } : {}),
     OH_SECRET_KEY: config.secretKey,
     // Use OH_SESSION_API_KEYS_0 for agent-server V1 config format
-    OH_SESSION_API_KEYS_0: config.sessionApiKey,
+    ...(config.sessionApiKey
+      ? { OH_SESSION_API_KEYS_0: config.sessionApiKey }
+      : {}),
     // Alias for the agent-server's own URL. The agent-server itself sets
     // OH_INTERNAL_SERVER_URL at startup, but downstream consumers (the
     // OpenHands SDK boilerplate emitted by automation prompt/plugin

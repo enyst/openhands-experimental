@@ -336,7 +336,8 @@ function buildLocalServiceRouteArgs(config) {
     getLocalServiceRoutes({
       ...config,
       launchAgentServer: true,
-      launchAutomation: true,
+      // None with member sign-in (see dev-with-automation.mjs).
+      launchAutomation: !membersOn(),
     }),
   );
 }
@@ -704,7 +705,7 @@ async function main() {
     `${getAgentServerBaseUrl(config)}/server_info`,
   );
 
-  startAutomationBackend(config);
+  if (!membersOn()) startAutomationBackend(config);
 
   startStaticServer(config);
 

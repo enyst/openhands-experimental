@@ -295,8 +295,6 @@ export function buildConfig(args, env = process.env) {
  */
 export function startFront(config, { env = process.env, auth } = {}) {
   const host = config.host || DEFAULT_BIND_HOST;
-  const sessionApiKey =
-    env.LOCAL_BACKEND_API_KEY?.trim() || env.SESSION_API_KEY?.trim() || null;
   // First, before anything runs a tool: mounting takes the sign-in secrets
   // out of this process's environment.
   const canvasAuth =
@@ -306,7 +304,6 @@ export function startFront(config, { env = process.env, auth } = {}) {
       host,
       port: config.port,
       basePath: config.basePath,
-      sessionApiKey,
     });
   if (!canvasAuth) throw new Error("Member sign-in did not start.");
 
@@ -473,6 +470,31 @@ export function startFront(config, { env = process.env, auth } = {}) {
   });
 }
 
+/**
+ * Whether the pages server writes a shared key into its HTML (the static
+ * server does when its environment holds SESSION_API_KEY). Retries until the
+ * pages answer, since a launcher may start them after the front.
+ */
+export async function pagesCarryKey(
+  target,
+  { tries = 60, waitMs = 1000 } = {},
+) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const response = await fetch(new URL("/", target), {
+        headers: { Accept: "text/html" },
+        signal: AbortSignal.timeout(5000),
+      });
+      return (await response.text()).includes(
+        "__AGENT_CANVAS_SESSION_API_KEY__=",
+      );
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+  return false;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Main
 // ═══════════════════════════════════════════════════════════════════════════
@@ -487,7 +509,16 @@ if (isMainModule) {
       showHelp();
       process.exit(0);
     }
-    const server = await startFront(buildConfig(args));
+    const config = buildConfig(args);
+    const server = await startFront(config);
+    // Member sign-in uses no shared key, so pages that carry one stop it.
+    pagesCarryKey(config.defaultBackend).then((carries) => {
+      if (!carries) return;
+      console.error(
+        `The pages at ${config.defaultBackend} carry a shared session key. Start the static server without SESSION_API_KEY (or with --auth-required); agents use keys from the Keys page.`,
+      );
+      process.exit(1);
+    });
     const stop = () => {
       server.close();
       process.exit(0);

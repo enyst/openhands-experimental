@@ -28,6 +28,24 @@ const SOCKET_SWEEP_MS = 10 * 1000;
 // it, because the host sends a fresh token with every workspace request.
 const WORKSPACE_SESSION_PATH = "/api/auth/workspace-session";
 
+/**
+ * Take the agent-server's own credential carriers off a request: only the
+ * token this host adds may reach it, so a shared key, wherever it leaked,
+ * opens nothing through here.
+ */
+function dropCallerCredentials(req) {
+  delete req.headers.authorization;
+  delete req.headers["x-session-api-key"];
+  const url = String(req.url ?? "");
+  const q = url.indexOf("?");
+  if (q === -1) return;
+  const params = new URLSearchParams(url.slice(q + 1));
+  if (!params.has("session_api_key")) return;
+  params.delete("session_api_key");
+  const rest = params.toString();
+  req.url = url.slice(0, q) + (rest ? `?${rest}` : "");
+}
+
 /** The path as the agent-server will route it (percent-decoded). */
 function isWorkspaceSessionPath(url) {
   const raw = String(url ?? "").split("?")[0];
@@ -65,7 +83,7 @@ export function createGates({
   writeLog,
   automationKey,
 }) {
-  // Tokens minted for requests the host forwards, by session id.
+  // Tokens minted for requests the host forwards, by session id or key.
   const forwardTokens = new Map();
 
   function forwardTokenFor(principal, sessionId) {
@@ -88,12 +106,12 @@ export function createGates({
   }
 
   /**
-   * Prepare a request the host forwards to the agent-server. One that brings
-   * its own credential (a Bearer token or the session key: agents, scripts)
-   * goes on as it came. Otherwise a member's session cookie becomes a
-   * short-lived Bearer token for the agent-server, so the page never holds
-   * the shared key or a token. The session is checked on every request, so
-   * sign-out, a disabled member or a changed role ends access at once here.
+   * Prepare a request the host forwards to the agent-server. People sign in,
+   * agents use keys: a member's session cookie, or an agent key (or a token
+   * this host signed) that the caller brings, becomes a short-lived Bearer
+   * token for the agent-server, and nothing else the caller sent as a
+   * credential goes on. Both are checked on every request, so sign-out, a
+   * disabled member, a changed role or a revoked key ends access at once.
    *
    * A request that changes something, and every socket, must come from this
    * host's own origin: the cookie alone would let a page on a sibling
@@ -102,40 +120,68 @@ export function createGates({
    * navigations and same-origin GETs send no Origin and pass. The session
    * cookie itself never reaches the backend.
    *
-   * Returns null when no member session is involved; otherwise the member,
-   * the method and whether the request was refused.
+   * Returns null when the request carries nothing (the agent-server answers
+   * it); otherwise the principal, the method and whether it was refused
+   * (`origin`, or `credential` for a key or token that is not valid, or a
+   * socket with none, whose first frame this host cannot check).
    */
   function prepareAgentServerRequest(req, { upgrade }) {
+    const method = (req.method ?? "GET").toUpperCase();
+    const changes = upgrade || !SAFE_METHODS.has(method);
     const bringsCredential = Boolean(
       req.headers.authorization || req.headers["x-session-api-key"],
     );
+    const agent = bringsCredential
+      ? authorize(req, { audience: AGENT_SERVER_AUDIENCE, cookie: false })
+      : null;
+    const keySecret = agent?.kind === "key" ? keySecretOf(req) : null;
+    dropCallerCredentials(req);
     const secret = bringsCredential ? null : readCookie(req, cookieName);
     const resolved = bringsCredential ? null : sessionFromCookie(req);
     const cookie = withoutCookie(req.headers.cookie, cookieName);
     if (cookie === undefined) delete req.headers.cookie;
     else req.headers.cookie = cookie;
+    if (bringsCredential || (!resolved && upgrade)) {
+      if (!agent || !config.audiences.includes(AGENT_SERVER_AUDIENCE)) {
+        return { principal: null, method, changes, refused: "credential" };
+      }
+      // Agents are not browsers: no Origin rule for a key.
+      const cacheId = agent.sessionId ?? agent.subject;
+      req.headers.authorization = `Bearer ${forwardTokenFor(agent, cacheId)}`;
+      return { principal: agent, method, changes, refused: false, keySecret };
+    }
     if (!resolved) return null;
     const principal = memberPrincipal(resolved.member, resolved.session.id);
-    const method = (req.method ?? "GET").toUpperCase();
-    const changes = upgrade || !SAFE_METHODS.has(method);
     const namesOrigin = req.headers.origin !== undefined;
     if ((changes || namesOrigin) && !isOwnOrigin(req)) {
-      return { principal, method, changes, refused: true };
+      return { principal, method, changes, refused: "origin" };
     }
     if (!config.audiences.includes(AGENT_SERVER_AUDIENCE)) return null;
     req.headers.authorization = `Bearer ${forwardTokenFor(principal, resolved.session.id)}`;
     return { principal, method, changes, refused: false, secret };
   }
 
-  // Member sockets the host let through, with the session that opened them.
+  function keySecretOf(req) {
+    const bearer = String(req.headers.authorization ?? "")
+      .replace(/^Bearer\s+/i, "")
+      .trim();
+    return bearer.startsWith("ohk_")
+      ? bearer
+      : req.headers["x-session-api-key"];
+  }
+
+  // Sockets the host let through, with the session or key that opened them.
   const memberSockets = new Set();
 
-  /** Close every member socket whose session ended or whose role changed. */
+  /** Close every socket whose session ended, key was revoked or role changed. */
   function sweepMemberSockets() {
     for (const entry of memberSockets) {
       // A check, not use: an idle open socket must not keep its session alive.
-      const resolved = store.resolveSession(entry.secret, { touch: false });
-      if (!resolved || resolved.member.role !== entry.role) {
+      const secret = entry.keySecret ?? entry.secret;
+      const role = secret.startsWith("ohk_")
+        ? store.resolveKey(secret, { touch: false })?.role
+        : store.resolveSession(secret, { touch: false })?.member.role;
+      if (role !== entry.role) {
         memberSockets.delete(entry);
         entry.socket.destroy();
       }
@@ -247,6 +293,16 @@ export function createGates({
     const outcome = prepareAgentServerRequest(req, { upgrade: false });
     if (!outcome) return false;
     const route = String(req.url ?? "").split("?")[0];
+    if (outcome.refused === "credential") {
+      send(res, 401, {
+        error: {
+          code: "unauthenticated",
+          message:
+            "This key or token is not valid here. Agents use keys a write member makes on the Keys page.",
+        },
+      });
+      return true;
+    }
     if (!outcome.refused) {
       // No workspace cookie for a member: it would outlive their session.
       // Their workspace requests carry a fresh token instead.
@@ -276,10 +332,17 @@ export function createGates({
   function gateAgentServerUpgrade(req, socket) {
     const outcome = prepareAgentServerRequest(req, { upgrade: true });
     if (!outcome) return false;
+    if (outcome.refused === "credential") {
+      socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      return true;
+    }
     if (!outcome.refused) {
+      // A host-signed token the caller brought ends at its own expiry.
+      if (!outcome.secret && !outcome.keySecret) return false;
       const entry = {
         socket,
         secret: outcome.secret,
+        keySecret: outcome.keySecret,
         role: outcome.principal.role,
       };
       memberSockets.add(entry);

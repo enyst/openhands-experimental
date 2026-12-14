@@ -1,6 +1,6 @@
 /**
- * The member store: members, their sign-in identities, invites and sessions,
- * in one SQLite file under the Canvas state directory.
+ * The member store: members, their sign-in identities, invites, sessions
+ * and agent keys, in one SQLite file under the Canvas state directory.
  *
  * No table names a conversation, project or any other resource, so nothing
  * here can become an owner: access is the member's role and nothing else.
@@ -8,8 +8,8 @@
  * The SQL is plain (no SQLite-only features beyond `INSERT OR IGNORE`), so a
  * Cloudflare deployment can later run the same statements on D1.
  *
- * Secrets are never stored: a session or invite keeps only the SHA-256 of its
- * random secret, and provider tokens never reach this file.
+ * Secrets are never stored: a session, invite or key keeps only the SHA-256
+ * of its random secret, and provider tokens never reach this file.
  */
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -81,6 +81,16 @@ CREATE TABLE IF NOT EXISTS sessions (
   revoked_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS sessions_member ON sessions(member_id);
+CREATE TABLE IF NOT EXISTS keys (
+  id TEXT PRIMARY KEY,
+  digest TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('read', 'write')),
+  created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER,
+  revoked_at INTEGER
+);
 `;
 
 export class StoreError extends Error {
@@ -101,6 +111,11 @@ export function sha256(value) {
 export function newSecret() {
   return randomBytes(32).toString("base64url");
 }
+
+/** Agent keys start with this, so a leaked one is easy to spot. */
+export const KEY_PREFIX = "ohk_";
+const KEY_PATTERN = /^ohk_[A-Za-z0-9_-]{43}$/;
+const KEY_NAME_MAX = 80;
 
 /**
  * @param {{ dir?: string, file?: string, now?: () => number }} options
@@ -601,6 +616,75 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       return q(
         "UPDATE sessions SET revoked_at = ? WHERE member_id = ? AND revoked_at IS NULL",
       ).run(now(), memberId).changes;
+    },
+
+    /**
+     * An agent key: people sign in, agents use keys. Shown once; only its
+     * digest is kept. No ownership: `created_by` is a label, and any write
+     * member may revoke any key.
+     */
+    createKey({ name, role, createdBy }) {
+      if (!ROLES.includes(role)) {
+        throw new StoreError("invalid", "Role must be read or write.");
+      }
+      const label = String(name ?? "").trim();
+      if (!label || label.length > KEY_NAME_MAX) {
+        throw new StoreError(
+          "invalid",
+          `Name the key (up to ${KEY_NAME_MAX} characters).`,
+        );
+      }
+      const secret = `${KEY_PREFIX}${newSecret()}`;
+      const id = randomUUID();
+      q(
+        `INSERT INTO keys (id, digest, name, role, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(id, sha256(secret), label, role, createdBy, now());
+      return { key: this.getKey(id), secret };
+    },
+
+    getKey(id) {
+      const row = q("SELECT * FROM keys WHERE id = ?").get(id);
+      if (!row) return null;
+      return {
+        id: row.id,
+        name: row.name,
+        role: row.role,
+        created_by: row.created_by,
+        created_at: row.created_at,
+        last_used_at: row.last_used_at ?? null,
+      };
+    },
+
+    /** Keys still in force, newest first. */
+    listKeys() {
+      return q(
+        "SELECT id FROM keys WHERE revoked_at IS NULL ORDER BY created_at DESC",
+      )
+        .all()
+        .map((row) => this.getKey(row.id));
+    },
+
+    revokeKey(id) {
+      const result = q(
+        "UPDATE keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+      ).run(now(), id);
+      if (result.changes === 0)
+        throw new StoreError("not_found", "No such key.");
+    },
+
+    /** The key a secret names, or null; `touch` records the use. */
+    resolveKey(secret, { touch = true } = {}) {
+      if (typeof secret !== "string" || !KEY_PATTERN.test(secret)) return null;
+      const row = q(
+        "SELECT * FROM keys WHERE digest = ? AND revoked_at IS NULL",
+      ).get(sha256(secret));
+      if (!row) return null;
+      const t = now();
+      if (touch && t - (row.last_used_at ?? 0) >= TOUCH_INTERVAL_MS) {
+        q("UPDATE keys SET last_used_at = ? WHERE id = ?").run(t, row.id);
+      }
+      return this.getKey(row.id);
     },
 
     activeWriters,

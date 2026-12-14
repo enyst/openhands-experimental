@@ -467,7 +467,9 @@ async function buildConfig(args, env = process.env) {
 
   const launchFrontend = !backendOnly;
   const launchAgentServer = !frontendOnly;
-  const launchAutomation = !frontendOnly;
+  // No automation with member sign-in until the queue package replaces it:
+  // the upstream service reaches the agent-server only with a shared key.
+  const launchAutomation = !frontendOnly && !membersOn();
   const isPublic = args.public;
 
   if (isPublic && frontendOnly) {
@@ -1001,7 +1003,9 @@ function buildAgentServerAutomationEnv(config) {
     // with a curl command that references `$OPENHANDS_AUTOMATION_API_KEY`;
     // exposing it here keeps that path working even before/without
     // secret-registry env expansion.
-    OPENHANDS_AUTOMATION_API_KEY: config.sessionApiKey,
+    ...(config.sessionApiKey
+      ? { OPENHANDS_AUTOMATION_API_KEY: config.sessionApiKey }
+      : {}),
   };
 }
 
@@ -1203,8 +1207,11 @@ function startAgentServer(config) {
     OPENHANDS_REMOTE_WS_READY_REQUIRED:
       process.env.OPENHANDS_REMOTE_WS_READY_REQUIRED || "false",
     // Ensure the agent-server uses the resolved key from config. This is
-    // LOCAL_BACKEND_API_KEY when set, or the auto-generated persisted key.
-    OH_SESSION_API_KEYS_0: config.sessionApiKey,
+    // LOCAL_BACKEND_API_KEY when set, or the auto-generated persisted key;
+    // none with member sign-in.
+    ...(config.sessionApiKey
+      ? { OH_SESSION_API_KEYS_0: config.sessionApiKey }
+      : {}),
     // Emit structured JSON log lines instead of Rich-formatted output.
     // Rich wraps long messages across multiple lines and prepends its own
     // timestamp; LOG_JSON=true produces one JSON object per record which

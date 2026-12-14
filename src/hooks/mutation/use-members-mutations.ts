@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { membersService } from "#/api/members-service/members-service.api";
 import type {
   CreateInviteRequest,
+  MemberRole,
   MemberUpdate,
 } from "#/api/members-service/members-service.types";
 import { MEMBERS_QUERY_KEYS } from "#/hooks/query/query-keys";
@@ -50,6 +51,23 @@ export const useRevokeInvite = () => {
   const invalidate = useInvalidateMembers();
   return useMutation({
     mutationFn: (id: string) => membersService.revokeInvite(id),
+    onSettled: invalidate,
+  });
+};
+
+export const useCreateAgentKey = () => {
+  const invalidate = useInvalidateMembers();
+  return useMutation({
+    mutationFn: (key: { name: string; role: MemberRole }) =>
+      membersService.createKey(key),
+    onSettled: invalidate,
+  });
+};
+
+export const useRevokeAgentKey = () => {
+  const invalidate = useInvalidateMembers();
+  return useMutation({
+    mutationFn: (id: string) => membersService.revokeKey(id),
     onSettled: invalidate,
   });
 };

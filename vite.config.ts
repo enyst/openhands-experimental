@@ -127,7 +127,16 @@ export default defineConfig(({ command, mode }) => {
     VITE_BASE_PATH,
     VITE_VSCODE_BASE_PATH,
     VITE_VSCODE_TARGET,
+    VITE_SESSION_API_KEY,
   } = loadEnv(mode, process.cwd());
+
+  // A build is served to everyone, so it must never carry a shared key; only
+  // the local dev server may bake one in.
+  if (command === "build" && VITE_SESSION_API_KEY) {
+    throw new Error(
+      "VITE_SESSION_API_KEY is set, but a build must not carry a shared key. Unset it: the static server or sign-in supplies access at runtime.",
+    );
+  }
 
   const isLibraryBuild = process.env.BUILD_LIB === "true";
   const USE_TLS = VITE_USE_TLS === "true";

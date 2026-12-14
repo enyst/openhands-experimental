@@ -12,6 +12,25 @@ export interface CurrentMember {
   avatar_url: string | null;
   role: MemberRole;
   is_guest: boolean;
+  /** An agent's browser, signed in with its key: it manages nothing here. */
+  is_agent_key?: boolean;
+}
+
+/** An agent key as `GET /auth/keys` lists it; the secret is never listed. */
+export interface AgentKey {
+  id: string;
+  name: string;
+  role: MemberRole;
+  /** The member who made it: a label, not an owner. */
+  created_by: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface CreatedAgentKey {
+  key: AgentKey;
+  /** Shown once: the host keeps only its digest. */
+  secret: string;
 }
 
 export interface MemberSession {

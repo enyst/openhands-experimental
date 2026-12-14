@@ -78,6 +78,16 @@ export const useMemberInvites = (enabled: boolean) => {
   });
 };
 
+export const useAgentKeys = (enabled: boolean) => {
+  const recheck = useRecheckSessionOnRefusal();
+  return useQuery({
+    queryKey: MEMBERS_QUERY_KEYS.keys,
+    queryFn: () => recheck(() => membersService.listKeys()),
+    enabled,
+    meta: { disableToast: true },
+  });
+};
+
 /** A GitHub account by login, to confirm before inviting it; null if none. */
 export const useGitHubUserLookup = (login: string | null) =>
   useQuery({
