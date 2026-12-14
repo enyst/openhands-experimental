@@ -24,7 +24,7 @@ import {
 import { createConnection } from "node:net";
 import { freemem, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { deflateSync, gunzipSync } from "node:zlib";
 import { buildIdentity } from "./lib/build-id.mjs";
 import { groupAlive, privatePurgeAllowed } from "./lib/process-groups.mjs";
@@ -207,32 +207,78 @@ function saveRun(run) {
   writeFileSync(join(dir, "run.json"), `${JSON.stringify(rest, null, 2)}\n`);
 }
 
-function sessionKey(run) {
-  return readFileSync(join(run.dir, "private", "session-key"), "utf8").trim();
+/** Where the harness keeps the write agent key it made for itself. */
+function harnessKeyFile(run) {
+  return join(run.dir, "private", "agent-key-write");
 }
 
 /**
- * The credential API calls carry: with member sign-in there is no shared key,
- * so the harness uses the write agent key the sign-in stand-in made
- * (`sign-in-standin.mjs key write`); otherwise the run's session key.
+ * The credential API calls carry. There is no shared key: people sign in,
+ * agents use keys. The harness is an agent, so it uses a write agent key:
+ * the sign-in stand-in's (`sign-in-standin.mjs key write`) when there is one,
+ * else its own (ensureHarnessKey). Empty until one exists.
  */
 function apiKey(run) {
-  const agentKey = join(
-    run.dir,
-    "private",
-    "sign-in-standin",
-    "agent-key-write",
-  );
-  return existsSync(agentKey)
-    ? readFileSync(agentKey, "utf8").trim()
-    : sessionKey(run);
+  const standIn = join(run.dir, "private", "sign-in-standin", "agent-key-write");
+  for (const file of [standIn, harnessKeyFile(run)])
+    if (existsSync(file)) return readFileSync(file, "utf8").trim();
+  return "";
 }
 
-/** An agent key goes as Bearer (people sign in, agents use keys); a session key as before. */
+/** An agent key goes as Bearer, the only way the front accepts one. */
 function apiKeyHeaders(key) {
-  return key.startsWith("ohk_")
-    ? { Authorization: `Bearer ${key}` }
-    : { "X-Session-API-Key": key };
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
+/**
+ * A one-time sign-in link for the run's local write member ("This
+ * computer"), minted the way the launcher mints the one in its banner
+ * (front/launch.mjs localSignInLink) from the run's own state folder.
+ */
+async function localLink(run) {
+  const saved = JSON.parse(
+    readFileSync(join(run.dir, "private", "launcher-env.json"), "utf8"),
+  );
+  const { localSignInLink } = await import(
+    pathToFileURL(join(repoRoot, "front", "launch.mjs")).href
+  );
+  const link = localSignInLink(launcherEnvFor(saved, process.env, PASS_ENV), {
+    host: "127.0.0.1",
+    port: Number(new URL(run.baseUrl).port),
+  });
+  if (!link)
+    throw new CliError("This run's front is not on loopback; no local link.", {
+      code: 3,
+    });
+  return link;
+}
+
+/**
+ * Make the harness's own write agent key once per run: sign "This computer"
+ * in with a one-time link, then POST /auth/agents as that member. The key
+ * survives restarts (agents are members in the run's state).
+ */
+async function ensureHarnessKey(run) {
+  if (apiKey(run)) return;
+  const link = await localLink(run);
+  const signIn = await fetch(link, { redirect: "manual" });
+  const cookie = signIn.headers.get("set-cookie")?.split(";")[0];
+  if (signIn.status !== 302 || !cookie)
+    throw new Error(`the local sign-in link answered ${signIn.status}`);
+  const res = await fetch(new URL("/auth/agents", run.baseUrl), {
+    method: "POST",
+    headers: {
+      Cookie: cookie,
+      "Content-Type": "application/json",
+      "X-OH-Auth": "1",
+      Origin: new URL(run.baseUrl).origin,
+    },
+    body: JSON.stringify({ name: "verify harness", role: "write" }),
+  });
+  if (res.status !== 201)
+    throw new Error(`POST /auth/agents answered ${res.status}`);
+  const { secret } = await res.json();
+  writeFileSync(harnessKeyFile(run), secret, { mode: 0o600 });
 }
 
 function git(args, cwd = repoRoot) {
@@ -759,9 +805,6 @@ async function cmdLaunch({ flags }) {
     );
     writeFileSync(join(priv, "home", ".npmrc"), `cafile=${caBundle}\n`);
   }
-  writeFileSync(join(priv, "session-key"), randomBytes(32).toString("hex"), {
-    mode: 0o600,
-  });
   writeFileSync(join(priv, "encryption-key"), sdkCompatibleSecretKey(), {
     mode: 0o600,
   });
@@ -780,7 +823,6 @@ async function cmdLaunch({ flags }) {
       process.env.UV_PYTHON_INSTALL_DIR ||
       join(realHome, ".local", "share", "uv", "python"),
     OH_CANVAS_SAFE_STATE_DIR: join(priv, "state"),
-    LOCAL_BACKEND_API_KEY: readFileSync(join(priv, "session-key"), "utf8"),
     OH_SECRET_KEY: readFileSync(join(priv, "encryption-key"), "utf8"),
     DO_NOT_TRACK: "1",
     VITE_DO_NOT_TRACK: "1",
@@ -863,9 +905,7 @@ async function cmdLaunch({ flags }) {
     "--port",
     String(ports.ingress),
   ];
-  if (flags.public) launcherArgs.push("--public");
   const savedEnv = { ...env };
-  delete savedEnv.LOCAL_BACKEND_API_KEY;
   delete savedEnv.OH_SECRET_KEY;
   writeFileSync(join(priv, "launcher-env.json"), JSON.stringify(savedEnv), {
     mode: 0o600,
@@ -878,7 +918,7 @@ async function cmdLaunch({ flags }) {
     revision,
     buildId: currentBuildId,
     builtThisRun: built,
-    mode: flags.public ? "public" : "local",
+    mode: "local",
     baseUrl: `http://127.0.0.1:${ports.ingress}`,
     // The same ingress under a name that is not loopback: a plain-HTTP origin
     // the browser does not treat as a secure context (see lanUrlOf).
@@ -960,9 +1000,8 @@ async function cmdLaunch({ flags }) {
     next: [
       `export OH_VERIFY_RUN=${dir}`,
       "control-openhands doctor",
-      run.mode === "public"
-        ? "control-openhands login"
-        : "control-openhands onboard --skip",
+      "control-openhands login",
+      "control-openhands onboard --skip",
     ],
   });
 }
@@ -983,18 +1022,18 @@ async function waitForStack(run, timeoutSec) {
       });
     }
     try {
-      const [settings, automation, html] = await Promise.all([
-        http(run, "GET", "/api/settings", { timeout: 4000 }),
-        http(run, "GET", "/api/automation/health", { timeout: 4000 }),
-        http(run, "GET", "/", { auth: false, timeout: 4000 }),
-      ]);
-      last = `settings=${settings.status} automation=${automation.status} ui=${html.status}`;
-      if (
-        settings.status === 200 &&
-        automation.status === 200 &&
-        html.status === 200
-      )
-        return;
+      // Signed out, a page navigation goes to sign-in; the pages are up when
+      // the sign-in page answers.
+      const html = await http(run, "GET", "/auth/sign-in", {
+        auth: false,
+        timeout: 4000,
+      });
+      if (html.status === 200) await ensureHarnessKey(run);
+      const settings = await http(run, "GET", "/api/settings", {
+        timeout: 4000,
+      });
+      last = `settings=${settings.status} sign-in=${html.status}`;
+      if (settings.status === 200 && html.status === 200) return;
     } catch (error) {
       last = String(error.message);
     }
@@ -1016,9 +1055,6 @@ function spawnLauncher(run) {
     readFileSync(join(priv, "launcher-env.json"), "utf8"),
   );
   const env = launcherEnvFor(saved, process.env, PASS_ENV);
-  // Member sign-in uses no shared key; agents use keys (sign-in stand-in `key`).
-  if (saved.OH_CANVAS_AUTH !== "members")
-    env.LOCAL_BACKEND_API_KEY = readFileSync(join(priv, "session-key"), "utf8");
   env.OH_SECRET_KEY = readFileSync(join(priv, "encryption-key"), "utf8");
   if (saved.TMUX_TMPDIR) env.TMUX_TMPDIR = tmuxDirFor(run.dir);
   // A run launched before lanUrl needed it gets it on its next restart.
@@ -1343,13 +1379,6 @@ async function cmdRestart({ flags }) {
     rebuilt = rebuildFrontend(run);
   }
   run.ports = next.ports;
-  if (flags["rotate-key"]) {
-    writeFileSync(
-      join(run.dir, "private", "session-key"),
-      randomBytes(32).toString("hex"),
-      { mode: 0o600 },
-    );
-  }
   spawnLauncher(run);
   run.restartedAt = new Date().toISOString();
   saveRun(run);
@@ -1362,11 +1391,8 @@ async function cmdRestart({ flags }) {
     ...(rebuilt ? { rebuiltFrontend: true, ...rebuilt } : {}),
     stopped,
     ports: run.ports,
-    rotatedKey: Boolean(flags["rotate-key"]),
     ...(next.warning ? { warning: next.warning } : {}),
-    note: flags["rotate-key"]
-      ? "The browser still holds the old key: reload to reach the stale-key state (public mode shows the API-key prompt)."
-      : "Same state, keys and port block; reload the browser to reconnect.",
+    note: "Same state, keys and port block; reload the browser to reconnect.",
   });
 }
 
@@ -1514,13 +1540,9 @@ async function cmdDoctor({ flags }) {
       cmd.includes("agent-canvas.mjs"),
       cmd.slice(0, 120),
     );
-  // No automation with member sign-in until the queue package lands.
-  const members =
-    JSON.parse(
-      readFileSync(join(run.dir, "private", "launcher-env.json"), "utf8"),
-    ).OH_CANVAS_AUTH === "members";
+  // No automation behind the front (it needed the removed shared key).
   for (const [name, port] of Object.entries(run.ports)) {
-    if (name === "vscode" || (members && name === "automation")) continue;
+    if (name === "vscode" || name === "automation") continue;
     const open = await portOpen(port);
     add(`port ${name}:${port} listening`, open, open ? "open" : "closed");
   }
@@ -1596,13 +1618,12 @@ async function cmdDoctor({ flags }) {
             : `server=${version} is below ${minimum}: every page shows the backend-compatibility gate instead of the app`,
           "warn",
         );
-      const automation = members
-        ? null
-        : await http(run, "GET", "/api/automation/health");
+      // No automation behind the front: it answers 404 for it.
+      const automation = await http(run, "GET", "/api/automation/health");
       add(
-        members ? "automation off (member sign-in)" : "automation healthy",
-        members || automation.status === 200,
-        members ? "not started" : `status=${automation.status}`,
+        "automation off (not run behind the front)",
+        automation.status === 404,
+        `status=${automation.status}`,
       );
       if (run.overrides?.MARS_WEB === "1") {
         const mars = await http(run, "GET", "/mars/health", { auth: false });
@@ -2066,77 +2087,31 @@ async function visible(run, selector) {
 
 async function cmdLogin({ flags }) {
   const run = loadRun(flags);
-  if (run.mode !== "public") {
-    out({
-      ok: true,
-      skipped: true,
-      reason: "local mode injects the session key; no login screen",
-    });
-    return;
-  }
-  // Public mode asks for the key in one of two places: the first-run
-  // onboarding's "Add a backend" step, or the API-key screen shown once
-  // onboarding is done or skipped. The key is typed, never printed.
-  await browserCall(run, "goto", { target: "/" });
-  for (let i = 0; i < 20; i += 1) {
-    if (await visible(run, "testid=onboarding-backend-api-key")) {
-      await browserCall(run, "fill", {
-        selector: "testid=onboarding-backend-api-key",
-        value: sessionKey(run),
-      });
-      await browserCall(run, "click", {
-        selector: "testid=onboarding-backend-next",
-      });
-      await browserCall(run, "wait", {
-        selector: "testid=onboarding-step-choose-agent",
-        timeout: 30_000,
-      });
+  // There is no shared key to type. The browser signs in as this computer's
+  // local write member with a one-time link, as a person opens the link the
+  // launcher prints. The sign-in stand-in's `as <person>` signs in others.
+  const link = new URL(await localLink(run));
+  await browserCall(run, "goto", { target: `${link.pathname}${link.search}` });
+  for (let i = 0; i < 40; i += 1) {
+    if (
+      (await visible(run, "testid=root-layout")) ||
+      (await visible(run, "testid=telemetry-consent-form")) ||
+      (await visible(run, "testid=onboarding-step-choose-agent"))
+    ) {
       out({
         ok: true,
         loggedIn: true,
-        via: "onboarding backend step",
-        next: "control-openhands onboard (continues at Choose your agent)",
+        via: "one-time local sign-in link",
+        as: "This computer (local write member)",
+        next: "control-openhands onboard --skip",
       });
-      return;
-    }
-    if (await visible(run, "testid=api-key-entry-screen")) {
-      // Connect stays disabled until Host Name is filled.
-      const name = await browserCall(run, "value", {
-        selector: "testid=api-key-entry-name",
-      }).catch(() => ({ value: "x" }));
-      if (!name.value) {
-        await browserCall(run, "fill", {
-          selector: "testid=api-key-entry-name",
-          value: "Local",
-        });
-      }
-      await browserCall(run, "fill", {
-        selector: "testid=api-key-entry-api-key",
-        value: sessionKey(run),
-      });
-      await browserCall(run, "click", {
-        selector: "testid=api-key-entry-submit",
-      });
-      await browserCall(run, "wait", {
-        selector: "testid=api-key-entry-screen",
-        state: "hidden",
-        timeout: 30_000,
-      });
-      out({ ok: true, loggedIn: true, via: "api-key-entry-screen" });
-      return;
-    }
-    if (await visible(run, "testid=root-layout")) {
-      out({ ok: true, loggedIn: true, via: "already authenticated" });
       return;
     }
     await delay(500);
   }
-  throw new CliError(
-    "Neither the onboarding backend step nor the API-key screen appeared.",
-    {
-      hint: "Inspect with `control-openhands browser testids` and `browser snapshot`.",
-    },
-  );
+  throw new CliError("The page did not open after the local sign-in link.", {
+    hint: "Inspect with `control-openhands browser url` and `browser snapshot`.",
+  });
 }
 
 async function cmdOnboard({ flags }) {
@@ -5148,19 +5123,19 @@ async function cmdMap({ positional, flags }) {
 const HELP = {
   login: `control-openhands login
 
-Public-mode runs only: types the run's session key into whichever prompt the UI
-shows (the onboarding "Add a backend" step, or api-key-entry-screen, filling
-Host Name when empty). Never prints the key. Local-mode runs need no login.
+Signs the run's browser in as this computer's local write member ("This
+computer") by opening a one-time sign-in link, as a person opens the link the
+launcher prints. There is no shared key. API calls use the harness's own write
+agent key (private/agent-key-write, made at launch through the same kind of
+link). The sign-in stand-in's \`as <person>\` signs in other members.
 `,
-  restart: `control-openhands restart [--rebuild] [--rotate-key] [--timeout SEC]
+  restart: `control-openhands restart [--rebuild] [--timeout SEC]
 
 Stops this run's launcher process group and starts it again with the same
 state directory, port block and keys, then waits for readiness. It asks the
 checkout's launcher again whether it serves VS Code and adds or drops the
 editor port to match, with a warning; when a newly needed editor port is busy
-it refuses before stopping anything. --rotate-key writes a new session key
-first, so the browser's stored key becomes stale (public mode then shows the
-API-key prompt again). Reload the browser afterwards.
+it refuses before stopping anything. Reload the browser afterwards.
 
 --rebuild explicitly rebuilds this checkout's frontend after stopping the owned
 run (including its locked-Cloud server), then stamps the actual build identity
@@ -5201,7 +5176,7 @@ Lifecycle
   launch        Build this checkout if needed, start an isolated stack + browser
   doctor        Read-only health check; run first and after any surprise
   status        Show the current run's ports, revision and liveness
-  restart       Restart this run's stack in place (same state); --rotate-key for stale-key states
+  restart       Restart this run's stack in place (same state)
   service       status | stop|pause|resume automation|agent-server|frontend (unavailable/slow states)
   stop          Stop this run's browser and launcher process group (keeps evidence)
   runs          List runs under $OH_VERIFY_HOME
@@ -5213,7 +5188,7 @@ Arrange (preconditions, never UI proof)
   fixture       git-repo | git-remote | folder | image | file | tarball | skill | mcp-server — disposable fixtures in the run
 
 Essential pathways (driven through the real UI)
-  login         Public mode: enter the session key on the API-key screen
+  login         Sign the browser in with a one-time local link
   onboard       Telemetry consent + onboarding modal (--skip, or walk it with --agent)
   workspace     open PATH — pick a folder through Open Workspace (folder browser)
   conversation  start --prompt "..." [--wait] [--workspace PATH] | send | wait | status | list | events | pause
@@ -5242,20 +5217,21 @@ Examples:
   control-openhands browser screenshot --feature F14.create --name form
   control-openhands stop
 `,
-  launch: `control-openhands launch [--public] [--new] [--print-run] [--port N | --port-from N] [--build auto|always|never] [--min-free-mb 2000]
+  launch: `control-openhands launch [--new] [--print-run] [--port N | --port-from N] [--build auto|always|never] [--min-free-mb 2000]
                          [--no-browser] [--timeout SEC] [--sdk-path DIR | --sdk-ref REF | --sdk-version V]
                          [--automation-path DIR | --automation-ref REF | --automation-version V] [--run-id ID] [--vscode]
                          [--mars-web] [--lock-to-cloud URL]
 
 Builds the checkout when build/verify-revision.txt does not match HEAD, then
-starts bin/agent-canvas.mjs with a private HOME, state dir, session key and
-encryption key, on a free port block (ingress P, agent-server P+1, automation
+starts bin/agent-canvas.mjs with a private HOME, state dir and encryption key
+(no shared key: the front is the only way in, and the harness makes its own
+write agent key with a one-time local sign-in link), on a free port block (ingress P, agent-server P+1, automation
 P+2, static frontend P+3). The editor port (P+1001) is reserved, and listed in
 ports, only when the checkout's launcher serves VS Code. Where that is opt-in
 (#17660), --vscode (OH_CANVAS_ENABLE_VSCODE=true) turns it on; where the editor
 is bundled (before #17660, or since #18048), it is always reserved and --vscode
-changes nothing. Waits for authenticated settings, automation health and the
-SPA, then starts the browser daemon.
+changes nothing. Waits for the sign-in page and authenticated settings, then
+starts the browser daemon. No automation runs.
 --mars-web starts the launcher with MARS_WEB=1, so the run's ingress hosts the
 DigitalOcean Managed Agents web bridge (/mars/*) and Add Backend offers the
 Providers tab; doctor checks /mars/health.
@@ -5294,7 +5270,6 @@ CONTROL_OPENHANDS_IGNORE_HTTPS_ERRORS=1 (sandboxes with leaf-only interception; 
 
 Examples:
   control-openhands launch
-  control-openhands launch --public --new
   control-openhands launch --sdk-path ../software-agent-sdk --build always
   control-openhands launch --new --mars-web
   control-openhands launch --new --lock-to-cloud https://app.all-hands.dev

@@ -18,6 +18,16 @@ import time
 from uuid import UUID
 
 
+def secondary_key(directory):
+    """The owned secondary agent-server's own key (the run has no shared key)."""
+    path = directory / "session-key"
+    if not path.exists():
+        directory.mkdir(parents=True, exist_ok=True)
+        path.write_text(os.urandom(32).hex())
+        path.chmod(0o600)
+    return path.read_text().strip()
+
+
 def group_alive(pgid):
     try:
         os.killpg(pgid, 0)
@@ -77,7 +87,7 @@ if __name__ == "__main__":
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=5) as client:
             response = client.get(
                 f"http://127.0.0.1:{port}/api/conversations/{a.load_id}/events/count",
-                headers={"X-Session-API-Key": (run / "private/session-key").read_text().strip()},
+                headers={"X-Session-API-Key": secondary_key(directory)},
             )
         print(json.dumps({"status": response.status_code,
                           "event_count": response.json() if response.status_code == 200 else None}))
@@ -85,7 +95,7 @@ if __name__ == "__main__":
     env = json.loads((run / "private/launcher-env.json").read_text())
     env.update({
         "OH_SECRET_KEY": (run / "private/encryption-key").read_text().strip(),
-        "OH_SESSION_API_KEYS_0": (run / "private/session-key").read_text().strip(),
+        "OH_SESSION_API_KEYS_0": secondary_key(directory),
         "OH_CONVERSATIONS_PATH": str(run / "private/state/dev_conversations"),
         "OH_WORKSPACE_PATH": str(run / "workspace/qa-rechecks"),
         "OH_BASH_EVENTS_DIR": str(directory / "bash-events"),

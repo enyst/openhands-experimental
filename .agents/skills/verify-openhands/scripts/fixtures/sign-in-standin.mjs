@@ -12,7 +12,7 @@
  *     --run "$OH_VERIFY_RUN" [--seconds 1800] [--keyring own|session]
  *
  * It turns member sign-in on in the run's saved launcher environment
- * (OH_CANVAS_AUTH=members, both providers pointed at itself, qa-writer as the first
+ * (both providers pointed at itself, qa-writer as the first
  * member) and restores every
  * value it changed on exit; `control-openhands restart` then makes Canvas use
  * it. The run's own origin (http://127.0.0.1:<ingress>) is the issuer and
@@ -176,7 +176,6 @@ export function signInEnv(
   // With a keyring the secrets live there only, never in the environment.
   const secret = keyring ? null : CLIENT_SECRET;
   return {
-    OH_CANVAS_AUTH: "members",
     OH_CANVAS_GITHUB_CLIENT_ID: "qa-github-client",
     OH_CANVAS_GITHUB_CLIENT_SECRET: secret,
     OH_CANVAS_GOOGLE_CLIENT_ID: "qa-google-client",
