@@ -4,7 +4,7 @@ import { NavigationLink } from "#/components/shared/navigation-link";
 import {
   projectIdKey,
   type ProjectConversationUsage,
-  type ProjectUsageSnapshot,
+  type ProjectSpend,
 } from "#/api/projects-service/projects-service.api";
 import {
   isUnsupportedProjectUsage,
@@ -12,36 +12,38 @@ import {
   useProjectUsage,
 } from "#/hooks/query/use-projects";
 import type { UsageBreakdownEntry } from "#/api/conversation-service/agent-server-conversation-service.types";
-import { formatUsageCost, isUnpricedUsage } from "#/utils/conversation-metrics";
+import { formatUsageCost } from "#/utils/conversation-metrics";
 import { ModelBreakdown } from "./model-breakdown";
 
-const tokensOf = (snapshot: ProjectUsageSnapshot | null) => ({
-  input: snapshot?.accumulated_token_usage?.prompt_tokens ?? 0,
-  output: snapshot?.accumulated_token_usage?.completion_tokens ?? 0,
+const tokensOf = (spend: ProjectSpend | null) => ({
+  input: spend?.accumulated_token_usage?.prompt_tokens ?? 0,
+  output: spend?.accumulated_token_usage?.completion_tokens ?? 0,
 });
 
 /** Dollars as on every Usage card; another currency by its code. */
-const withCurrency = (dollars: string, currency: string | null | undefined) =>
-  !isForeign(currency) || !dollars.includes("$")
+const withCurrency = (dollars: string, currency: string) =>
+  currency === "USD" || !dollars.includes("$")
     ? dollars
     : `${dollars.replace("$", "")} ${currency}`;
 
-const costText = (snapshot: ProjectUsageSnapshot | null) => {
-  const { input, output } = tokensOf(snapshot);
-  return withCurrency(
-    formatUsageCost(snapshot?.accumulated_cost ?? 0, input + output),
-    snapshot?.currency,
-  );
+const spentAnything = (spend: ProjectSpend) =>
+  Object.values(spend.cost_by_currency).some((amount) => amount > 0);
+
+/** Each currency's amount on its own, never added up: "2.0000 EUR + $1.0000". */
+const costText = (spend: ProjectSpend | null) => {
+  const { input, output } = tokensOf(spend);
+  const amounts = Object.entries(spend?.cost_by_currency ?? {});
+  if (amounts.length === 0) return formatUsageCost(0, input + output);
+  return amounts
+    .map(([currency, amount]) =>
+      withCurrency(formatUsageCost(amount, input + output), currency),
+    )
+    .join(" + ");
 };
 
-const isForeign = (currency: string | null | undefined) =>
-  !!currency && currency !== "USD";
-
-const breakdownEntry = (model: ProjectUsageSnapshot): UsageBreakdownEntry => ({
-  modelName: isForeign(model.currency)
-    ? `${model.model_name ?? ""} (${model.currency})`
-    : (model.model_name ?? ""),
-  accumulatedCost: model.accumulated_cost ?? 0,
+const breakdownEntry = (model: ProjectSpend): UsageBreakdownEntry => ({
+  modelName: model.model_name ?? "",
+  accumulatedCost: model.cost ?? 0,
   usage: {
     prompt_tokens: model.accumulated_token_usage?.prompt_tokens ?? 0,
     completion_tokens: model.accumulated_token_usage?.completion_tokens ?? 0,
@@ -117,44 +119,19 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
   );
   const { input, output } = tokensOf(usage.total);
   const readable = usage.conversations.filter((row) => row.usage !== null);
-  const unpriced = usage.models.some((model) => {
-    const tokens = tokensOf(model);
-    return isUnpricedUsage(
-      model.accumulated_cost ?? 0,
-      tokens.input + tokens.output,
-    );
-  });
-  // Costs in different currencies are never added up: show each one.
-  const mixed = usage.total.currency === null && usage.by_currency.length > 1;
-  const pricedCost = mixed
-    ? usage.by_currency.reduce(
-        (sum, part) => sum + (part.accumulated_cost ?? 0),
-        0,
-      )
-    : (usage.total.accumulated_cost ?? 0);
-  const currencyOf = new Map(
-    usage.models.map((model) => [
-      breakdownEntry(model).modelName,
-      model.currency,
-    ]),
-  );
-  const formatModelCost = (entry: UsageBreakdownEntry) =>
-    withCurrency(
-      formatUsageCost(
-        entry.accumulatedCost,
-        entry.usage.prompt_tokens + entry.usage.completion_tokens,
-      ),
-      currencyOf.get(entry.modelName),
-    );
+  const unpriced = !usage.total.priced;
   // Unknown when nothing could be read; a lower bound when some usage is
   // missing or has no price; otherwise the measured total, zero included.
-  let headline = mixed
-    ? usage.by_currency.map(costText).join(" + ")
-    : costText(usage.total);
+  let headline = costText(usage.total);
   if (readable.length === 0) headline = "—";
-  else if ((!usage.complete || unpriced) && pricedCost > 0) {
+  else if ((!usage.complete || unpriced) && spentAnything(usage.total)) {
     headline = t(I18nKey.PROJECT_USAGE$AT_LEAST, { cost: headline });
   }
+  const modelSpend = new Map(
+    usage.models.map((model) => [model.model_name ?? "", model]),
+  );
+  const formatModelCost = (entry: UsageBreakdownEntry) =>
+    costText(modelSpend.get(entry.modelName) ?? null);
 
   return (
     <section

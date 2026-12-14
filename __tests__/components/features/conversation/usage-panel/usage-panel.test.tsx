@@ -15,6 +15,7 @@ import useMetricsStore from "#/stores/metrics-store";
 import { buildUsageBreakdown } from "#/utils/conversation-metrics";
 import ProjectsService, {
   type Project,
+  type ProjectSpend,
   type ProjectUsage,
 } from "#/api/projects-service/projects-service.api";
 
@@ -210,9 +211,17 @@ describe("UsagePanel cost transparency", () => {
 const PROJECT_ID = "a1b2c3";
 const WORKER_ID = "0f0f0f";
 
-const snapshot = (cost: number, input: number, output: number) => ({
+const snapshot = (
+  cost: number,
+  input: number,
+  output: number,
+  currency = "USD",
+): ProjectSpend => ({
   model_name: "deepseek/deepseek-flash",
-  accumulated_cost: cost,
+  cost,
+  currency,
+  cost_by_currency: cost > 0 ? { [currency]: cost } : {},
+  priced: !(cost === 0 && input + output > 0),
   accumulated_token_usage: {
     prompt_tokens: input,
     completion_tokens: output,
@@ -224,7 +233,6 @@ const snapshot = (cost: number, input: number, output: number) => ({
 const projectUsage: ProjectUsage = {
   project_id: PROJECT_ID,
   total: snapshot(0.33, 30_000, 3_000),
-  by_currency: [snapshot(0.33, 30_000, 3_000)],
   complete: false,
   models: [snapshot(0.33, 30_000, 3_000)],
   conversations: [
@@ -369,7 +377,7 @@ describe("UsagePanel in a project", () => {
   it("says the total is unknown when no conversation could be read", async () => {
     vi.mocked(ProjectsService.getUsage).mockResolvedValue({
       ...projectUsage,
-      total: { accumulated_cost: 0, accumulated_token_usage: null },
+      total: { ...snapshot(0, 0, 0), model_name: null },
       models: [],
       complete: false,
       conversations: [{ ...projectUsage.conversations[2] }],
@@ -385,6 +393,7 @@ describe("UsagePanel in a project", () => {
   it("marks a total that leaves out an unpriced model", async () => {
     vi.mocked(ProjectsService.getUsage).mockResolvedValue({
       ...projectUsage,
+      total: { ...snapshot(0.33, 80_000, 8_000), priced: false },
       complete: true,
       models: [
         snapshot(0.33, 30_000, 3_000),
@@ -400,12 +409,16 @@ describe("UsagePanel in a project", () => {
   });
 
   it("never adds up costs in different currencies", async () => {
-    const euros = { ...snapshot(2, 20_000, 2_000), currency: "EUR" };
-    const dollars = { ...snapshot(1, 10_000, 1_000), currency: "USD" };
+    const euros = snapshot(2, 20_000, 2_000, "EUR");
+    const dollars = snapshot(1, 10_000, 1_000);
     vi.mocked(ProjectsService.getUsage).mockResolvedValue({
       ...projectUsage,
-      total: { ...snapshot(3, 30_000, 3_000), currency: null },
-      by_currency: [euros, dollars],
+      total: {
+        ...snapshot(3, 30_000, 3_000),
+        cost: null,
+        currency: null,
+        cost_by_currency: { EUR: 2, USD: 1 },
+      },
       complete: true,
       models: [
         { ...euros, model_name: "acp/claude-code" },
@@ -423,7 +436,9 @@ describe("UsagePanel in a project", () => {
     );
     const rows = screen.getAllByTestId("project-usage-conversation");
     expect(rows[1]).toHaveTextContent("2.0000 EUR");
-    expect(screen.getByText("acp/claude-code (EUR)")).toBeInTheDocument();
+    expect(screen.getByText("acp/claude-code")).toBeInTheDocument();
+    // The worker's row and the model's line.
+    expect(screen.getAllByText("2.0000 EUR")).toHaveLength(2);
   });
 
   it("keeps the coordinator's own usage, quietly, on a server without the route", async () => {

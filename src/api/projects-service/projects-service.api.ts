@@ -54,6 +54,25 @@ export const isArchivedProject = (project: Pick<Project, "archived_at">) =>
  */
 const PROJECTS_ARCHIVE_CAPABILITY = "projects_archive_v1";
 
+/** Usage summed over some ledgers; amounts in different currencies are never added. */
+export interface ProjectSpend {
+  model_name: string | null;
+  /** The cost when it is in one currency; `null` when it mixes currencies. */
+  cost: number | null;
+  /** ISO 4217 code of `cost`; `null` with `cost`. */
+  currency: string | null;
+  /** The cost per ISO 4217 currency code. */
+  cost_by_currency: Record<string, number>;
+  /** `false` when some tokens came with no cost: the cost leaves them out. */
+  priced: boolean;
+  accumulated_token_usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+  } | null;
+}
+
 /** One member conversation's LLM usage, all its models together. */
 export interface ProjectConversationUsage {
   conversation_id: string;
@@ -61,20 +80,7 @@ export interface ProjectConversationUsage {
   /** Whether this is the project's coordinator. */
   coordinator: boolean;
   /** `null` when the server can't read the conversation's saved state. */
-  usage: ProjectUsageSnapshot | null;
-}
-
-export interface ProjectUsageSnapshot {
-  model_name?: string;
-  accumulated_cost?: number;
-  /** ISO 4217 code of the cost; null when it mixes currencies. */
-  currency?: string | null;
-  accumulated_token_usage?: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    cache_read_tokens: number;
-    cache_write_tokens: number;
-  } | null;
+  usage: ProjectSpend | null;
 }
 
 /**
@@ -86,12 +92,10 @@ export interface ProjectUsageSnapshot {
  */
 export interface ProjectUsage {
   project_id: string;
-  total: ProjectUsageSnapshot;
-  /** The cost split by currency, one entry each; never added across currencies. */
-  by_currency: ProjectUsageSnapshot[];
+  total: ProjectSpend;
   /** `false` when some member's usage couldn't be read; `total` leaves it out. */
   complete: boolean;
-  models: ProjectUsageSnapshot[];
+  models: ProjectSpend[];
   conversations: ProjectConversationUsage[];
 }
 
