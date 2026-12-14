@@ -390,6 +390,45 @@ describe("UsagePanel in a project", () => {
     expect(screen.queryByText("$0.0000")).not.toBeInTheDocument();
   });
 
+  it("does not claim a zero total while a conversation is unreadable", async () => {
+    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
+      ...projectUsage,
+      total: snapshot(0, 0, 0),
+      models: [],
+      complete: false,
+      conversations: [
+        { ...projectUsage.conversations[0], usage: snapshot(0, 0, 0) },
+        { ...projectUsage.conversations[2] },
+      ],
+    });
+    coordinatorTab();
+
+    expect(await screen.findByTestId("project-usage-total")).toHaveTextContent(
+      "—",
+    );
+  });
+
+  it("shows each currency of a conversation charged in two", async () => {
+    const mixed: ProjectSpend = {
+      ...snapshot(5, 1_000, 100),
+      cost: null,
+      currency: null,
+      cost_by_currency: { EUR: 2, XCR: 3 },
+    };
+    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
+      ...projectUsage,
+      total: mixed,
+      complete: true,
+      models: [mixed],
+      conversations: [{ ...projectUsage.conversations[1], usage: mixed }],
+    });
+    coordinatorTab();
+
+    const row = await screen.findByTestId("project-usage-conversation");
+    expect(row).toHaveTextContent("2.0000 EUR + 3.0000 XCR");
+    expect(row).not.toHaveTextContent(/\$\d/);
+  });
+
   it("marks a total that leaves out an unpriced model", async () => {
     vi.mocked(ProjectsService.getUsage).mockResolvedValue({
       ...projectUsage,

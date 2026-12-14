@@ -120,12 +120,14 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
   const { input, output } = tokensOf(usage.total);
   const readable = usage.conversations.filter((row) => row.usage !== null);
   const unpriced = !usage.total.priced;
-  // Unknown when nothing could be read; a lower bound when some usage is
-  // missing or has no price; otherwise the measured total, zero included.
+  // The measured total, zero included, only when every member was read and
+  // priced. Otherwise a lower bound, or unknown when that bound is nothing.
   let headline = costText(usage.total);
   if (readable.length === 0) headline = "—";
-  else if ((!usage.complete || unpriced) && spentAnything(usage.total)) {
-    headline = t(I18nKey.PROJECT_USAGE$AT_LEAST, { cost: headline });
+  else if (!usage.complete || unpriced) {
+    headline = spentAnything(usage.total)
+      ? t(I18nKey.PROJECT_USAGE$AT_LEAST, { cost: headline })
+      : "—";
   }
   const modelSpend = new Map(
     usage.models.map((model) => [model.model_name ?? "", model]),
