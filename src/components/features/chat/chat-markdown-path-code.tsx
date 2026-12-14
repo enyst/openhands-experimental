@@ -64,9 +64,20 @@ function getPlainText(children: React.ReactNode): string | null {
  * Only link paths that currently exist in the conversation workspace.
  * workingDir comes from ConversationService — same source as navigate_to_file.
  */
-function useExistingWorkspacePath(candidate: string): string | null {
+function useExistingWorkspacePath(
+  candidate: string,
+  { explicitLink = false } = {},
+): string | null {
   const files = useContext(WorkspaceFilesForChatContext);
-  if (!files?.length || !looksLikeWorkspaceFilePath(candidate)) return null;
+  // A link's destination is meant as a path; only bare text needs the
+  // looks-like-a-file guess (which rejects spaces and extension-less names).
+  if (
+    !files?.length ||
+    !candidate ||
+    (!explicitLink && !looksLikeWorkspaceFilePath(candidate))
+  ) {
+    return null;
+  }
 
   const workingDir =
     ConversationService.getCurrentConversation()?.workspace?.working_dir;
@@ -179,7 +190,9 @@ function workspaceLinkPath(href: string | undefined): string | null {
  */
 export function ChatAnchor(props: AnchorProps) {
   const linkPath = workspaceLinkPath(props.href);
-  const existingPath = useExistingWorkspacePath(linkPath ?? "");
+  const existingPath = useExistingWorkspacePath(linkPath ?? "", {
+    explicitLink: true,
+  });
   let link: React.ReactNode;
   if (existingPath) {
     link = (

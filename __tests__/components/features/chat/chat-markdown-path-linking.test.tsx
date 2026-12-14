@@ -127,6 +127,25 @@ describe("assistant chat Markdown path linking", () => {
     expect(openWorkspaceFile).toHaveBeenCalledWith("test.md", "conv-1");
   });
 
+  it.each([
+    ["report%20draft.md", "report draft.md"],
+    ["<report draft.md>", "report draft.md"],
+    ["assets/chart.png", "assets/chart.png"],
+    ["LICENSE", "LICENSE"],
+  ])("opens a linked file the Files list has: %s", async (href, path) => {
+    const user = userEvent.setup();
+
+    renderAgentMessage(`See [it](${href}).`, [
+      "report draft.md",
+      "assets/chart.png",
+      "LICENSE",
+    ]);
+
+    await user.click(screen.getByTestId("markdown-file-path-link"));
+
+    expect(openWorkspaceFile).toHaveBeenCalledWith(path, "conv-1");
+  });
+
   it("shows a Markdown link to a file it cannot find as plain text", () => {
     renderAgentMessage("I created [notes.md](notes.md).", []);
 
