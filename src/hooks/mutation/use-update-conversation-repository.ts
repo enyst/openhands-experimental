@@ -8,7 +8,7 @@ import AgentServerConversationService from "#/api/conversation-service/agent-ser
 import { I18nKey } from "#/i18n/declaration";
 import {
   displaySuccessToast,
-  displayErrorToast,
+  displayApiErrorToast,
 } from "#/utils/custom-toast-handlers";
 import { Provider } from "#/types/settings";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
@@ -26,6 +26,8 @@ export const useUpdateConversationRepository = () => {
   const { t } = useTranslation("openhands");
 
   return useMutation({
+    // This hook toasts the server's reason itself; skip the global toast.
+    meta: { disableToast: true },
     mutationFn: (variables: UpdateRepositoryVariables) =>
       AgentServerConversationService.updateConversationRepository(
         variables.conversationId,
@@ -72,7 +74,10 @@ export const useUpdateConversationRepository = () => {
       context?.previousEntries.forEach(([key, data]) => {
         queryClient.setQueryData(key, data);
       });
-      displayErrorToast(t(I18nKey.CONVERSATION$FAILED_TO_UPDATE_REPOSITORY));
+      displayApiErrorToast(
+        err,
+        t(I18nKey.CONVERSATION$FAILED_TO_UPDATE_REPOSITORY),
+      );
     },
     onSuccess: () => {
       displaySuccessToast(t(I18nKey.CONVERSATION$REPOSITORY_UPDATED));

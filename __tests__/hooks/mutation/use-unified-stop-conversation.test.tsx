@@ -9,7 +9,7 @@ import { ExecutionStatus } from "#/types/agent-server/core";
 import { TOAST_OPTIONS } from "#/utils/custom-toast-handlers";
 
 const {
-  displayErrorToastMock,
+  displayApiErrorToastMock,
   navigateMock,
   navigationState,
   patchConversationInCacheMock,
@@ -19,7 +19,7 @@ const {
   toastSuccessMock,
   useTranslationMock,
 } = vi.hoisted(() => ({
-  displayErrorToastMock: vi.fn(),
+  displayApiErrorToastMock: vi.fn(),
   navigateMock: vi.fn(),
   navigationState: { conversationId: "conversation-1" as string | null },
   patchConversationInCacheMock: vi.fn(),
@@ -60,7 +60,8 @@ vi.mock("#/hooks/mutation/conversation-mutation-utils", () => ({
 
 vi.mock("#/utils/custom-toast-handlers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("#/utils/custom-toast-handlers")>()),
-  displayErrorToast: (...args: unknown[]) => displayErrorToastMock(...args),
+  displayApiErrorToast: (...args: unknown[]) =>
+    displayApiErrorToastMock(...args),
 }));
 
 interface SetupOptions {
@@ -116,6 +117,11 @@ describe("useUnifiedPauseConversation", () => {
     expect(
       queryClient.getMutationCache().getAll().at(-1)?.options.mutationKey,
     ).toEqual(["stop-conversation"]);
+    // The hook toasts a failure's reason itself; the global handler must not
+    // add a second toast.
+    expect(
+      queryClient.getMutationCache().getAll().at(-1)?.options.meta,
+    ).toEqual({ disableToast: true });
     expect(toastLoadingMock).toHaveBeenCalledWith(
       `translated:${I18nKey.TOAST$STOPPING_CONVERSATION}`,
       TOAST_OPTIONS,
@@ -141,7 +147,7 @@ describe("useUnifiedPauseConversation", () => {
       },
     );
     expect(navigateMock).toHaveBeenCalledWith("/conversations");
-    expect(displayErrorToastMock).not.toHaveBeenCalled();
+    expect(displayApiErrorToastMock).not.toHaveBeenCalled();
   });
 
   it("does not dismiss a missing toast or navigate away from another conversation", async () => {
@@ -180,7 +186,8 @@ describe("useUnifiedPauseConversation", () => {
     ).rejects.toThrow("pause failed");
 
     expect(toastDismissMock).toHaveBeenCalledWith("stop-toast");
-    expect(displayErrorToastMock).toHaveBeenCalledWith(
+    expect(displayApiErrorToastMock).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
       `translated:${I18nKey.TOAST$FAILED_TO_STOP_CONVERSATION}`,
     );
     expect(setQueryData).toHaveBeenCalledWith(
@@ -204,7 +211,8 @@ describe("useUnifiedPauseConversation", () => {
     ).rejects.toThrow("pause failed");
 
     expect(toastDismissMock).not.toHaveBeenCalled();
-    expect(displayErrorToastMock).toHaveBeenCalledWith(
+    expect(displayApiErrorToastMock).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
       `translated:${I18nKey.TOAST$FAILED_TO_STOP_CONVERSATION}`,
     );
     expect(setQueryData).not.toHaveBeenCalled();
@@ -235,7 +243,8 @@ describe("useUnifiedPauseConversation", () => {
       ),
     ).not.toThrow();
 
-    expect(displayErrorToastMock).toHaveBeenCalledWith(
+    expect(displayApiErrorToastMock).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
       `translated:${I18nKey.TOAST$FAILED_TO_STOP_CONVERSATION}`,
     );
     expect(pauseConversationMock).not.toHaveBeenCalled();

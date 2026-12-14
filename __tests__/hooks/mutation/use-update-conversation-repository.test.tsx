@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useUpdateConversationRepository } from "#/hooks/mutation/use-update-conversation-repository";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 
 // Mock the AgentServerConversationService
@@ -26,6 +27,7 @@ vi.mock("react-i18next", () => ({
 vi.mock("#/utils/custom-toast-handlers", () => ({
   displaySuccessToast: vi.fn(),
   displayErrorToast: vi.fn(),
+  displayApiErrorToast: vi.fn(),
 }));
 
 const createWrapper = (queryClient?: QueryClient) => {
@@ -179,6 +181,10 @@ describe("useUpdateConversationRepository", () => {
     await waitFor(() => {
       expect(result.current.isError).toBe(true);
     });
+    expect(displayApiErrorToast).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      "CONVERSATION$FAILED_TO_UPDATE_REPOSITORY",
+    );
   });
 
   it("optimistically updates the cached conversation under the prefix-extended key used by useUserConversation", async () => {

@@ -6,9 +6,10 @@ import { setConversationState } from "#/utils/conversation-local-storage";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 import {
-  displayErrorToast,
+  displayApiErrorToast,
   displaySuccessToastWithLink,
 } from "#/utils/custom-toast-handlers";
+import { hasApiErrorResponse } from "#/utils/api-error-message";
 
 /** The app-relative path of a conversation's route. */
 const conversationPath = (conversationId: string) =>
@@ -98,6 +99,8 @@ export const useForkConversation = (sourceConversationId: string) => {
   const { navigate, getCurrentPath, currentPath } = useNavigation();
 
   return useMutation({
+    // This hook toasts the server's reason itself; skip the global toast.
+    meta: { disableToast: true },
     mutationKey: forkConversationMutationKey(sourceConversationId),
     mutationFn: async ({
       eventId,
@@ -109,8 +112,8 @@ export const useForkConversation = (sourceConversationId: string) => {
         // Branch action is already gated on a conversation, so this only guards
         // a stale render; fail fast rather than registering a fork under the
         // shared `["fork-conversation", ""]` key, which every id-less view would
-        // then match. `onError` forwards the message straight to the toast, so
-        // it has to be translated copy, not an English literal.
+        // then match. `onError` shows this message as the toast, so it has to
+        // be translated copy, not an English literal.
         throw new Error(i18n.t(I18nKey.CONVERSATION$BRANCH_MISSING_SOURCE));
       }
       let fromEventId = eventId;
@@ -182,7 +185,15 @@ export const useForkConversation = (sourceConversationId: string) => {
         );
       }
     },
+    // Toast here, not in the app query client's global handler, so a host's
+    // own QueryClient shows the failure too. The server's `detail` wins; the
+    // shared client's raw `HTTP request failed (…)` text is never shown.
     onError: (error) =>
-      displayErrorToast(error instanceof Error ? error.message : null),
+      displayApiErrorToast(
+        error,
+        error instanceof Error && !hasApiErrorResponse(error)
+          ? error.message
+          : i18n.t(I18nKey.ERROR$GENERIC),
+      ),
   });
 };
