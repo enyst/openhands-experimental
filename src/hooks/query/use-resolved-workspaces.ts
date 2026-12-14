@@ -97,14 +97,15 @@ export function useResolvedWorkspaces(): UseResolvedWorkspacesResult {
   }, [storedParents, workspacesUnsupported, workspaceRoot]);
 
   const parentQueries = useQueries({
-    queries: workspacesUnsupported
-      ? []
-      : workspaceParents.map((parent) => ({
-          queryKey: ["file", "search_subdirs", parent.path],
-          queryFn: () => searchAllSubdirectories(parent.path),
-          retry: false,
-          meta: { disableToast: true },
-        })),
+    queries:
+      workspacesUnsupported || isReadMember
+        ? []
+        : workspaceParents.map((parent) => ({
+            queryKey: ["file", "search_subdirs", parent.path],
+            queryFn: () => searchAllSubdirectories(parent.path),
+            retry: false,
+            meta: { disableToast: true },
+          })),
   });
 
   const isLoading = isLoadingList || parentQueries.some((q) => q.isLoading);

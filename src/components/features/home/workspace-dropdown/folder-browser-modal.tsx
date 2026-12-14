@@ -132,11 +132,18 @@ export function FolderBrowserModal({
   const [currentPath, setCurrentPath] = useState<string | null>(null);
   const active = useActiveBackend();
 
-  const { data: homeData } = useHomeDirectory();
+  const { data: homeData, refetch: refetchHome } = useHomeDirectory();
+  // The workspace root appears with the first conversation, so ask again on
+  // every open before choosing where to start.
+  const [homeRefreshed, setHomeRefreshed] = useState(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    refetchHome().finally(() => setHomeRefreshed(true));
+  }, [isOpen, refetchHome]);
 
   // Initialize / reset to home each time the modal is opened
   useEffect(() => {
-    if (isOpen && homeData?.home && currentPath === null) {
+    if (isOpen && homeRefreshed && homeData?.home && currentPath === null) {
       setCurrentPath(
         homeData.workspace_root ??
           (shouldDefaultToProjectsPath(homeData)
@@ -146,8 +153,9 @@ export function FolderBrowserModal({
     }
     if (!isOpen) {
       setCurrentPath(null);
+      setHomeRefreshed(false);
     }
-  }, [isOpen, homeData?.home, currentPath]);
+  }, [isOpen, homeRefreshed, homeData?.home, currentPath]);
 
   // A backend switch invalidates the previous path — clear it so the
   // open/close effect can re-seed from the new backend's homeData.home.
