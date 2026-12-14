@@ -220,7 +220,7 @@ export async function openGuardedAgent(target) {
  * front keeps the pages closed, as it does an agent-server that takes no
  * credential. HTML it cannot read (encoded) stays closed too.
  */
-export function refuseKeyedPage(proxyRes, _req, res) {
+function refuseKeyedPage(proxyRes, _req, res) {
   const status = proxyRes.statusCode ?? 502;
   const headers = { ...proxyRes.headers };
   if (!/\btext\/html\b/i.test(headers["content-type"] ?? "")) {
