@@ -245,7 +245,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F13 | [Agent profiles](F13-agent-profiles.md) | OpenHands and ACP profiles, editor, name rules, active profile, MCP and secret scoping | `/settings/agents` | fresh run; LLM | 27 |
 | F14 | [Secrets](F14-secrets.md) | list, add, edit, rename, delete, agent access | `/settings/secrets` | LLM for agent access | 14 |
 | F15 | [Condenser, agent context and verification](F15-agent-behavior-settings.md) | condenser fields, agent context, confirmation mode and critic, their effect on runs | `/settings/condenser`, `/agent-context`, `/verification`, `/runtime` | LLM for the effects | 25 |
-| F16 | [Application settings](F16-application-settings.md) | language, theme, analytics, sound, checklist, title model, voice input, git identity | `/settings/app` | LLM for title and git checks | 23 |
+| F16 | [Application settings](F16-application-settings.md) | language, theme, analytics, sound, checklist, quiet conversation view, title model, voice input, git identity | `/settings/app` | LLM for title and git checks | 24 |
 | F17 | [Customize hub and MCP servers](F17-mcp-servers.md) | catalog, install, test, edit, delete, custom servers, agent use | **Customize**, `/mcp` | `uvx`/`npx`; LLM | 34 |
 | F18 | [Skills catalog](F18-skills.md) | facets, search, enable/disable, add skill, Use skill, personal and project skills | `/skills` | `fixture skill`; LLM | 23 |
 | F19 | [Plugins and plugin launch](F19-plugins.md) | catalog, install, update, uninstall, enable, launch deep links, automation install links | `/plugins`, `/launch` | LLM | 31 |
@@ -264,8 +264,9 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F32 | [Projects (default view)](F32-projects.md) | flag gate, projects in the sidebar, New project with a server-started coordinator, board grouped by what needs you, Resolve/Reopen, membership, files (preview, download, delete), attach to a message, badge and compact headers | rail Projects (New project), sidebar Projects section and its +, `/projects/<id>`, project badge | `projects` experimental flag; Agent Server with #6602 (73513fdee+); real LLM for coordinator branches | 16 |
 | F33 | [Member sign-in](F33-member-sign-in.md) | the front as the only way in, host sign-in page and gate, seeded and refused sign-in, keyless members (no key field in Edit backend), readers skip setup, readers land on the latest conversation, agent-server token swap, agent-server write log, origin rule, member sockets, refusal screen, keyring-only secrets, invite redemption, guest, sign-out and sessions, access tokens, write guard, automation role gate | any page with `OH_CANVAS_AUTH=members`; `/auth/sign-in`; invite links | `fixtures/sign-in-standin.mjs` (GitHub/Google stand-in, run keyring, agent-server trust); real providers blocked | 23 |
 | F34 | [Members](F34-members.md) | member list, access changes, last write member, disable/enable, Guest on/off, sign out everywhere, GitHub and Google invites, pending invites, read and guest views, session lost elsewhere, key-only Canvas | Settings → **Members**, command menu, `/settings/members` | F33's stand-in run; signed-in member | 15 |
+| F35 | [Conversation inbox](F35-inbox.md) | attention groups, counts, manual resolve and reopen | Sidebar conversation list, including phone drawer | paired inbox-capable server | 2 |
 
-34 families, 989 sub-features. `control-openhands map ids` lists every ID with its file.
+35 families, 992 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 
