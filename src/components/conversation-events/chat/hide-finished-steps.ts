@@ -37,10 +37,10 @@ interface HideFinishedStepsOptions {
  * message that ended the turn remain; the steps and notes between them are
  * not shown.
  *
- * A turn ends at its last agent reply, `finish` or question card. A turn with
- * no such row (it stopped on an error, or waits for an approval) and the turn
- * the agent is still working on stay as they are, so the user sees what it is
- * doing and why it stopped. Question cards and rows `keep` names stay too.
+ * A turn is finished when its last row is an agent reply, `finish` or
+ * question card. A turn that goes on past its last reply (a step waits for
+ * approval, or an error stopped it) and the turn the agent is still working on
+ * stay whole, so the user sees what it is doing and why it stopped. Question cards and rows `keep` names stay too.
  */
 export const hideFinishedSteps = (
   items: RenderedItem[],
@@ -60,7 +60,10 @@ export const hideFinishedSteps = (
     while (lastIndex >= 0 && !endsTurn(body[lastIndex])) lastIndex -= 1;
 
     result.push(items[turnStart]);
-    if (lastIndex < 0 || (turnEnd === items.length && running)) {
+    // Rows after the last reply mean the turn did not end on it: a step
+    // waits for approval, or an error stopped it. Such a turn stays whole.
+    const endedOnReply = lastIndex >= 0 && lastIndex === body.length - 1;
+    if (!endedOnReply || (turnEnd === items.length && running)) {
       result.push(...body);
     } else {
       result.push(

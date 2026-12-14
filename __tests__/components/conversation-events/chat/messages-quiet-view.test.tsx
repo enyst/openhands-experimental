@@ -183,6 +183,22 @@ describe("Messages: quiet view", () => {
     expect(stepsShown()).toBe(false);
   });
 
+  it("keeps the whole turn while a step waits for approval after a progress note", () => {
+    agent.state = AgentState.AWAITING_USER_CONFIRMATION;
+    // The second step is still an action: the user has not approved it yet.
+    const ui = [...finishedTurn.ui.slice(0, 3), a2];
+    const all = finishedTurn.all.slice(0, 5);
+    const full = renderChat(ui, all);
+    const fullText = document.body.textContent;
+    full.unmount();
+
+    writeQuietView(true);
+    renderChat(ui, all);
+
+    expect(fullText).toContain("Looking around first.");
+    expect(document.body.textContent).toBe(fullText);
+  });
+
   it("follows the setting when it changes", () => {
     renderChat(finishedTurn.ui, finishedTurn.all);
     expect(stepsShown()).toBe(true);

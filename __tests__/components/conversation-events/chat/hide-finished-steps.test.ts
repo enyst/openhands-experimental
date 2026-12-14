@@ -68,8 +68,11 @@ describe("hideFinishedSteps", () => {
     ]);
   });
 
-  it("leaves a turn that stopped on an error as it is", () => {
-    const items = [user("u1"), steps("s1"), error("e1")];
+  it.each([
+    ["stopped on an error", error("e1")],
+    ["waits for approval of a step", steps("pending")],
+  ])("leaves a turn that goes on past a progress note whole: %s", (_, last) => {
+    const items = [user("u1"), steps("s1"), reply("note"), last];
 
     expect(hideFinishedSteps(items, { running: false })).toEqual(items);
   });
