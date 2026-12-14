@@ -2,6 +2,7 @@ import React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "@openhands/typescript-client";
 
 import { useWorkspaceFileContent } from "#/hooks/query/use-workspace-file-content";
 import { useWorkspaceMutationCounter } from "#/stores/use-workspace-mutation-counter";
@@ -274,6 +275,28 @@ describe("useWorkspaceFileContent", () => {
       setTimeout(resolve, 10);
     });
 
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("says why when the workspace session could not be opened", async () => {
+    useWorkspaceSessionMock.mockReturnValue({
+      data: null,
+      isLoading: false,
+      isError: true,
+      error: new HttpError(401, "Unauthorized", {
+        detail: "Missing or invalid credential",
+      }),
+    });
+
+    const { result } = renderHook(
+      () => useWorkspaceFileContent("docs/readme.md"),
+      { wrapper: makeWrapper() },
+    );
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error?.message).toBe(
+      "Could not open the workspace: Missing or invalid credential",
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

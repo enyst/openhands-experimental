@@ -115,4 +115,53 @@ describe("assistant chat Markdown path linking", () => {
       screen.queryByTestId("markdown-file-path-link"),
     ).not.toBeInTheDocument();
   });
+
+  it("opens the Files drawer for a Markdown link to an existing file", async () => {
+    const user = userEvent.setup();
+
+    renderAgentMessage("I created [the notes](./test.md).");
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("markdown-file-path-link"));
+
+    expect(openWorkspaceFile).toHaveBeenCalledWith("test.md", "conv-1");
+  });
+
+  it.each([
+    ["report%20draft.md", "report draft.md"],
+    ["<report draft.md>", "report draft.md"],
+    ["assets/chart.png", "assets/chart.png"],
+    ["LICENSE", "LICENSE"],
+  ])("opens a linked file the Files list has: %s", async (href, path) => {
+    const user = userEvent.setup();
+
+    renderAgentMessage(`See [it](${href}).`, [
+      "report draft.md",
+      "assets/chart.png",
+      "LICENSE",
+    ]);
+
+    await user.click(screen.getByTestId("markdown-file-path-link"));
+
+    expect(openWorkspaceFile).toHaveBeenCalledWith(path, "conv-1");
+  });
+
+  it("shows a Markdown link to a file it cannot find as plain text", () => {
+    renderAgentMessage("I created [notes.md](notes.md).", []);
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("markdown-file-path-link"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("notes.md")).toHaveAttribute("title", "notes.md");
+  });
+
+  it("keeps web links as links", () => {
+    renderAgentMessage("See [the docs](https://example.com/test.md).");
+
+    expect(screen.getByRole("link", { name: "the docs" })).toHaveAttribute(
+      "href",
+      "https://example.com/test.md",
+    );
+  });
 });

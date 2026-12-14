@@ -64,9 +64,20 @@ function getPlainText(children: React.ReactNode): string | null {
  * Only link paths that currently exist in the conversation workspace.
  * workingDir comes from ConversationService — same source as navigate_to_file.
  */
-function useExistingWorkspacePath(candidate: string): string | null {
+function useExistingWorkspacePath(
+  candidate: string,
+  { explicitLink = false } = {},
+): string | null {
   const files = useContext(WorkspaceFilesForChatContext);
-  if (!files?.length || !looksLikeWorkspaceFilePath(candidate)) return null;
+  // A link's destination is meant as a path; only bare text needs the
+  // looks-like-a-file guess (which rejects spaces and extension-less names).
+  if (
+    !files?.length ||
+    !candidate ||
+    (!explicitLink && !looksLikeWorkspaceFilePath(candidate))
+  ) {
+    return null;
+  }
 
   const workingDir =
     ConversationService.getCurrentConversation()?.workspace?.working_dir;
@@ -151,11 +162,52 @@ export function ChatStrong(props: StrongProps) {
   return <strong>{children}</strong>;
 }
 
-/** Marks descendants so nested path tokens are not turned into a button. */
+/**
+ * A link without a scheme (`notes.md`, `./src/a.ts`, `/workspace/x.md`):
+ * agents write these for files they made. As an href it would resolve
+ * against the conversation's own URL and open the file name as a
+ * conversation, so it is read as a workspace path instead.
+ */
+function workspaceLinkPath(href: string | undefined): string | null {
+  if (
+    !href ||
+    href.startsWith("#") ||
+    /^([a-z][a-z\d+.-]*:|\/\/)/i.test(href)
+  ) {
+    return null;
+  }
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
+}
+
+/**
+ * Marks descendants so nested path tokens are not turned into a button.
+ * A link to an existing workspace file opens it in the Files drawer, like
+ * a path in backticks; any other scheme-less link reads as its text.
+ */
 export function ChatAnchor(props: AnchorProps) {
+  const linkPath = workspaceLinkPath(props.href);
+  const existingPath = useExistingWorkspacePath(linkPath ?? "", {
+    explicitLink: true,
+  });
+  let link: React.ReactNode;
+  if (existingPath) {
+    link = (
+      <ChatMarkdownPathLink path={existingPath}>
+        {props.children}
+      </ChatMarkdownPathLink>
+    );
+  } else if (linkPath !== null) {
+    link = <span title={linkPath}>{props.children}</span>;
+  } else {
+    link = defaultAnchor(props);
+  }
   return (
     <InMarkdownLinkContext.Provider value>
-      {defaultAnchor(props)}
+      {link}
     </InMarkdownLinkContext.Provider>
   );
 }
