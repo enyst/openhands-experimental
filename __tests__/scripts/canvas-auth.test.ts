@@ -1561,13 +1561,32 @@ describe("the launcher's one-time sign-in link", () => {
     expect(await again.text()).toContain("used or has expired");
   });
 
+  it("is not a session cookie, and a new link ends the older one", async () => {
+    const host = await startHost();
+    const store = openMemberStore({ dir: host.stateDir });
+    const older = store.createLocalLink();
+    const link = store.createLocalLink();
+    store.close();
+
+    const asCookie = await fetch(`${host.origin}/auth/me`, {
+      headers: { Cookie: `oh_session=${link}` },
+    });
+    expect(asCookie.status).toBe(401);
+    expect((await browser(host).get(`/auth/local?link=${older}`)).status).toBe(
+      401,
+    );
+    expect((await browser(host).get(`/auth/local?link=${link}`)).status).toBe(
+      302,
+    );
+  });
+
   it("refuses an expired link, a disabled member and a public origin", async () => {
     let t = Date.UTC(2026, 11, 14);
     const dir = mkdtempSync(join(tmpdir(), "canvas-auth-store-"));
     const store = openMemberStore({ dir, now: () => t });
     store.addFirstMember(String(ENGEL.id));
     const old = store.createLocalLink();
-    t += 25 * 60 * 60 * 1000;
+    t += 16 * 60 * 1000;
     expect(store.redeemLocalLink(old)).toBeNull();
     const fresh = store.createLocalLink();
     store.updateMember("local", { role: "write", status: "disabled" });

@@ -1717,8 +1717,7 @@ async function main(options = {}) {
 
   // Fail fast on an obviously bad OH_AGENT_SERVER_LOCAL_PATH so we don't waste
   // time allocating ports / generating keys / launching uvx with a path that
-  // would only produce a cryptic build error. Mirrors dev-safe.mjs and
-  // dev-extra-backend.mjs.
+  // would only produce a cryptic build error.
   if (!args.frontendOnly && process.env.OH_AGENT_SERVER_LOCAL_PATH) {
     try {
       validateLocalAgentServerPath(process.env.OH_AGENT_SERVER_LOCAL_PATH);

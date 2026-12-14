@@ -100,9 +100,8 @@ control-openhands stop                         # stops only this run; evidence s
   turns it on; where the editor is bundled (before #17660, or since #18048), it
   is always included and `--vscode` changes nothing.
 - **Launch variants** that a launcher flag or a deployment sets, not the
-  operator's shell: `--mars-web` starts the launcher with `MARS_WEB=1` (the
-  ingress hosts the Managed Agents bridge, `/mars/*`, and Add Backend offers
-  Providers; doctor checks `/mars/health`). Server settings with no flag, such
+  operator's shell. (`--mars-web` is gone here: launcher stacks host no
+  Managed Agents bridge, enyst/openhands-experimental#50.) Server settings with no flag, such
   as `DO_OAUTH_CLIENT_ID` for the browser **Sign in with DigitalOcean**
   ([F25](references/feature-map/F25-backends-and-cloud.md)), go in the run's
   `private/launcher-env.json` followed by `restart`, as the DigitalOcean

@@ -231,13 +231,6 @@ client, then Canvas consumption of the client type. See the
 
 ## Alternative development workflows
 
-### Multiple local backends (shared persistence)
-
-To run a second standalone agent-server alongside `npm run dev` while sharing
-its conversation history and encrypted secrets, you can use the
-`npm run dev:extra-backend` helper. It launches an extra server on `:18002` that
-reuses the bundled instance's state dir.
-
 ### Frontend against an existing backend
 
 Use this only if you intentionally started `agent-server` yourself or want the frontend to talk to another backend:
@@ -248,7 +241,7 @@ npm run dev:frontend
 
 The frontend-only workflow expects the backend at `127.0.0.1:8000` by default.
 
-If you set `LOCAL_BACKEND_API_KEY`, it is used as the API key for the agent-server (mapped internally to `OH_SESSION_API_KEYS_0`). The launcher auto-generates and persists a key when `LOCAL_BACKEND_API_KEY` is not set.
+There is no shared key: a backend you started yourself needs its own key, typed in Add Backend.
 
 ### Mock mode
 
@@ -450,7 +443,7 @@ You can create a `.env` file in the project directory with these variables based
 | --------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
 | `VITE_BACKEND_BASE_URL`     | Full base URL for the agent server used by direct browser requests                        | current browser origin |
 | `VITE_BACKEND_HOST`         | Backend host used by the Vite dev proxy                                                   | `127.0.0.1:8000`       |
-| `VITE_SESSION_API_KEY`      | (Internal) Session API key injected by the launcher — set `LOCAL_BACKEND_API_KEY` instead | -                      |
+| `VITE_SESSION_API_KEY`      | `vite dev` only: a key for an agent server you started yourself (builds refuse it)        | -                      |
 | `VITE_WORKING_DIR`          | Workspace path sent when starting new conversations                                       | `workspace/project`    |
 | `VITE_ENABLE_BROWSER_TOOLS` | Set to `false` to start the agent-server with the browser tool set off                    | `true`                 |
 | `VITE_BASE_PATH`            | Build/serve the SPA under a subpath such as `/canvas`                                     | `/`                    |

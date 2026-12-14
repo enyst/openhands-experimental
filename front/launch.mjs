@@ -50,14 +50,14 @@ export function agentServerTrust(env, { host, port }) {
 
 /**
  * A one-time link that signs this computer's own write member in, for a
- * front on loopback; null for a public one (it has providers instead).
+ * front on loopback; null otherwise (a public front has providers instead).
  *
  * @param {Record<string, string | undefined>} env The front's environment
  * @param {{ host: string, port: number }} bind Where the front listens
  */
 export function localSignInLink(env, { host, port }) {
-  const { publicOrigin, secure } = resolveAuthConfig({ env, host, port });
-  if (secure) return null;
+  const { publicOrigin, localLink } = resolveAuthConfig({ env, host, port });
+  if (!localLink) return null;
   const store = openMemberStore({ dir: authStateDir(env) });
   try {
     return `${publicOrigin}/auth/local?link=${store.createLocalLink()}`;

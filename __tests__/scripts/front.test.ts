@@ -275,6 +275,13 @@ describe("what a launcher gives the agent-server and the person", () => {
         bind,
       ),
     ).toBeNull();
+    // A LAN bind gets no link, even with a loopback public URL.
+    expect(
+      localSignInLink(
+        { ...e, OH_CANVAS_PUBLIC_URL: "http://127.0.0.1:18990" },
+        { host: "0.0.0.0", port: 18990 },
+      ),
+    ).toBeNull();
   });
 });
 

@@ -209,6 +209,11 @@ export function resolveAuthConfig({
   return {
     publicOrigin,
     secure: publicOrigin.startsWith("https://"),
+    // The launcher's one-time link (GET /auth/local) is for this machine
+    // only: a front bound to loopback whose public origin is loopback too.
+    localLink:
+      isLoopbackBind(host) &&
+      isLoopbackHostname(new URL(publicOrigin).hostname),
     firstMemberId: firstMember?.[1],
     audiences,
     stateDir,
@@ -877,7 +882,7 @@ export function createCanvasAuth({
 
     // A launcher's one-time link signs this computer's own member in. Only
     // a Canvas on loopback (http) takes it; a public one has providers.
-    if (p === `${AUTH_PREFIX}/local` && isGet && !config.secure) {
+    if (p === `${AUTH_PREFIX}/local` && isGet && config.localLink) {
       const session = store.redeemLocalLink(url.searchParams.get("link"), {
         userAgent: req.headers["user-agent"],
         ip: clientIp(req),

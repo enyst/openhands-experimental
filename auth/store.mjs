@@ -31,6 +31,8 @@ export const SESSION_ABSOLUTE_MS = 90 * DAY_MS;
 /** A guest session lasts one day and is never renewed. */
 export const GUEST_SESSION_MS = 1 * DAY_MS;
 export const INVITE_TTL_MS = 7 * DAY_MS;
+/** How long the launcher's one-time sign-in link stays good. */
+export const LOCAL_LINK_MS = 15 * 60 * 1000;
 /** How often a session in use writes its new expiry and last-seen time. */
 const TOUCH_INTERVAL_MS = 60 * 1000;
 
@@ -578,6 +580,9 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       if (session?.revoked_at !== null || session.expires_at <= t) {
         return null;
       }
+      // An unspent local sign-in link is not a session: only
+      // redeemLocalLink may spend it.
+      if (session.member_id === LOCAL_ID && !session.sliding) return null;
       const member = getMemberRow(session.member_id);
       if (
         member?.status !== "active" ||
@@ -657,7 +662,8 @@ export function openMemberStore({ dir, file, now = Date.now }) {
      * provider before anyone sets one up, so its launcher prints this link
      * (as Jupyter prints its token). Makes the `local` write member once;
      * the link is an unspent session of it that `redeemLocalLink` swaps for
-     * a browser session. Disabling the member ends its links too.
+     * a browser session. It lasts 15 minutes, and a new link ends older ones.
+     * Disabling the member ends its links too.
      */
     createLocalLink() {
       const t = now();
@@ -665,6 +671,11 @@ export function openMemberStore({ dir, file, now = Date.now }) {
         `INSERT OR IGNORE INTO members (id, display_name, role, status, created_at, updated_at)
          VALUES (?, 'This computer', 'write', 'active', ?, ?)`,
       ).run(LOCAL_ID, t, t);
+      // A new link ends every earlier one that was not used.
+      q(
+        `UPDATE sessions SET revoked_at = ? WHERE member_id = ? AND sliding = 0
+         AND revoked_at IS NULL`,
+      ).run(t, LOCAL_ID);
       const secret = newSecret();
       q(
         `INSERT INTO sessions (id, secret_hash, member_id, generation, created_at, last_seen,
@@ -675,8 +686,8 @@ export function openMemberStore({ dir, file, now = Date.now }) {
         sha256(secret),
         t,
         t,
-        t + DAY_MS,
-        t + DAY_MS,
+        t + LOCAL_LINK_MS,
+        t + LOCAL_LINK_MS,
         LOCAL_ID,
       );
       return secret;

@@ -842,9 +842,13 @@ async function cmdLaunch({ flags }) {
   if (flags["automation-version"])
     env.OH_AUTOMATION_VERSION = flags["automation-version"];
   if (flags.vscode) env.OH_CANVAS_ENABLE_VSCODE = "true";
-  // The ingress hosts the DigitalOcean Managed Agents web bridge (/mars/*)
-  // only with exactly MARS_WEB=1 (OpenHands/OpenHands#18783).
-  if (flags["mars-web"]) env.MARS_WEB = "1";
+  // Launcher stacks host no DigitalOcean web bridge here: the front replaced
+  // the ingress that hosted it (enyst/openhands-experimental#50).
+  if (flags["mars-web"])
+    throw new CliError(
+      "--mars-web is not available: launcher stacks host no DigitalOcean web bridge in this fork.",
+      { code: 2 },
+    );
   // Only PASS_ENV and the flags above reach the launcher, so a version pin
   // exported in the caller's shell would be dropped without a word.
   const ignoredEnv = Object.keys(process.env).filter(
@@ -1625,14 +1629,6 @@ async function cmdDoctor({ flags }) {
         automation.status === 404,
         `status=${automation.status}`,
       );
-      if (run.overrides?.MARS_WEB === "1") {
-        const mars = await http(run, "GET", "/mars/health", { auth: false });
-        add(
-          "Managed Agents web bridge mounted (--mars-web)",
-          mars.status === 200 && mars.json?.ok === true,
-          `GET /mars/health status=${mars.status} ${mars.text.slice(0, 80)}`,
-        );
-      }
     } catch (error) {
       add("HTTP checks", false, String(error.message));
     }
@@ -5220,7 +5216,7 @@ Examples:
   launch: `control-openhands launch [--new] [--print-run] [--port N | --port-from N] [--build auto|always|never] [--min-free-mb 2000]
                          [--no-browser] [--timeout SEC] [--sdk-path DIR | --sdk-ref REF | --sdk-version V]
                          [--automation-path DIR | --automation-ref REF | --automation-version V] [--run-id ID] [--vscode]
-                         [--mars-web] [--lock-to-cloud URL]
+                         [--lock-to-cloud URL]
 
 Builds the checkout when build/verify-revision.txt does not match HEAD, then
 starts bin/agent-canvas.mjs with a private HOME, state dir and encryption key
@@ -5232,9 +5228,6 @@ ports, only when the checkout's launcher serves VS Code. Where that is opt-in
 is bundled (before #17660, or since #18048), it is always reserved and --vscode
 changes nothing. Waits for the sign-in page and authenticated settings, then
 starts the browser daemon. No automation runs.
---mars-web starts the launcher with MARS_WEB=1, so the run's ingress hosts the
-DigitalOcean Managed Agents web bridge (/mars/*) and Add Backend offers the
-Providers tab; doctor checks /mars/health.
 --lock-to-cloud URL also serves this build locked to that OpenHands Cloud host
 (scripts/static-server.mjs --lock-to-cloud; bin/agent-canvas.mjs has no such
 option) on P+4, listed as ports.lockedCloud and lockedCloud.url. The locked page
@@ -5271,7 +5264,6 @@ CONTROL_OPENHANDS_IGNORE_HTTPS_ERRORS=1 (sandboxes with leaf-only interception; 
 Examples:
   control-openhands launch
   control-openhands launch --sdk-path ../software-agent-sdk --build always
-  control-openhands launch --new --mars-web
   control-openhands launch --new --lock-to-cloud https://app.all-hands.dev
 `,
   doctor: `control-openhands doctor [--skip-ui]

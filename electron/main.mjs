@@ -687,7 +687,6 @@ async function startStack() {
     staticMode: true,
     staticDir: buildDir,
     mode: "agent-canvas",
-    isPublic: false,
     skipNpmCheck: true,
     agentServerReadyTimeoutMs: 10 * 60_000,
     onServiceLog: handleServiceLog,

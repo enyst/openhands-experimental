@@ -133,22 +133,6 @@ describe("every launcher that advertises the prefix also serves it", () => {
     expect(routeArgUses).toHaveLength(2);
   });
 
-  it("dev-extra-backend stays out of prefix-mode", () => {
-    // Its browser origin belongs to a different stack, so a prefix there either
-    // does not resolve or resolves to the bundled stack's editor — handing back
-    // another container's workspace. No global prefix can disambiguate them.
-    //
-    // Opting out is not by itself what hides the control: this launcher still
-    // starts the editor, so its /api/vscode/status reports it available. What
-    // hides it is that with no prefix configured, agent-server appends nothing
-    // to the origin and the URL comes back as the canvas root — which
-    // `isVSCodeUrlServedByOrigin` rejects. That behaviour is asserted in
-    // __tests__/hooks/use-unified-vscode-url.test.tsx; this only pins the
-    // launcher's half.
-    const source = readScript("dev-extra-backend.mjs");
-    expect(optsIntoPrefixMode(source)).toBe(false);
-  });
-
   it("advertises the prefix on the servers that inject into the document", () => {
     // Only the static server rewrites index.html, so only it can tell the
     // frontend what this origin serves; the ingress in front of it routes the

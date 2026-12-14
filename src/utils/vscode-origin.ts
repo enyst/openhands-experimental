@@ -14,7 +14,7 @@
  *     deliberately without the editor route, because the editor's connection
  *     token is the session API key (OpenHands/software-agent-sdk#4317) and that
  *     origin exists to test the *unauthenticated* case.
- *   - **Extra backends** (`scripts/dev-extra-backend.mjs`): a second
+ *   - **Extra backends**: a second
  *     agent-server registered from a browser whose origin belongs to another
  *     stack. That origin's editor route, if any, points at the *bundled*
  *     stack's editor — a different container's workspace.
