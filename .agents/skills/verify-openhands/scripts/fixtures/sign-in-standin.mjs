@@ -66,6 +66,18 @@
  * agent-server that accepts tokens (enyst/openhands-agent-server, e.g.
  * `control-openhands launch --new --sdk-path <checkout>`).
  *
+ * People sign in, agents use keys. With member sign-in there is no shared
+ * key, so the harness itself is an agent with a key:
+ *
+ *   node .../sign-in-standin.mjs key --run "$OH_VERIFY_RUN" <write|read>
+ *
+ * signs qa-writer in on the second device, makes an agent key with that
+ * role on the Members page's route (POST /auth/keys, name `verify harness
+ * (<role>)`) and keeps it in the run's private folder (`agent-key-<role>`).
+ * `control-openhands` then sends the write key wherever it sent the run's
+ * session key (API calls, doctor); the stand-in's stop deletes both files.
+ * The secret is never printed.
+ *
  * `<run>/private/sign-in-standin/` holds standin.json (port, PID, deadline,
  * previous env, keyring) and the second-device cookies. Stop with SIGTERM;
  * every value the fixture or `trust` put into the launcher environment is
@@ -78,6 +90,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -386,6 +399,34 @@ async function me(options, person) {
   );
 }
 
+export const agentKeyFile = (run, role) =>
+  join(run, "private", "sign-in-standin", `agent-key-${role}`);
+
+/** Make an agent key as qa-writer and keep it for the harness. */
+async function makeAgentKey(options, role) {
+  if (!["write", "read"].includes(role))
+    throw new Error("key needs a role: write or read");
+  if (!existsSync(cookieFile(options.run, "qa-writer")))
+    await session(options, "qa-writer");
+  const { cookie } = readJson(cookieFile(options.run, "qa-writer"));
+  const base = runBase(options.run);
+  const res = await fetch(`${base}/auth/keys`, {
+    method: "POST",
+    headers: {
+      Cookie: cookie,
+      "Content-Type": "application/json",
+      "X-OH-Auth": "1",
+      Origin: base,
+    },
+    body: JSON.stringify({ name: `verify harness (${role})`, role }),
+  });
+  if (res.status !== 201)
+    throw new Error(`POST /auth/keys answered ${res.status}`);
+  const { key, secret } = await res.json();
+  writeFileSync(agentKeyFile(options.run, role), secret, { mode: 0o600 });
+  console.log(JSON.stringify({ ok: true, role, id: key.id, name: key.name }));
+}
+
 /**
  * Make the run's agent-server trust the host's member tokens: put the key
  * the host publishes now into the launcher environment.
@@ -501,6 +542,9 @@ async function serve(options) {
       applyEnv(current, toRestore);
       writePrivate(envFile, current);
     }
+    // The harness's agent keys are for this sign-in run only.
+    for (const role of ["write", "read"])
+      rmSync(agentKeyFile(options.run, role), { force: true });
     // A shared keyring gets back what it had: nothing (see sessionKeyring).
     for (const account of keyring?.stored ?? []) {
       try {
@@ -571,6 +615,7 @@ async function main() {
   const options = readOptions();
   const [command, person] = options.positionals;
   if (command === "trust") return trust(options);
+  if (command === "key") return makeAgentKey(options, person);
   const commands = { as: choose, session, me };
   if (command in commands) {
     if (!person) throw new Error(`${command} needs a person`);

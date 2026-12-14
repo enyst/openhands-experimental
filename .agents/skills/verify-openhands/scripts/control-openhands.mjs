@@ -211,6 +211,23 @@ function sessionKey(run) {
   return readFileSync(join(run.dir, "private", "session-key"), "utf8").trim();
 }
 
+/**
+ * The credential API calls carry: with member sign-in there is no shared key,
+ * so the harness uses the write agent key the sign-in stand-in made
+ * (`sign-in-standin.mjs key write`); otherwise the run's session key.
+ */
+function apiKey(run) {
+  const agentKey = join(
+    run.dir,
+    "private",
+    "sign-in-standin",
+    "agent-key-write",
+  );
+  return existsSync(agentKey)
+    ? readFileSync(agentKey, "utf8").trim()
+    : sessionKey(run);
+}
+
 function git(args, cwd = repoRoot) {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
@@ -334,7 +351,7 @@ async function http(
     redirect: "manual",
     signal: AbortSignal.timeout(timeout),
     headers: {
-      ...(auth ? { "X-Session-API-Key": sessionKey(run) } : {}),
+      ...(auth ? { "X-Session-API-Key": apiKey(run) } : {}),
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...headers,
     },
@@ -992,7 +1009,9 @@ function spawnLauncher(run) {
     readFileSync(join(priv, "launcher-env.json"), "utf8"),
   );
   const env = launcherEnvFor(saved, process.env, PASS_ENV);
-  env.LOCAL_BACKEND_API_KEY = readFileSync(join(priv, "session-key"), "utf8");
+  // Member sign-in uses no shared key; agents use keys (sign-in stand-in `key`).
+  if (saved.OH_CANVAS_AUTH !== "members")
+    env.LOCAL_BACKEND_API_KEY = readFileSync(join(priv, "session-key"), "utf8");
   env.OH_SECRET_KEY = readFileSync(join(priv, "encryption-key"), "utf8");
   if (saved.TMUX_TMPDIR) env.TMUX_TMPDIR = tmuxDirFor(run.dir);
   // A run launched before lanUrl needed it gets it on its next restart.
@@ -1488,8 +1507,13 @@ async function cmdDoctor({ flags }) {
       cmd.includes("agent-canvas.mjs"),
       cmd.slice(0, 120),
     );
+  // No automation with member sign-in until the queue package lands.
+  const members =
+    JSON.parse(
+      readFileSync(join(run.dir, "private", "launcher-env.json"), "utf8"),
+    ).OH_CANVAS_AUTH === "members";
   for (const [name, port] of Object.entries(run.ports)) {
-    if (name === "vscode") continue;
+    if (name === "vscode" || (members && name === "automation")) continue;
     const open = await portOpen(port);
     add(`port ${name}:${port} listening`, open, open ? "open" : "closed");
   }
@@ -1565,11 +1589,13 @@ async function cmdDoctor({ flags }) {
             : `server=${version} is below ${minimum}: every page shows the backend-compatibility gate instead of the app`,
           "warn",
         );
-      const automation = await http(run, "GET", "/api/automation/health");
+      const automation = members
+        ? null
+        : await http(run, "GET", "/api/automation/health");
       add(
-        "automation healthy",
-        automation.status === 200,
-        `status=${automation.status}`,
+        members ? "automation off (member sign-in)" : "automation healthy",
+        members || automation.status === 200,
+        members ? "not started" : `status=${automation.status}`,
       );
       if (run.overrides?.MARS_WEB === "1") {
         const mars = await http(run, "GET", "/mars/health", { auth: false });
