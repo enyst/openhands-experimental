@@ -32,6 +32,8 @@ Source: `src/routes/project.tsx`, `src/routes/project-tab.tsx`, `src/hooks/query
 - `F32.project-tab`: a member conversation's right panel has a **Project** tab first. **Files · N** groups the project's files into From agents and From you, each with its source and age; clicking one previews it in place, **Attach** adds it to the composer, and **Upload file** adds a file to the project (download and delete stay on the project page). **PRs** lists the pull requests the project's conversations opened, or `No pull requests yet. When a conversation in this project opens one, it shows here.` At phone width the tab is on the `/conversations/<id>/panel` page.
 - `F32.headers`: in the coordinator, the server's `[Update from …]`, `[Sent by …]`, `[Reply in …]`, `[Message from the user in …]` and `[Paused by the user: …]` header lines render as one compact line with a working mention; the user's own bracketed text is untouched.
 
+- `F32.archive`: confirming **Archive** in Edit project leaves the project visible as archived. Its coordinator conversation shows the archived notice. The archive action is available from the phone project page as well.
+
 ## How to get to it (user POV)
 
 - Turn on **Settings › Experimental › Projects**, or
@@ -205,6 +207,8 @@ Preconditions:
   `testid=project-message-header` with `data-kind=update_from` and a
   `testid=conversation-mention` that opens the worker; no raw
   `[Update from` text is shown.
+
+- **Archive a project (`F32.archive`).** Use a disposable project created by the entry recipe. On its board, click `testid=project-edit`, then `testid=edit-project-archive` and the Archive button in `testid=confirmation-modal`. The board shows `testid=archived-project-notice` and `GET /api/projects/<id>` reports an archive timestamp. Opening the coordinator also shows the archived notice. Repeat the action on a separate disposable project at phone width.
 
 ## Gotchas
 
