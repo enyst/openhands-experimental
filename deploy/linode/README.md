@@ -4,10 +4,10 @@ On Ubuntu, the owner signs in through Cloudflare Access. The tunnel reaches a pr
 
 ## Set up a host
 
-- Use the non-root `openhands` account, home `/var/lib/openhands` (0700), shell `/usr/sbin/nologin`. Install Bash, Git, tmux, the Node/npm versions in Canvas's `package.json`, uv and the operator-pinned Python. Get the hardened units, proxy configuration and verified SSH identity from private operator material.
-- Set up a private D-Bus session, Secret Service and `secret-tool` for the service user. Provision credentials from the operator's native store via protected stdin. Keep values out of commands, env files and logs. After reboot, re-establish the private bus and unlock the collection before starting credential-dependent processes. Check a lookup as the service user with output suppressed. A running daemon alone does not prove unlock. Canvas reads GitHub and Google client secrets from the native keyring at process start when member sign-in is enabled.
-- Canvas starts `node scripts/static-server.mjs --host 127.0.0.1 --port "$CANVAS_PORT" --dir build --disable-telemetry` from its built source. Agent Server starts the built venv's `python -m openhands.agent_server --host 127.0.0.1 --port "$AGENT_PORT"` from the service home. Keep the project and conversation worktrees under the configured workspace root for previews.
-- Preserve the owner-only Access policy, origin bootstrap, session-key authentication, trust and disabled `backends.add` setting. Member and Guest sign-in stay off.
+- Use two non-root accounts, each with a 0700 home and shell `/usr/sbin/nologin`. `openhands` (home `/var/lib/openhands`) runs Agent Server and everything agents start. `openhands-front` (home `/var/lib/openhands-front`) runs the front, Canvas's static server and the keyring. An agent's shell then can't read the members database, the signing key or the provider secrets, nor see the front's processes. An existing one-user host moves over as in [Split the host into two users](#split-the-host-into-two-users). Install Bash, Git, tmux, the Node/npm versions in Canvas's `package.json`, uv and the operator-pinned Python. Get the hardened units, proxy configuration and verified SSH identity from private operator material.
+- Set up a private D-Bus session, Secret Service and `secret-tool` for `openhands-front`. Agent Server needs no keyring. Provision credentials from the operator's native store via protected stdin. Keep values out of commands, env files and logs. Wire the private bus, unlock and front startup together as described in the split procedure below. Check the required unlocked item metadata before starting the front. Canvas reads GitHub and Google client secrets from the native keyring at process start when member sign-in is enabled.
+- Canvas, as `openhands-front`, starts `node scripts/static-server.mjs --host 127.0.0.1 --port "$CANVAS_PORT" --dir build --disable-telemetry` from its built source. Agent Server, as `openhands`, with `ProtectProc=invisible` in its unit, starts the built venv's `python -m openhands.agent_server --host 127.0.0.1 --port "$AGENT_PORT"` from the service home. Keep the project and conversation worktrees under the configured workspace root for previews.
+- Preserve the owner-only Access policy, origin bootstrap, session-key authentication, trust and disabled `backends.add` setting. Preserve the existing member sign-in and Guest policy on an installed host.
 
 On a fresh data directory, enable the six Projects-related settings through the authenticated Agent Server API. The keys are `projects`, `ask_user`, `conversation_reactions`, `conversation_mentions`, `message_edits` and `marketplace`. For each key, send `PATCH /api/settings/experimental/{key}` with `{"enabled":true}`. Check the six values with `GET /api/settings/experimental`. These settings persist with the service data. After a restore, check the recovered values.
 
@@ -62,6 +62,123 @@ Keep Access owner-only while staging this change. Save the current proxy routes,
 2. **Configure the front and the providers.** In the front's environment only, set `OH_CANVAS_AUTH=members`, `OH_CANVAS_PUBLIC_URL` to the public HTTPS origin, and `OH_CANVAS_FIRST_MEMBER=github:<numeric-id>` for the first writer. That writer can invite other people from the Members page. The front keeps their memberships and roles in the existing member database across restarts. Guest starts off; a write member can turn it on or off on the Members page. Set `OH_CANVAS_GITHUB_CLIENT_ID` and `OH_CANVAS_GOOGLE_CLIENT_ID`. Register the matching callbacks at `/auth/github/callback` and `/auth/google/callback` on that origin. In the front service user's unlocked D-Bus session, pipe each provider secret from the operator's native store into `node auth/secrets.mjs set github-client-secret` or `set google-client-secret`. Select `OH_CANVAS_SECRET_STORE=keychain` and verify native storage with `node auth/secrets.mjs status`. Start the front and check that `/auth/config` lists both providers and `guest: false`.
 3. **Configure Agent Server trust and auditing.** From the front's `/auth/jwks.json`, pin the public JWK and its `kid` in an unused `OH_AUTH_PUBLIC_KEYS_<index>_` entry. Set `PUBLIC_KEY` to the single JWK as JSON, `KID` to its ID, `ISSUER` to the exact public origin, and `AUDIENCE=agent-server`. Leave `SCOPES_*` unset: the Agent Server admits write (`api`) and read (`api:read`) tokens by default ([#19](https://github.com/enyst/openhands-agent-server/pull/19)); remove any `SCOPES_*` lines an earlier setup added, but only once the Agent Server runs #19. Restart Agent Server. From then on it logs every write to `auth_log.jsonl` in its state folder (`/var/lib/openhands/.openhands`); there is nothing to configure. Deploy this with an Agent Server that has no `OH_WRITE_LOG_PATH` setting ([#16](https://github.com/enyst/openhands-agent-server/pull/16)); an older one refuses to start without it. If an older build already kept a log, append it first with `cat "$OH_WRITE_LOG_PATH" >> /var/lib/openhands/.openhands/auth_log.jsonl`. To roll back, append the new file to the old one and set `OH_WRITE_LOG_PATH` again for the older Server.
 4. **Verify before admitting members.** Through the intended proxy, check that a writer can open a conversation, receive socket events and perform a write that appears in the write log with the member's name. Before admitting readers, use a reviewed server build that keeps idle conversations asleep on read. Verify ordinary reads and a 403 for writes with an isolated read-member fixture. Verify signed-out denial. Once the operator approves admission, widen Cloudflare Access only to the intended identities and admit them in Canvas with the agreed roles. If checks fail, restore owner-only Access first, then the saved routes, bootstrap and units. [Reader-role fix](https://github.com/enyst/openhands-agent-server/pull/11)
+
+## Split the host into two users
+
+Keep Agent Server, its child processes, workspace, SDK provider credentials and persistence on `openhands`. Move the member front, static pages and the front's private Secret Service to `openhands-front`. The proxy and tunnel keep their existing private endpoints. Treat the account change and any paired build switch as one maintenance window. Keep both original builds available at their installed paths. Use the encrypted recovery material agreed for this deployment.
+
+### Before stopping a service
+
+1. Identify `FRONT_UNIT` by its running `front/server.mjs`, `PAGES_UNIT` by `scripts/static-server.mjs`, and `AGENT_UNIT` by the installed interpreter. Record the live pins, paths, unit and drop-in filenames, dependency edges, service users, groups, homes and sandbox paths. Retain the exact original unit files privately with their permissions and the established recovery procedure for the old collection. Use selected systemd properties. An unrestricted unit or environment dump can contain credentials.
+2. Find the state directory **actually open** in the front process. As root in Bash with `set -euo pipefail`, run the following before quiescing it. `old` is also the rollback destination. A non-default path is valid.
+
+   ```bash
+   pid=$(systemctl show -p MainPID --value "$FRONT_UNIT")
+   old=$(python3 - "$pid" <<'PYFD'
+   import os, sys
+   from pathlib import Path
+
+   proc = Path("/proc") / str(int(sys.argv[1]))
+   opened = set()
+   for fd in (proc / "fd").iterdir():
+       try:
+           path = Path(os.readlink(fd))
+       except FileNotFoundError:
+           continue
+       if path.name == "members.sqlite" and path.is_absolute() and path.is_file():
+           if os.path.samefile(fd, path):
+               opened.add(path.parent)
+   if len(opened) != 1:
+       sys.exit("Cannot identify a unique open members database")
+   print(opened.pop())
+   PYFD
+   )
+   ```
+
+   Cross-check that inode against the resolved `OH_CANVAS_AUTH_STATE_DIR`, then `OH_CANVAS_SAFE_STATE_DIR`, then the front's effective `HOME/.openhands/agent-canvas`, in precedence order. Inspect only these path fields. Resolve any relative setting against the running working directory. Require a dedicated real directory, a regular single-link database, the expected owner and no symlinks, external hard links or nested mounts in the state tree. Include its audit file and all SQLite sidecars. Record directory/database device and inode, existing permissions and aggregate member, role, Guest and unexpired-session counts privately. Allow for session expiry when comparing counts.
+3. Compare the enabled provider names from the live front's `/auth/config` with the configured nonempty GitHub/Google client-ID **names** and the operator's intended set. Resolve discrepancies first. Record public issuer, audience and the complete pinned public JWK, including key material and `kid`, and the existing Guest flag. Confirm that the front uses the native signer and has no effective signing-key override by checking presence only. Make a Bash array `providers=(github)` for a GitHub-only host. Add `google` only when configured and working. Build the required item list:
+
+   ```bash
+   accounts=(canvas-auth-signing-key)
+   for provider in "${providers[@]}"; do
+     case "$provider" in
+       github|google) accounts+=("canvas-auth-${provider}-client-secret") ;;
+       *) exit 1 ;;
+     esac
+   done
+   ```
+
+   Query Secret Service on each private bus **as that bus's owner**. The following helper checks only the counts of unlocked and locked object paths. Use it for each required account on the old bus with `1 0` before any stop or move. A missing optional provider needs no entry. Fail on a missing, locked or duplicate required item, a transport error or an unexpected reply.
+
+   ```bash
+   item_counts() {
+     local user=$1 bus=$2 account=$3 unlocked=$4 locked=$5
+     runuser -u "$user" -- busctl --address="$bus" --json=short call \
+       org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service \
+       SearchItems 'a{ss}' 2 service openhands-agent-canvas account "$account" |
+       jq -e --argjson expected "[$unlocked,$locked]" \
+         '.type == "aoao" and (.data | type == "array" and all(.[]; type == "array"))
+          and (.data | map(length)) == $expected' >/dev/null
+   }
+   for account in "${accounts[@]}"; do
+     item_counts openhands "$OLD_BUS" "$account" 1 0
+   done
+   ```
+
+4. Prepare a nologin `openhands-front` UID and group with its own 0700 home. Use a separate 0700 runtime directory for its D-Bus socket and keyring control socket. Configure one supervised private bus, one Secret Service daemon and one unlock mechanism for that account. Bind the daemon and unlock to that bus and control directory. Keep the unlock source in the operator's approved protected credential facility. Deliver it to the existing daemon's unlock command on protected stdin. Keep credentials out of argv, environment assignments, shell tracing, logs and plaintext staging files. Record how this works after a cold service start and how the old collection can be unlocked on rollback. An already-unlocked transient process supplies neither guarantee.
+5. Stage persistent units and verify their dependencies with `systemd-analyze verify`. The daemon requires and follows the bus. The unlock oneshot requires and follows the daemon and exits unsuccessfully on an unlock failure. Use `BindsTo=` with `After=` on the parent unit so losing the bus stops the daemon and losing the daemon invalidates unlock readiness. Propagate planned restarts with `PartOf=`. The front requires and follows pages and the unlock unit. Its `ExecStartPre=` checks the existing database and required unlocked items on **every** start, before application code can create state or a signer. Use `User=openhands-front`, its group and explicit new `HOME` for front and pages. Pin the front's `OH_CANVAS_AUTH_STATE_DIR` to the exact new directory and select the native keychain. Set the new bus address only where needed. Replace conflicting assignments from older environment files and `UnsetEnvironment=` rules, and update writable paths and working directories. Check for `StateDirectory=` or other directives that would recursively change ownership of shared state. Keep the agent's existing home, credentials and authentication configuration, remove its old bus address and set `ProtectProc=invisible`.
+
+   For a systemd host with an approved encrypted unlock credential, the unlock unit can use the following service directives. Replace the example socket and control paths with the ones owned by the **same supervised daemon**. Supply the encrypted credential through the operator's native secret facility. Only the unlock unit receives its transient systemd credential. Keep the private provider keys and signing key in Secret Service.
+
+   ```ini
+   [Service]
+   Type=oneshot
+   RemainAfterExit=yes
+   User=openhands-front
+   Group=openhands-front
+   Environment=HOME=/var/lib/openhands-front
+   Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/openhands-front-keyring/bus
+   LoadCredentialEncrypted=unlock:/etc/credstore.encrypted/openhands-front-unlock
+   StandardInput=file:%d/unlock
+   StandardOutput=null
+   ExecStart=/usr/bin/gnome-keyring-daemon --unlock --control-directory=/run/openhands-front-keyring/control
+   ```
+
+   Require the daemon to own its Secret Service name and control socket before the unlock command runs. A missing daemon can cause the unlock command to launch one itself. Confirm the D-Bus owner PID is the supervised daemon after unlocking. Check the default collection's `Locked` property and the required item counts before allowing the front to start. If the host uses operator-mediated unlock instead, document the protected stdin delivery on every cold start and keep the front stopped until the same checks pass. See [systemd service credentials](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials) and [Secret Service item metadata](https://specifications.freedesktop.org/secret-service/latest/org.freedesktop.Secret.Service.html).
+
+6. Check read/traverse access to the full selected builds, interpreter, JS dependencies and static files as the intended users with the candidate unit's filesystem restrictions. The agent account must have no write access to front-loaded files or their parents. Confirm the origin's existing service identity can still traverse its private socket directory. Document the dedicated old keyring storage, owner/modes, bootstrap units, activation sources and any other consumers. If unrelated services depend on its collection, resolve their ownership before isolating the directory.
+
+### Stage the keyring, then quiesce and switch
+
+Start only the new private bus, daemon and unlock unit during staging. Keep application units on the installed pair. Confirm the new default collection is unlocked. Require zero matching items on the new bus before the first copy. In the protected operator shell, use the raw Secret Service representation end to end (the Canvas adapter encodes stored values). Keep tracing off, suppress tool diagnostics that might include item data, use `pipefail`, and run neither half of the pipeline separately.
+
+```bash
+set -euo pipefail
+set +x
+for account in "${accounts[@]}"; do
+  item_counts openhands-front "$FRONT_BUS" "$account" 0 0
+done
+for account in "${accounts[@]}"; do
+  runuser -u openhands -- env DBUS_SESSION_BUS_ADDRESS="$OLD_BUS" \
+    secret-tool lookup service openhands-agent-canvas account "$account" </dev/null 2>/dev/null |
+  runuser -u openhands-front -- env DBUS_SESSION_BUS_ADDRESS="$FRONT_BUS" \
+    secret-tool store --label="OpenHands Agent Canvas" service openhands-agent-canvas account "$account" >/dev/null 2>&1
+  item_counts openhands-front "$FRONT_BUS" "$account" 1 0
+done
+```
+
+If staging fails, keep the live services on the original collection. Isolate the partially populated destination and resolve the failure before retrying. Stop all new keyring-related units and start the unlock unit through systemd from a cold service state. Verify exactly one daemon on its private bus and one unlocked match per required account. Exercise this same cold start and its failure path with synthetic credentials first. Keep traffic on the original pair until the persistent unlock method and the old collection's recovery method are established.
+
+1. Confirm job-aware idle status, drain connections and quiesce the member front, pages, agent and any surviving agent jobs. Block automatic restarts, timers and socket activation during the cutover and record what to re-enable. Recheck for writers to SQLite, its sidecars and the audit file. Keep the private origin, tunnel and Access policy in place.
+2. Stop the old unlock, daemon and private bus, disable their activation paths and confirm their processes and sockets are gone. **Before resuming any agent workload**, atomically rename the old dedicated encrypted keyring directory into an operator-only 0700 parent on the same filesystem. Preserve its original ownership and modes inside the inaccessible parent for rollback. Check that no other agent-accessible copy, open descriptor, unlock source or active old bootstrap remains. Use ownership, directory traversal, process/unit status and item-count checks only. Keep the original collection intact.
+3. Set `new=/var/lib/openhands-front/.openhands/agent-canvas`. Create its parent mode 0700 owned by the front account. Require distinct, non-nested canonical paths on the same filesystem, no destination entry (including a dangling symlink), and recheck the recorded source directory and database inodes. Atomically rename the **whole** dedicated state directory with `mv -T --no-clobber -- "$old" "$new"` under the quiesced conditions. Verify the old path is absent and the new directory and database have the recorded inodes before changing ownership. Set the verified single-owner state tree to the front UID/group, preserve file modes and set the directory to 0700. Record each completed move and unit change in a private, credential-free cutover record. Keep Agent Server's persistence tree in place.
+4. Install the staged drop-ins and reload systemd. Under the intended service identity, confirm the destination database is the recorded inode, the front's state and bus are accessible and the agent cannot traverse the front's home, runtime directory or quarantined keyring. Verify the effective unit settings and dependency edges. Release only the maintenance activation blocks for the selected units. Start the selected Agent Server first and check readiness, then pages and the front through its cold-start dependencies. Require the front to open the moved database. Match running process paths to both pins. Compare public JWKS, issuer, audiences, provider set and Guest flag with preflight. Check ordinary sign-in/session continuity through Access with the owner when available, anonymous denial at the public hostname and aggregate membership continuity. Use isolated members for a read/write/socket smoke. Keep the old bootstrap inactive. A mismatch triggers rollback before admitting work.
+
+### Roll back the account split
+
+Quiesce the front, pages and agent again and prevent autoactivation. Follow the completed moves in reverse. If only staging ran, stop and isolate the candidate bootstrap and leave the original services in place. After a state move, return the **current** complete member-state directory to its recorded original path while all writers are stopped, so completed session and audit changes travel with it. Require the destination to be absent and restore original ownership and permissions. Stop the candidate unlock, daemon and bus and check their sockets are gone. Return the quarantined encrypted collection to its original location and verify original ownership and modes. Restore the exact previous unit/drop-in files, old build pair, activation settings and old private bootstrap. Reload systemd, bring up the old bus, daemon and unlock in order, and require the original unlocked signer and configured provider entries. Run only the old bootstrap. After the old Agent Server is ready, start pages and front and repeat the database-inode, session, public-key, provider and Access checks. If an original path is occupied or recovery of the old unlock fails, keep the applications stopped and preserve both states.
+
+**Rehearsal evidence.** A disposable Mac fixture ran the Canvas front and GitHub provider stand-in through sign-in, a move from a non-default database path, restart and rollback. The original browser session, writer role and generation, Guest setting, database inode and full public JWKS survived both moves. Separate shell fixtures exercised absent, locked and duplicate required items, absent optional Google, a populated destination and lookup/transport failures. These used synthetic keyring replies. The earlier Ubuntu rehearsal used a private Secret Service without systemd. A systemd cold start, protected unlock delivery and service-account filesystem checks on the target Linux configuration remain cutover gates.
 
 ## Restore from encrypted private R2 backup — rehearsal pending
 
