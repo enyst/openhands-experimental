@@ -232,7 +232,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 |---|---|---|---|---|---|
 | F01 | [First run, onboarding and sign-in](F01-first-run-and-sign-in.md) | telemetry consent, onboarding modal, public-mode backend step and API-key screen, route error page | any URL on a fresh browser profile; `launch --public` | fresh run or `browser reset`; LLM for say-hello | 23 |
 | F02 | [App shell, sidebar and command menu](F02-app-shell.md) | rail and phone drawer, collapse, home pinning, getting-started checklist, command menu, toasts | every page; `Control+k` / `Meta+k` | baseline; LLM for checklist progress | 31 |
-| F03 | [Home and starting work](F03-home.md) | home composer, workspace picker, plugin picker, recommended automations rail, no-LLM banner | `/`, **New Chat**, command menu | runs before and after `llm preset`; fixture repo | 47 |
+| F03 | [Home and starting work](F03-home.md) | home composer, workspace picker, plugin picker, recommended automations rail, no-LLM banner | `/`, **New Chat**, command menu | runs before and after `llm preset`; fixture repo | 48 |
 | F04 | [Conversation list and folders](F04-conversation-list.md) | sidebar list, View presets, workspace folders, tags, rename/pin/archive/delete, load more | sidebar on every page | several conversations; fixture repos | 47 |
 | F05 | [Composer, slash commands and plan mode](F05-composer.md) | send, drafts, attachments, model pill, slash commands, `/goal`, plan mode, dictation | home and conversation composer | LLM | 31 |
 | F06 | [Agent activity](F06-agent-activity.md) | messages, tool events, thinking, empty state, confirmation mode, stop/resume, errors, branching | `/conversations/<id>` | LLM | 45 |
@@ -265,7 +265,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F33 | [Member sign-in](F33-member-sign-in.md) | the front as the only way in, one-time local sign-in link, host sign-in page and gate, seeded and refused sign-in, keyless members (no key field in Edit backend), readers skip setup, readers land on the latest conversation, agent-server token swap, agent keys on the API and in an agent's browser (no shared key), agent-server write log, origin rule, member sockets, refusal screen, keyring-only secrets, invite redemption, guest, sign-out and sessions, access tokens, write guard | any page; the launcher's one-time link; `/auth/sign-in`; invite links | `fixtures/sign-in-standin.mjs` (GitHub/Google stand-in, run keyring, agent-server trust, agent keys); real providers blocked | 25 |
 | F34 | [Members](F34-members.md) | member list, access changes, last write member, disable/enable, Guest on/off, sign out everywhere, GitHub and Google invites, pending invites, agent keys, read and guest views, session lost elsewhere, key-only Canvas | Settings → **Members**, command menu, `/settings/members` | F33's stand-in run; signed-in member | 16 |
 
-34 families, 985 sub-features. `control-openhands map ids` lists every ID with its file.
+34 families, 986 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 
