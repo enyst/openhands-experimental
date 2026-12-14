@@ -138,7 +138,10 @@ export function FolderBrowserModal({
   useEffect(() => {
     if (isOpen && homeData?.home && currentPath === null) {
       setCurrentPath(
-        shouldDefaultToProjectsPath(homeData) ? PROJECTS_PATH : homeData.home,
+        homeData.workspace_root ??
+          (shouldDefaultToProjectsPath(homeData)
+            ? PROJECTS_PATH
+            : homeData.home),
       );
     }
     if (!isOpen) {
@@ -162,9 +165,11 @@ export function FolderBrowserModal({
   const favorites: SidebarEntry[] = useMemo(() => {
     if (!homeData?.home) return [];
     const trimmed = trimTrailingSeparators(homeData.home) || homeData.home;
+    const root = homeData.workspace_root;
     const backendFavorites = [
+      ...(root ? [{ label: "Workspace root", path: root }] : []),
       { label: "Home", path: trimmed },
-      ...(homeData.favorites ?? []),
+      ...(homeData.favorites ?? []).filter((entry) => entry.path !== root),
     ];
     if (
       shouldDefaultToProjectsPath(homeData) &&

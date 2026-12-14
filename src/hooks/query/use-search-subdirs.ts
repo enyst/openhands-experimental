@@ -15,6 +15,8 @@ export interface FileBrowserEntry {
 
 export interface HomeDirectoryResponse {
   home: string;
+  /** Where the workspace file routes serve from (newer agent-servers). */
+  workspace_root?: string | null;
   favorites?: FileBrowserEntry[];
   locations?: FileBrowserEntry[];
 }
@@ -61,9 +63,10 @@ export const useSearchSubdirs = (path: string | null) => {
   });
 };
 
-export const useHomeDirectory = () => {
+export const useHomeDirectory = (enabled = true) => {
   const active = useActiveBackend();
   return useQuery({
+    enabled,
     queryKey: ["file", "home", active.backend.id, active.orgId],
     queryFn: async (): Promise<HomeDirectoryResponse> =>
       getFileClient().getHome(),

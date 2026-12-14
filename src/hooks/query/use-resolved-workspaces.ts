@@ -3,7 +3,11 @@ import { useQueries } from "@tanstack/react-query";
 import { isAgentServerVersionError } from "@openhands/typescript-client/clients";
 
 import { useLocalWorkspaces } from "#/hooks/query/use-local-workspaces";
-import { searchAllSubdirectories } from "#/hooks/query/use-search-subdirs";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
+import {
+  searchAllSubdirectories,
+  useHomeDirectory,
+} from "#/hooks/query/use-search-subdirs";
 import { LocalWorkspace, LocalWorkspaceParent } from "#/types/workspace";
 
 interface UseResolvedWorkspacesResult {
@@ -59,6 +63,11 @@ export function useResolvedWorkspaces(): UseResolvedWorkspacesResult {
   const workspacesUnsupported = isAgentServerVersionError(listError);
   const workspaces = data?.workspaces ?? [];
   const storedParents = data?.workspaceParents ?? [];
+  // The server's workspace root is always a parent, so its folders are
+  // offered before anyone saves a workspace. Readers start nothing.
+  const isReadMember = useIsReadMember();
+  const { data: homeData } = useHomeDirectory(!isReadMember);
+  const workspaceRoot = isReadMember ? null : homeData?.workspace_root;
 
   // Merge stored parents with the implicit ones, deduping on path so a
   // user-added `/projects` doesn't trigger a second query.
@@ -66,13 +75,25 @@ export function useResolvedWorkspaces(): UseResolvedWorkspacesResult {
     const seen = new Set(storedParents.map((p) => p.path));
     // Filter out implicit parents that conflict with user-added ones (by path)
     // so custom names/ids are preserved.
-    const implicitParents =
-      INCLUDE_IMPLICIT_WORKSPACE_PARENTS && !workspacesUnsupported
-        ? IMPLICIT_WORKSPACE_PARENTS
-        : [];
+    const implicitParents = workspacesUnsupported
+      ? []
+      : [
+          ...(workspaceRoot
+            ? [
+                {
+                  id: `implicit:${workspaceRoot}`,
+                  name: "Workspace",
+                  path: workspaceRoot,
+                },
+              ]
+            : []),
+          ...(INCLUDE_IMPLICIT_WORKSPACE_PARENTS
+            ? IMPLICIT_WORKSPACE_PARENTS
+            : []),
+        ];
     const extras = implicitParents.filter((p) => !seen.has(p.path));
     return extras.length === 0 ? storedParents : [...storedParents, ...extras];
-  }, [storedParents, workspacesUnsupported]);
+  }, [storedParents, workspacesUnsupported, workspaceRoot]);
 
   const parentQueries = useQueries({
     queries: workspacesUnsupported
