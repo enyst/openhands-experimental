@@ -5,7 +5,11 @@ import { useNavigation } from "#/context/navigation-context";
 import { setConversationState } from "#/utils/conversation-local-storage";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
-import { displaySuccessToastWithLink } from "#/utils/custom-toast-handlers";
+import {
+  displayApiErrorToast,
+  displaySuccessToastWithLink,
+} from "#/utils/custom-toast-handlers";
+import { hasApiErrorResponse } from "#/utils/api-error-message";
 
 /** The app-relative path of a conversation's route. */
 const conversationPath = (conversationId: string) =>
@@ -73,7 +77,7 @@ interface ForkConversationResult {
  * the message; otherwise it branches at the message (inclusive). Local
  * agent-server only.
  *
- * Completion side effects (draft restoration, navigation) run in
+ * Completion side effects (draft restoration, navigation, error toast) run in
  * the mutation-level callbacks, not per-call ones: a virtualized chat can
  * unmount the message row — and with it the per-call `onSuccess` — while the
  * fork request is still in flight, which would strand the user on the source
@@ -95,6 +99,8 @@ export const useForkConversation = (sourceConversationId: string) => {
   const { navigate, getCurrentPath, currentPath } = useNavigation();
 
   return useMutation({
+    // This hook toasts the server's reason itself; skip the global toast.
+    meta: { disableToast: true },
     mutationKey: forkConversationMutationKey(sourceConversationId),
     mutationFn: async ({
       eventId,
@@ -106,8 +112,8 @@ export const useForkConversation = (sourceConversationId: string) => {
         // Branch action is already gated on a conversation, so this only guards
         // a stale render; fail fast rather than registering a fork under the
         // shared `["fork-conversation", ""]` key, which every id-less view would
-        // then match. The global mutation handler shows this message as the
-        // toast, so it has to be translated copy, not an English literal.
+        // then match. `onError` shows this message as the toast, so it has to
+        // be translated copy, not an English literal.
         throw new Error(i18n.t(I18nKey.CONVERSATION$BRANCH_MISSING_SOURCE));
       }
       let fromEventId = eventId;
@@ -179,8 +185,15 @@ export const useForkConversation = (sourceConversationId: string) => {
         );
       }
     },
-    // No onError: the query client's global mutation handler toasts the
-    // failure once, with the server's own `detail` rather than the raw
-    // `HTTP request failed (…)` transport text.
+    // Toast here, not in the app query client's global handler, so a host's
+    // own QueryClient shows the failure too. The server's `detail` wins; the
+    // shared client's raw `HTTP request failed (…)` text is never shown.
+    onError: (error) =>
+      displayApiErrorToast(
+        error,
+        error instanceof Error && !hasApiErrorResponse(error)
+          ? error.message
+          : i18n.t(I18nKey.ERROR$GENERIC),
+      ),
   });
 };

@@ -9,6 +9,7 @@ import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 import { createAgentServerQueryClient } from "#/query-client-config";
 import {
+  displayApiErrorToast,
   displayErrorToast,
   displaySuccessToastWithLink,
 } from "#/utils/custom-toast-handlers";
@@ -43,6 +44,7 @@ vi.mock("#/context/navigation-context", () => ({
 }));
 
 vi.mock("#/utils/custom-toast-handlers", () => ({
+  displayApiErrorToast: vi.fn(),
   displayErrorToast: vi.fn(),
   displaySuccessToast: vi.fn(),
   displaySuccessToastWithLink: vi.fn(),
@@ -296,23 +298,33 @@ describe("useForkConversation", () => {
     expect(navigateMock).toHaveBeenCalledWith("/conversations/fork-1");
   });
 
-  it("toasts a refused fork once, with the server's detail", async () => {
-    // A read member's fork is refused by the agent-server. The app's query
-    // client toasts mutation errors itself; the hook must not add a second
-    // toast with the raw `HTTP request failed (403 …)` text.
+  // A read member's fork is refused by the agent-server. The hook toasts the
+  // server's reason itself (displayApiErrorToast reads `detail`, never the
+  // raw `HTTP request failed (403 …)` text), with the app's query client and
+  // with a host's plain one alike, and the app's global handler stays quiet.
+  it.each([
+    {
+      name: "the app's query client",
+      makeClient: createAgentServerQueryClient,
+    },
+    {
+      name: "a host's plain QueryClient",
+      makeClient: () =>
+        new QueryClient({ defaultOptions: { mutations: { retry: false } } }),
+    },
+  ])("toasts a refused fork once with $name", async ({ makeClient }) => {
     const detail = "This needs write access";
+    const error = new HttpError(
+      403,
+      "Forbidden",
+      { detail },
+      `HTTP request failed (403 ): ${JSON.stringify({ detail })}`,
+    );
     vi.mocked(
       AgentServerConversationService.forkConversation,
-    ).mockRejectedValue(
-      new HttpError(
-        403,
-        "Forbidden",
-        { detail },
-        `HTTP request failed (403 ): ${JSON.stringify({ detail })}`,
-      ),
-    );
+    ).mockRejectedValue(error);
 
-    const { Wrapper } = createWrapper(createAgentServerQueryClient());
+    const { Wrapper } = createWrapper(makeClient());
     const { result } = renderHook(() => useForkConversation("conv-1"), {
       wrapper: Wrapper,
     });
@@ -320,7 +332,11 @@ describe("useForkConversation", () => {
     result.current.mutate({ eventId: "evt-2" });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(displayErrorToast).toHaveBeenCalledExactlyOnceWith(detail);
+    expect(displayApiErrorToast).toHaveBeenCalledExactlyOnceWith(
+      error,
+      i18n.t(I18nKey.ERROR$GENERIC),
+    );
+    expect(displayErrorToast).not.toHaveBeenCalled();
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
@@ -339,7 +355,8 @@ describe("useForkConversation", () => {
     result.current.mutate({ eventId: "evt-1" });
 
     await waitFor(() =>
-      expect(displayErrorToast).toHaveBeenCalledWith(
+      expect(displayApiErrorToast).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
         i18n.t(I18nKey.CONVERSATION$BRANCH_MISSING_SOURCE),
       ),
     );
