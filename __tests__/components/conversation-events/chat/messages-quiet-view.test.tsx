@@ -47,7 +47,11 @@ const agentMessage = (
   id,
   timestamp: at(minute),
   source: "agent",
-  llm_message: { role: "assistant", content: [{ type: "text", text }] },
+  llm_message: {
+    role: "assistant",
+    content: [{ type: "text", text }],
+    reasoning_content: `Reasoning before ${id}`,
+  },
   activated_skills: [],
   extended_content: [],
 });
@@ -157,6 +161,7 @@ describe("Messages: quiet view", () => {
     expect(document.body.textContent).not.toContain("Looking around first.");
     expect(document.body.textContent).toContain("User message");
     expect(document.body.textContent).toContain("Here is the answer.");
+    expect(document.body.textContent).not.toContain("THINKING$TITLE");
   });
 
   it("shows the steps while the agent works, then hides them", () => {

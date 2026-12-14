@@ -431,16 +431,18 @@ export const Messages: React.FC<MessagesProps> = React.memo(
     );
     // Rebuilt on every virtualizer scroll re-render, so memoize it on the rows
     // it is derived from (the PR bounds per-scroll work).
+    // Taken before the quiet view hides a finished turn's groups: reasoning a
+    // hidden group owned must not come back inline on the agent's reply.
     const groupedReasoningIds = React.useMemo(
       () =>
         new Set(
-          renderedItems.flatMap((item) =>
+          groupedItems.flatMap((item) =>
             item.kind === "group"
               ? (item.reasoning ?? []).map((reasoning) => reasoning.id)
               : [],
           ),
         ),
-      [renderedItems],
+      [groupedItems],
     );
     // Whether a group is still the live tail is decided from the last row the
     // user can actually see, in both modes. A hidden planning observation
