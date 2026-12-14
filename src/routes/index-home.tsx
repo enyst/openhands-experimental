@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Navigate, redirect } from "react-router";
 import { readPinnedHomeRoute } from "#/hooks/use-pinned-home-route";
 import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
@@ -25,11 +26,13 @@ export const clientLoader = () => {
 /**
  * A read member cannot start a conversation, so `/` opens the most recent
  * one (the sidebar's first visible row) instead of the greyed-out launcher.
- * With none (or only archived ones loaded), and for writers, it is Home.
+ * Hidden rows are skipped, loading further pages as needed; with no visible
+ * conversation, and for writers, it is Home.
  */
 export default function IndexHome() {
   const isReadMember = useIsReadMember();
-  const { data } = usePaginatedConversations();
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    usePaginatedConversations();
   // The sidebar's rule: archived rows and rows whose runtime is gone for
   // good are hidden, so skip them here too.
   const latestId = data?.pages
@@ -44,6 +47,11 @@ export default function IndexHome() {
           ),
         ),
     )?.id;
+  // Every loaded row hidden: look at the next page, until the list ends.
+  const needsNextPage = isReadMember && !!data && !latestId && hasNextPage;
+  useEffect(() => {
+    if (needsNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [needsNextPage, isFetchingNextPage, fetchNextPage]);
   if (isReadMember && latestId)
     return <Navigate to={`/conversations/${latestId}`} replace />;
   return <HomeScreen />;
