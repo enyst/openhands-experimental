@@ -89,6 +89,7 @@ describe("settings route", () => {
   it("loads a direct settings link after registering a first-visit guest's backend", async () => {
     vi.stubEnv("VITE_AUTH_REQUIRED", "true");
     vi.stubEnv("VITE_SESSION_API_KEY", "");
+    window.localStorage.clear();
     __resetActiveStoreForTests();
 
     vi.spyOn(membersService, "getMemberSession").mockResolvedValue({
