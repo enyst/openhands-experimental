@@ -125,7 +125,7 @@ describe("front/server.mjs configuration", () => {
     });
   });
 
-  it("forwards only to this machine, and keeps automation apart from the agent-server", () => {
+  it("forwards only to this machine", () => {
     const members = { OH_CANVAS_AUTH: "members" };
     const build = (...argv: string[]) => buildConfig(parseArgs(argv), members);
     expect(() =>
@@ -150,8 +150,6 @@ describe("front/server.mjs configuration", () => {
         "/api=http://[::1]:18000",
         "--route",
         "/sockets=http://localhost:18000/",
-        "--route",
-        "/api/automation=http://localhost:18001/",
         "--default",
         "http://127.0.0.1:3001",
       ).routes,
@@ -159,18 +157,7 @@ describe("front/server.mjs configuration", () => {
       // Any spelling of the agent-server's port is the agent-server.
       "/api": "http://[::1]:18000",
       "/sockets": "http://[::1]:18000",
-      "/api/automation": "http://localhost:18001",
     });
-    expect(() =>
-      build(
-        "--route",
-        "/api=http://127.0.0.1:18000",
-        "--route",
-        "/api/automation=http://localhost:18000/",
-        "--default",
-        "http://127.0.0.1:3001",
-      ),
-    ).toThrow(/need their own ports/);
     expect(() =>
       build(
         "--route",
@@ -186,7 +173,7 @@ describe("front/server.mjs configuration", () => {
         "--default",
         "http://127.0.0.1:3001",
       ),
-    ).toThrow(/bare service origins/);
+    ).toThrow(/bare service origin/);
   });
 
   it("uses the checked connection for a forward and checks a new peer after restart", async () => {
@@ -443,7 +430,7 @@ describe("front/server.mjs with its upstreams", () => {
     expect(seen).toEqual([]);
   });
 
-  it("sends no automation request anywhere when the automation service is not routed", async () => {
+  it("answers automation itself: it does not run with member sign-in", async () => {
     const session = await guestSession();
     seen.length = 0;
     // eslint-disable-next-line local/no-direct-agent-server-fetch

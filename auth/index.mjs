@@ -14,7 +14,6 @@
  *
  *   handleHttp(req, res)       — serves everything under /auth
  *   guardPage(req, res)        — sends a page navigation with no session to sign-in
- *   gateAutomation(req, res)   — role check in front of /api/automation/*
  *   gateAgentServer(req, res)  — a member's cookie becomes a Bearer token to the agent-server
  *   gateAgentServerUpgrade(req, socket) — the same for WebSocket upgrades
  *   stripSessionCookie(req)    — called on every request the host forwards
@@ -34,7 +33,7 @@
  *   (client secrets)                   only in the OS keyring, never the
  *                                      environment: see secrets.mjs
  *   OH_CANVAS_FIRST_MEMBER             github:<id>, the first write member
- *   OH_CANVAS_AUTH_AUDIENCES           token audiences (default agent-server,automation)
+ *   OH_CANVAS_AUTH_AUDIENCES           token audiences (default agent-server)
  *   OH_CANVAS_AUTH_SIGNING_KEY         private P-384 JWK (else kept in the secret store)
  *   OH_CANVAS_AUTH_STATE_DIR           where members.sqlite and audit.jsonl live
  */
@@ -198,9 +197,7 @@ export function resolveAuthConfig({
   if (first && !firstMember) {
     throw new Error("OH_CANVAS_FIRST_MEMBER must be github:<numeric id>.");
   }
-  const audiences = String(
-    env.OH_CANVAS_AUTH_AUDIENCES ?? "agent-server,automation",
-  )
+  const audiences = String(env.OH_CANVAS_AUTH_AUDIENCES ?? "agent-server")
     .split(",")
     .map((a) => a.trim())
     .filter(Boolean);
@@ -315,10 +312,6 @@ export function createCanvasAuth({
   });
   const issuer = createTokenIssuer({ key, issuer: config.publicOrigin, now });
   const cookieName = config.secure ? "__Host-oh_session" : "oh_session";
-  const automationKey =
-    env.OPENHANDS_AUTOMATION_API_KEY?.trim() ||
-    env.AUTOMATION_LOCAL_API_KEY?.trim() ||
-    null;
 
   /** Sign-ins in progress, keyed by the state the provider echoes back. */
   const attempts = new Map();
@@ -460,7 +453,6 @@ export function createCanvasAuth({
     isOwnOrigin,
     send,
     writeLog,
-    automationKey,
   });
 
   // ── HTTP helpers ────────────────────────────────────────────────────────
@@ -1187,7 +1179,6 @@ export function createCanvasAuth({
       return true;
     },
 
-    gateAutomation: gates.gateAutomation,
     gateAgentServer: gates.gateAgentServer,
     gateAgentServerUpgrade: gates.gateAgentServerUpgrade,
 

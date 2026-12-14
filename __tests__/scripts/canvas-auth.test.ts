@@ -16,7 +16,6 @@ import {
   vi,
 } from "vitest";
 
-import { classifyAutomationRequest } from "../../auth/automation-gate.mjs";
 import {
   createCanvasAuth,
   resolveAuthConfig,
@@ -80,7 +79,6 @@ const disableAgent = (
   writer.patch(`/auth/members/${encodeURIComponent(agent.member.id)}`, {
     status: "disabled",
   });
-const AUTOMATION_KEY = "automation-local-key";
 
 let standIn: StandIn;
 
@@ -98,11 +96,6 @@ interface Host {
   origin: string;
   auth: Auth;
   stateDir: string;
-  forwarded: {
-    url: string;
-    key: string | undefined;
-    authorization: string | undefined;
-  }[];
   /** What reached the agent-server stand-in behind the host. */
   toAgentServer: {
     method: string;
@@ -148,22 +141,10 @@ async function startHost(
   const stateDir =
     extraEnv.OH_CANVAS_AUTH_STATE_DIR ??
     mkdtempSync(join(tmpdir(), "canvas-auth-"));
-  const forwarded: Host["forwarded"] = [];
   const toAgentServer: Host["toAgentServer"] = [];
   let auth: Auth | null = null;
   const server: Server = createServer((req, res) => {
     if (auth!.handleHttp(req, res)) return;
-    if ((req.url ?? "").startsWith("/api/automation")) {
-      if (auth!.gateAutomation(req, res)) return;
-      forwarded.push({
-        url: req.url!,
-        key: req.headers["x-session-api-key"] as string | undefined,
-        authorization: req.headers.authorization,
-      });
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end("{}");
-      return;
-    }
     if ((req.url ?? "").startsWith("/api/")) {
       if (auth!.gateAgentServer(req, res)) return;
       toAgentServer.push({
@@ -191,7 +172,6 @@ async function startHost(
     OH_CANVAS_GOOGLE_CLIENT_ID: "google-client",
     OH_CANVAS_AUTH_GOOGLE_BASE_URL: standIn.googleBase,
     OH_CANVAS_FIRST_MEMBER: `github:${ENGEL.id}`,
-    OPENHANDS_AUTOMATION_API_KEY: AUTOMATION_KEY,
     ...extraEnv,
   };
   const config = resolveAuthConfig({ env, host: "127.0.0.1", port });
@@ -207,7 +187,6 @@ async function startHost(
     origin: `http://127.0.0.1:${port}`,
     auth,
     stateDir,
-    forwarded,
     toAgentServer,
     close: async () => {
       await new Promise((done) => server.close(done));
@@ -1295,172 +1274,6 @@ describe("pages", () => {
     expect(html).not.toContain("<script>");
     const script = await (await fetch(`${host.origin}/auth/sign-in.js`)).text();
     expect(() => new Function(script)).not.toThrow();
-  });
-});
-
-describe("automation gate", () => {
-  it("classifies automation routes, refusing unknown and path-trick routes", () => {
-    expect(classifyAutomationRequest("GET", "/api/automation/v1?limit=5")).toBe(
-      "read",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/validate"),
-    ).toBe("read");
-    expect(classifyAutomationRequest("GET", "/api/automation/v1/drafts")).toBe(
-      "read",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/abc/dispatch"),
-    ).toBe("write");
-    expect(classifyAutomationRequest("GET", "/api/automation/v1/usage")).toBe(
-      "write",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/events/org/github"),
-    ).toBe("public");
-    expect(classifyAutomationRequest("GET", "/api/automation/health")).toBe(
-      "public",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/unknown/thing"),
-    ).toBeNull();
-    expect(
-      classifyAutomationRequest("GET", "/api/automation/v1/a%2F..%2Fusage"),
-    ).toBeNull();
-    expect(
-      classifyAutomationRequest("GET", "/api/automation/v1/../v1/usage"),
-    ).toBeNull();
-    // Encoded letters name the route the service will see.
-    expect(classifyAutomationRequest("GET", "/api/automation/v1/%75sage")).toBe(
-      "write",
-    );
-  });
-
-  it("lets a read token read and refuses its writes; forwards allowed calls with the local key only", async () => {
-    const host = await startHost();
-    const engel = await signedInWriter(host);
-    await turnGuestOn(engel);
-    const guest = browser(host);
-    await guest.post("/auth/guest", {});
-    const readToken = (
-      await (await guest.post("/auth/token", { audience: "automation" })).json()
-    ).token;
-    const writeToken = (
-      await (await engel.post("/auth/token", { audience: "automation" })).json()
-    ).token;
-    const agentServerToken = (
-      await (
-        await engel.post("/auth/token", { audience: "agent-server" })
-      ).json()
-    ).token;
-    const call = (
-      method: string,
-      path: string,
-      headers: Record<string, string>,
-      // The host's gate is under test here, not an agent-server API call.
-      // eslint-disable-next-line local/no-direct-agent-server-fetch
-    ) => fetch(`${host.origin}/api/automation${path}`, { method, headers });
-
-    const readList = await call("GET", "/v1", {
-      Authorization: `Bearer ${readToken}`,
-    });
-    const readDispatch = await call("POST", "/v1/abc/dispatch", {
-      Authorization: `Bearer ${readToken}`,
-    });
-    const writeDispatch = await call("POST", "/v1/abc/dispatch", {
-      Authorization: `Bearer ${writeToken}`,
-    });
-    const wrongAudience = await call("GET", "/v1", {
-      Authorization: `Bearer ${agentServerToken}`,
-    });
-    // The Canvas page itself: the member's cookie and no credential.
-    const cookieOnly = await call("GET", "/v1", { Cookie: engel.cookie! });
-    const cookieWriteFromSibling = await call("POST", "/v1/abc/dispatch", {
-      Cookie: engel.cookie!,
-      Origin: "http://sibling.localhost",
-    });
-    const agent = await makeKey(engel, "write", "Grumpy");
-    const legacy = await call("DELETE", "/v1/abc", {
-      "X-Session-API-Key": agent.secret,
-    });
-
-    expect([
-      readList.status,
-      readDispatch.status,
-      writeDispatch.status,
-      wrongAudience.status,
-      cookieOnly.status,
-      cookieWriteFromSibling.status,
-      legacy.status,
-    ]).toEqual([200, 403, 200, 401, 200, 403, 200]);
-    expect(host.forwarded).toEqual([
-      {
-        url: "/api/automation/v1",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-      {
-        url: "/api/automation/v1/abc/dispatch",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-      {
-        url: "/api/automation/v1",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-      {
-        url: "/api/automation/v1/abc",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-    ]);
-    const log = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8")
-      .trim()
-      .split("\n")
-      .map((l) => JSON.parse(l));
-    expect(
-      log
-        .filter((e) => e.action === "automation.write")
-        .map((e) => [e.actor.name, e.method, e.route, e.status]),
-    ).toEqual([
-      ["Engel", "POST", "/api/automation/v1/abc/dispatch", 200],
-      ["Grumpy", "DELETE", "/api/automation/v1/abc", 200],
-    ]);
-  });
-});
-
-describe("automation run tokens", () => {
-  it("passes a run's own token through unchanged on KV and outcome routes only", async () => {
-    const host = await startHost();
-    const runToken = "eyJhbGciOiJIUzI1NiJ9.run.token";
-    const call = (method: string, path: string) =>
-      // The host's gate is under test here, not an agent-server API call.
-      // eslint-disable-next-line local/no-direct-agent-server-fetch
-      fetch(`${host.origin}/api/automation${path}`, {
-        method,
-        headers: { Authorization: `Bearer ${runToken}` },
-      });
-
-    const kv = await call("PUT", "/v1/kv/progress");
-    const outcomes = await call("POST", "/v1/outcomes");
-    const elsewhere = await call("POST", "/v1/abc/dispatch");
-
-    expect([kv.status, outcomes.status, elsewhere.status]).toEqual([
-      200, 200, 401,
-    ]);
-    expect(host.forwarded).toEqual([
-      {
-        url: "/api/automation/v1/kv/progress",
-        key: undefined,
-        authorization: `Bearer ${runToken}`,
-      },
-      {
-        url: "/api/automation/v1/outcomes",
-        key: undefined,
-        authorization: `Bearer ${runToken}`,
-      },
-    ]);
   });
 });
 

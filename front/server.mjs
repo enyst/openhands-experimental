@@ -5,12 +5,12 @@
  * A small reverse proxy that owns who you are and nothing else. It serves
  * sign-in and the member API under /auth, turns a member's session cookie
  * into a short-lived agent-server token on forwarded /api requests and
- * sockets, checks the role of every /api/automation request, and sends a
- * page navigation without a session to sign-in. Everything else goes, with
- * the session cookie taken off, to the upstreams behind it:
+ * sockets, and sends a page navigation without a session to sign-in.
+ * Everything else goes, with the session cookie taken off, to the upstreams
+ * behind it:
  *
  *   /auth/*                 answered here (auth/)
- *   /api/automation/*       the automation service, after the role check
+ *   /api/automation/*       404: automation does not run with member sign-in
  *   /api/* and its sockets  the agent-server, with the member's token
  *   other --route prefixes  as given, with no token (an editor, say)
  *   everything else         --default: the static server or dev server
@@ -34,7 +34,6 @@ import https from "node:https";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-import { AUTOMATION_PREFIX } from "../auth/automation-gate.mjs";
 import { AGENT_SERVER_ROUTE, mountCanvasAuth } from "../auth/index.mjs";
 import {
   DEFAULT_BIND_HOST,
@@ -51,6 +50,8 @@ import {
   proxyServerInfoRequest,
 } from "../scripts/proxy-utils.mjs";
 
+/** Automation does not run with member sign-in (deliberate cut, for now). */
+const AUTOMATION_PREFIX = "/api/automation";
 const FORBIDDEN_UPGRADE = "HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -128,8 +129,7 @@ OPTIONS:
   -p, --port <port>           Port to listen on (default: 8000)
   -H, --host <host>           Address to bind (default: 127.0.0.1 loopback)
   -r, --route <path=url>      An upstream by path prefix (repeatable). "/api"
-                              is the agent-server and is required;
-                              "/api/automation" is the automation service.
+                              is the agent-server and is required.
   -d, --default <url>         Pages: the static server or dev server (required)
   --base-path <path>          Where Canvas is mounted (default: /)
   --no-referrer-prefix <p>    Send "Referrer-Policy: no-referrer" under <p>
@@ -243,35 +243,15 @@ export function buildConfig(args, env = process.env) {
   );
   const defaultBackend = normalizeUpstream(args.defaultBackend, "--default");
   const agentServer = routes[AGENT_SERVER_ROUTE];
-  const automation = routes[AUTOMATION_PREFIX];
-  for (const service of [agentServer, automation].filter(Boolean)) {
-    if (service !== new URL(service).origin)
-      throw new Error(
-        "Configure the agent-server and automation with bare service origins.",
-      );
-  }
-  if (automation && portOf(automation) === portOf(agentServer)) {
-    throw new Error(
-      `The automation service and the agent-server need their own ports: ${AUTOMATION_PREFIX}=${automation}, ${AGENT_SERVER_ROUTE}=${agentServer}.`,
-    );
-  }
-  if (
-    [agentServer, automation].some(
-      (u) => u && portOf(u) === portOf(defaultBackend),
-    )
-  ) {
+  if (agentServer !== new URL(agentServer).origin)
+    throw new Error("Configure the agent-server with a bare service origin.");
+  if (portOf(agentServer) === portOf(defaultBackend)) {
     throw new Error(
       `The pages need their own port: --default ${defaultBackend} is a backend's.`,
     );
   }
   for (const [prefix, url] of Object.entries(routes)) {
-    const port = portOf(url);
-    routes[prefix] =
-      port === portOf(agentServer)
-        ? agentServer
-        : automation && port === portOf(automation)
-          ? automation
-          : url;
+    if (portOf(url) === portOf(agentServer)) routes[prefix] = agentServer;
   }
   return {
     port: Number.isInteger(args.port) ? args.port : 8000,
@@ -309,7 +289,6 @@ export function startFront(config, { env = process.env, auth } = {}) {
 
   const prefixed = createRouter(config.routes);
   const agentServer = prefixed(AGENT_SERVER_ROUTE);
-  const automation = config.routes[AUTOMATION_PREFIX] ?? null;
   const proxy = createProxyHandlers({ label: `front:${config.port}` });
   const uninstallDiagnostics = proxy.installDiagnostics();
 
@@ -335,21 +314,18 @@ export function startFront(config, { env = process.env, auth } = {}) {
       res.setHeader("Referrer-Policy", "no-referrer");
     }
     if (matchesPathPrefix(url, AUTOMATION_PREFIX)) {
-      // The automation key goes only to the automation service.
-      if (backend !== automation) {
-        res.writeHead(404, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            error: {
-              code: "not_found",
-              message: "Automation is not running here.",
-            },
-          }),
-        );
-        return;
-      }
-      if (canvasAuth.gateAutomation(req, res)) return;
-    } else if (backend === agentServer) {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          error: {
+            code: "not_found",
+            message: "Automation is not running here.",
+          },
+        }),
+      );
+      return;
+    }
+    if (backend === agentServer) {
       // A member's session became a token, or the request was refused.
       if (canvasAuth.gateAgentServer(req, res)) return;
     }
@@ -396,7 +372,6 @@ export function startFront(config, { env = process.env, auth } = {}) {
       return;
     }
     const url = req.url ?? "/";
-    // The automation service has no sockets; its gate cannot check one.
     if (matchesPathPrefix(url, AUTOMATION_PREFIX)) {
       socket.end(FORBIDDEN_UPGRADE);
       return;
@@ -455,12 +430,7 @@ export function startFront(config, { env = process.env, auth } = {}) {
         ([a], [b]) => b.length - a.length,
       );
       for (const [prefix, url] of sorted) {
-        const note =
-          url === agentServer
-            ? " (agent-server, member token)"
-            : matchesPathPrefix(prefix, AUTOMATION_PREFIX)
-              ? " (automation, role check)"
-              : "";
+        const note = url === agentServer ? " (agent-server, member token)" : "";
         console.log(`  ${prefix} -> ${url}${note}`);
       }
       console.log(`  * (pages) -> ${config.defaultBackend}`);

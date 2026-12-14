@@ -1,21 +1,14 @@
 /**
  * The member gates in front of the backends: a member's session cookie
  * becomes a short-lived agent-server token on forwarded requests and
- * sockets, writes and sockets must come from the page's own origin, open
- * member sockets close when their session ends, and the automation service
- * gets a role check per route.
+ * sockets, writes and sockets must come from the page's own origin, and
+ * open member sockets close when their session ends.
  *
  * No ownership here either: the gates compare a member's role with a route,
  * never a member with a resource.
  */
 
-import {
-  classifyAutomationRequest,
-  takesServiceToken,
-} from "./automation-gate.mjs";
 import { readCookie, withoutCookie } from "./cookies.mjs";
-
-const WRITE = "write";
 
 const AGENT_SERVER_AUDIENCE = "agent-server";
 // A cached token is reused while it has at least this long left.
@@ -71,7 +64,6 @@ function isWorkspaceSessionPath(url) {
  * @param {(req: import("node:http").IncomingMessage) => boolean} options.isOwnOrigin
  * @param {(res: import("node:http").ServerResponse, status: number, body: unknown, headers?: object) => void} options.send
  * @param {{ record: Function }} options.writeLog
- * @param {string | null} options.automationKey
  */
 export function createGates({
   config,
@@ -85,7 +77,6 @@ export function createGates({
   isOwnOrigin,
   send,
   writeLog,
-  automationKey,
 }) {
   // Tokens minted for requests the host forwards, by session id or key.
   const forwardTokens = new Map();
@@ -189,101 +180,7 @@ export function createGates({
   socketSweep.unref?.();
 
   /**
-   * Role check in front of the automation service. Returns true when it
-   * answered (refused) the request; otherwise it has swapped the caller's
-   * credential for the local key and the proxy forwards it.
-   */
-  function gateAutomation(req, res) {
-    const routeClass = classifyAutomationRequest(req.method, req.url);
-    if (routeClass === "public") {
-      delete req.headers.authorization;
-      delete req.headers.cookie;
-      delete req.headers["x-session-api-key"];
-      return false;
-    }
-    if (!routeClass) {
-      send(res, 403, {
-        error: {
-          code: "forbidden",
-          message: "This automation route is not available.",
-        },
-      });
-      return true;
-    }
-    let principal = authorize(req, {
-      audience: "automation",
-      cookie: false,
-    });
-    // The Canvas page itself: a member's session cookie, with no credential
-    // of its own. Like the agent-server routes, a write must come from this
-    // host's own origin. The cookie never reaches the service either way.
-    if (
-      !principal &&
-      !req.headers.authorization &&
-      !req.headers["x-session-api-key"]
-    ) {
-      const resolved = sessionFromCookie(req);
-      if (resolved) {
-        const method = (req.method ?? "GET").toUpperCase();
-        if (
-          (routeClass === WRITE || !SAFE_METHODS.has(method)) &&
-          !isOwnOrigin(req)
-        ) {
-          send(res, 403, {
-            error: {
-              code: "forbidden",
-              message: "This request must come from the OpenHands page itself.",
-            },
-          });
-          return true;
-        }
-        principal = memberPrincipal(resolved.member, resolved.session.id);
-      }
-    }
-    if (
-      !principal &&
-      /^Bearer\s+\S/i.test(String(req.headers.authorization ?? "")) &&
-      takesServiceToken(req.url)
-    ) {
-      // A run's own scoped token: the service verifies it; it goes on
-      // unchanged, without the local key.
-      delete req.headers.cookie;
-      delete req.headers["x-session-api-key"];
-      return false;
-    }
-    if (!principal) {
-      send(res, 401, {
-        error: { code: "unauthenticated", message: "Sign in first." },
-      });
-      return true;
-    }
-    if (routeClass === WRITE && principal.role !== WRITE) {
-      send(res, 403, {
-        error: { code: "forbidden", message: "This needs a write member." },
-      });
-      return true;
-    }
-    delete req.headers.authorization;
-    delete req.headers.cookie;
-    if (automationKey) req.headers["x-session-api-key"] = automationKey;
-    else delete req.headers["x-session-api-key"];
-    if (routeClass === WRITE) {
-      const route = String(req.url ?? "").split("?")[0];
-      const method = req.method;
-      res.on("finish", () => {
-        writeLog.record(principal, "automation.write", {
-          method,
-          route,
-          status: res.statusCode,
-        });
-      });
-    }
-    return false;
-  }
-
-  /**
-   * In front of every request forwarded to the agent-server (not pages,
-   * not automation). Returns true when it answered (refused) the request;
+   * In front of every request forwarded to the agent-server (not pages). Returns true when it answered (refused) the request;
    * otherwise the request carries the member's token and the proxy
    * forwards it.
    */
@@ -356,7 +253,6 @@ export function createGates({
   }
 
   return {
-    gateAutomation,
     gateAgentServer,
     gateAgentServerUpgrade,
     sweepMemberSockets,
