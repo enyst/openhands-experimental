@@ -12,8 +12,18 @@ import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { I18nKey } from "#/i18n/declaration";
 import useMetricsStore from "#/stores/metrics-store";
 import { buildUsageBreakdown } from "#/utils/conversation-metrics";
+import ProjectsService, {
+  type Project,
+  type ProjectUsage,
+} from "#/api/projects-service/projects-service.api";
 
 const useActiveConversationMock = vi.fn();
+const projectsFlag = vi.hoisted(() => ({ on: false }));
+
+vi.mock("#/hooks/query/use-experimental-features", () => ({
+  useIsExperimentalFeatureEnabled: (key: string) =>
+    key === "projects" && projectsFlag.on,
+}));
 
 vi.mock("#/hooks/query/use-active-conversation", () => ({
   useActiveConversation: () => useActiveConversationMock(),
@@ -60,10 +70,12 @@ const runtimeInfo = (
 function renderPanel(
   usageToMetrics: Record<string, RuntimeMetrics>,
   agentKind = "openhands",
+  tags: Record<string, string> = {},
 ) {
   useActiveConversationMock.mockReturnValue({
     data: {
       id: CONVERSATION_ID,
+      tags,
       conversation_url: `http://localhost:8000/api/conversations/${CONVERSATION_ID}`,
       session_api_key: "key",
       agent_kind: agentKind,
@@ -191,5 +203,136 @@ describe("UsagePanel cost transparency", () => {
     const breakdown = screen.getByTestId("usage-model-breakdown");
     expect(within(breakdown).getByText("$2.0000")).toBeInTheDocument();
     expect(within(breakdown).getByText("$0.5000")).toBeInTheDocument();
+  });
+});
+
+const PROJECT_ID = "a1b2c3";
+const WORKER_ID = "0f0f0f";
+
+const snapshot = (cost: number, input: number, output: number) => ({
+  model_name: "deepseek/deepseek-flash",
+  accumulated_cost: cost,
+  accumulated_token_usage: {
+    prompt_tokens: input,
+    completion_tokens: output,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+  },
+});
+
+const projectUsage: ProjectUsage = {
+  project_id: PROJECT_ID,
+  total: snapshot(0.33, 30_000, 3_000),
+  models: [snapshot(0.33, 30_000, 3_000)],
+  conversations: [
+    {
+      conversation_id: CONVERSATION_ID,
+      title: "Coordinator title",
+      coordinator: true,
+      usage: snapshot(0.03, 3_000, 300),
+    },
+    {
+      conversation_id: WORKER_ID,
+      title: "Write the docs",
+      coordinator: false,
+      usage: snapshot(0.3, 27_000, 2_700),
+    },
+    {
+      conversation_id: "0e0e0e",
+      title: "Broken",
+      coordinator: false,
+      usage: null,
+    },
+  ],
+};
+
+describe("UsagePanel in a project", () => {
+  beforeEach(() => {
+    projectsFlag.on = true;
+    useMetricsStore.getState().resetMetrics();
+    vi.spyOn(LLMBalanceService, "getBalance").mockRejectedValue(
+      new Error("no balance"),
+    );
+    vi.spyOn(ProjectsService, "getUsage").mockResolvedValue(projectUsage);
+    vi.spyOn(ProjectsService, "listConversations").mockResolvedValue({
+      project_id: PROJECT_ID,
+      coordinator: null,
+      conversations: [
+        {
+          conversation_id: WORKER_ID,
+          attention: "resolved",
+        } as never,
+      ],
+    });
+  });
+
+  afterEach(() => {
+    projectsFlag.on = false;
+    vi.restoreAllMocks();
+  });
+
+  const ledBy = (coordinator: string) =>
+    vi.spyOn(ProjectsService, "getProject").mockResolvedValue({
+      id: PROJECT_ID,
+      coordinator_conversation_id: coordinator,
+    } as Project);
+
+  it("shows the coordinator the whole project's spend, a row per conversation", async () => {
+    ledBy(CONVERSATION_ID);
+    renderPanel(
+      { agent: llmMetrics("deepseek/deepseek-flash", 0.03, 3_000, 300) },
+      "openhands",
+      { project: PROJECT_ID },
+    );
+
+    expect(await screen.findByTestId("project-usage-total")).toHaveTextContent(
+      "$0.3300",
+    );
+    const rows = await screen.findAllByTestId("project-usage-conversation");
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual([
+      "/conversations/convusage",
+      `/conversations/${WORKER_ID}`,
+      "/conversations/0e0e0e",
+    ]);
+    expect(rows[0]).toHaveTextContent(I18nKey.PROJECTS$COORDINATOR);
+    await waitFor(() =>
+      expect(rows[1]).toHaveTextContent(I18nKey.PROJECT_USAGE$RESOLVED),
+    );
+    expect(rows[2]).toHaveTextContent(I18nKey.PROJECT_USAGE$UNREADABLE);
+    // The coordinator's own usage stays below, named as its own.
+    expect(
+      screen.getByText(I18nKey.PROJECT_USAGE$THIS_CONVERSATION),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a worker's Usage tab to its own conversation", async () => {
+    ledBy(WORKER_ID);
+    renderPanel(
+      { agent: llmMetrics("deepseek/deepseek-flash", 0.3, 27_000, 2_700) },
+      "openhands",
+      { project: PROJECT_ID },
+    );
+
+    expect(await screen.findByTestId("total-cost-value")).toHaveTextContent(
+      "$0.3000",
+    );
+    expect(screen.queryByTestId("project-usage")).not.toBeInTheDocument();
+    expect(ProjectsService.getUsage).not.toHaveBeenCalled();
+  });
+
+  it("leaves the project out with Projects turned off", async () => {
+    projectsFlag.on = false;
+    ledBy(CONVERSATION_ID);
+    renderPanel(
+      { agent: llmMetrics("deepseek/deepseek-flash", 0.03, 3_000, 300) },
+      "openhands",
+      { project: PROJECT_ID },
+    );
+
+    expect(await screen.findByTestId("total-cost-value")).toBeInTheDocument();
+    expect(screen.queryByTestId("project-usage")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(I18nKey.CONVERSATION$TOKEN_USAGE),
+    ).toBeInTheDocument();
   });
 });

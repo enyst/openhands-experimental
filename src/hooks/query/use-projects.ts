@@ -80,6 +80,23 @@ export function useProjectConversations(projectId: string | undefined) {
   });
 }
 
+/**
+ * What the project has cost, summed over its conversations. Polled like a
+ * conversation's own usage, since workers spend on their own.
+ */
+export function useProjectUsage(projectId: string | undefined) {
+  const { backend } = useActiveBackend();
+  const enabled = useProjectsEnabled();
+  return useQuery({
+    queryKey: [...projectsQueryRoot(backend), "usage", projectId],
+    queryFn: () => ProjectsService.getUsage(projectId!),
+    enabled: enabled && !!projectId,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    meta: { disableToast: true },
+  });
+}
+
 /** A project as the sidebar lists it. */
 export interface ProjectNavItem {
   project: Project;
