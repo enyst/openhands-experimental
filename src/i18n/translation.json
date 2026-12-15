@@ -50830,23 +50830,5 @@
     "uk": "Щонайменше {{cost}}",
     "ca": "Com a mínim {{cost}}",
     "id": "Setidaknya {{cost}}"
-  },
-  "PROJECT_USAGE$UNKNOWN_UNIT": {
-    "en": "{{amount}} (unit unknown)",
-    "ja": "{{amount}}（単位不明）",
-    "zh-CN": "{{amount}}（单位未知）",
-    "zh-TW": "{{amount}}（單位未知）",
-    "ko-KR": "{{amount}} (단위 알 수 없음)",
-    "no": "{{amount}} (ukjent enhet)",
-    "it": "{{amount}} (unità sconosciuta)",
-    "pt": "{{amount}} (unidade desconhecida)",
-    "es": "{{amount}} (unidad desconocida)",
-    "ar": "{{amount}} (وحدة غير معروفة)",
-    "fr": "{{amount}} (unité inconnue)",
-    "tr": "{{amount}} (birim bilinmiyor)",
-    "de": "{{amount}} (Einheit unbekannt)",
-    "uk": "{{amount}} (одиниця невідома)",
-    "ca": "{{amount}} (unitat desconeguda)",
-    "id": "{{amount}} (satuan tidak diketahui)"
   }
 }

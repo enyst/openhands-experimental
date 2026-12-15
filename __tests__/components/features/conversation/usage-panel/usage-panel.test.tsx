@@ -221,7 +221,6 @@ const snapshot = (
   cost,
   currency,
   cost_by_currency: cost > 0 ? { [currency]: cost } : {},
-  unknown_unit_costs: [],
   priced: !(cost === 0 && input + output > 0),
   accumulated_token_usage: {
     prompt_tokens: input,
@@ -428,33 +427,6 @@ describe("UsagePanel in a project", () => {
     const row = await screen.findByTestId("project-usage-conversation");
     expect(row).toHaveTextContent("2.0000 EUR + 3.0000 XCR");
     expect(row).not.toHaveTextContent(/\$\d/);
-  });
-
-  it("never shows a cost of unknown unit as dollars", async () => {
-    const unknown: ProjectSpend = {
-      ...snapshot(0, 1_000, 100),
-      priced: true,
-      cost: null,
-      currency: null,
-      unknown_unit_costs: [2, 3],
-    };
-    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
-      ...projectUsage,
-      total: unknown,
-      complete: true,
-      models: [unknown],
-      conversations: [{ ...projectUsage.conversations[1], usage: unknown }],
-    });
-    coordinatorTab();
-
-    const row = await screen.findByTestId("project-usage-conversation");
-    expect(row).toHaveTextContent(
-      `${I18nKey.PROJECT_USAGE$UNKNOWN_UNIT} + ${I18nKey.PROJECT_USAGE$UNKNOWN_UNIT}`,
-    );
-    expect(row).not.toHaveTextContent(/\$\d/);
-    expect(screen.getByTestId("project-usage-total")).not.toHaveTextContent(
-      /\$\d/,
-    );
   });
 
   it("marks a total that leaves out an unpriced model", async () => {

@@ -20,8 +20,6 @@ const tokensOf = (spend: ProjectSpend | null) => ({
   output: spend?.accumulated_token_usage?.completion_tokens ?? 0,
 });
 
-type Translate = ReturnType<typeof useTranslation>["t"];
-
 /** Dollars as on every Usage card; another currency by its code. */
 const withCurrency = (dollars: string, currency: string) =>
   currency === "USD" || !dollars.includes("$")
@@ -29,27 +27,18 @@ const withCurrency = (dollars: string, currency: string) =>
     : `${dollars.replace("$", "")} ${currency}`;
 
 const spentAnything = (spend: ProjectSpend) =>
-  Object.values(spend.cost_by_currency).some((amount) => amount > 0) ||
-  spend.unknown_unit_costs.some((amount) => amount > 0);
+  Object.values(spend.cost_by_currency).some((amount) => amount > 0);
 
-/**
- * Each currency's amount on its own, never added up ("2.0000 EUR + $1.0000"),
- * then each amount of unknown unit on its own.
- */
-const costText = (spend: ProjectSpend | null, t: Translate) => {
+/** Each currency's amount on its own, never added up: "2.0000 EUR + $1.0000". */
+const costText = (spend: ProjectSpend | null) => {
   const { input, output } = tokensOf(spend);
-  const tokens = input + output;
-  const known = Object.entries(spend?.cost_by_currency ?? {}).map(
-    ([currency, amount]) =>
-      withCurrency(formatUsageCost(amount, tokens), currency),
-  );
-  const unknown = (spend?.unknown_unit_costs ?? []).map((amount) =>
-    t(I18nKey.PROJECT_USAGE$UNKNOWN_UNIT, {
-      amount: formatUsageCost(amount, tokens).replace("$", ""),
-    }),
-  );
-  const parts = [...known, ...unknown];
-  return parts.length > 0 ? parts.join(" + ") : formatUsageCost(0, tokens);
+  const amounts = Object.entries(spend?.cost_by_currency ?? {});
+  if (amounts.length === 0) return formatUsageCost(0, input + output);
+  return amounts
+    .map(([currency, amount]) =>
+      withCurrency(formatUsageCost(amount, input + output), currency),
+    )
+    .join(" + ");
 };
 
 const breakdownEntry = (model: ProjectSpend): UsageBreakdownEntry => ({
@@ -88,7 +77,7 @@ function ConversationUsageRow({
             {title}
           </span>
           <span className="shrink-0 text-sm tabular-nums">
-            {row.usage ? costText(row.usage, t) : "—"}
+            {row.usage ? costText(row.usage) : "—"}
           </span>
         </span>
         <span className="text-xs text-muted">
@@ -133,7 +122,7 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
   const unpriced = !usage.total.priced;
   // The measured total, zero included, only when every member was read and
   // priced. Otherwise a lower bound, or unknown when that bound is nothing.
-  let headline = costText(usage.total, t);
+  let headline = costText(usage.total);
   if (readable.length === 0) headline = "—";
   else if (!usage.complete || unpriced) {
     headline = spentAnything(usage.total)
@@ -144,7 +133,7 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
     usage.models.map((model) => [model.model_name ?? "", model]),
   );
   const formatModelCost = (entry: UsageBreakdownEntry) =>
-    costText(modelSpend.get(entry.modelName) ?? null, t);
+    costText(modelSpend.get(entry.modelName) ?? null);
 
   return (
     <section
