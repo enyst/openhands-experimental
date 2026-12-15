@@ -1,0 +1,16 @@
+Signed-out settings: HTTP 401 (expected 401)
+Write agent reads settings with Bearer: HTTP 200 (expected 200)
+Write agent credential in retired header: HTTP 401 (expected 401)
+Invalid credential in retired header: HTTP 401 (expected 401)
+Read agent reads conversation count: HTTP 200 (expected 200)
+Read agent cannot update Projects: HTTP 403 (expected 403)
+Write agent updates Projects: HTTP 200 (expected 200)
+Write agent resets Projects: HTTP 200 (expected 200)
+Server info: HTTP 200 (expected 200)
+{
+  "version": "1.67.0",
+  "sdk_version": "1.67.0",
+  "build_git_sha": "unknown",
+  "custom_openai_models": true,
+  "project_archive": true
+}
