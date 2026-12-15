@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "helper": {
+      "profile": null,
+      "model": null,
+      "status": "off",
+      "cost_per_use": null
+    },
+    "daily_limit": 0.15,
+    "spend": {
+      "today_cost": 0,
+      "today_uses": 0,
+      "week_cost": 0,
+      "week_uses": 0,
+      "last_ok_at": null,
+      "last_error": null,
+      "last_error_at": null
+    },
+    "choices": []
+  }
+}
+{
+  "ok": true,
+  "path": "evidence/F30.intelligent-ui-setup/desktop-limit.png",
+  "url": "http://127.0.0.1:18800/settings/experimental",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}

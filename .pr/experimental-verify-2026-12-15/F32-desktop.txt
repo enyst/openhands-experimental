@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/b033d4eba06e406ca4b6e8df859cb7d5",
+  "status": 200
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "value": "03f40905add91f4e"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/b033d4eba06e406ca4b6e8df859cb7d5"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/b033d4eba06e406ca4b6e8df859cb7d5"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/b033d4eba06e406ca4b6e8df859cb7d5"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "id": "b033d4eba06e406ca4b6e8df859cb7d5",
+  "coordinator_conversation_id": "090d9566f80e4186806ae9e43390e390",
+  "archived_at": "2026-12-15T22:32:50.598170Z"
+}
+{
+  "ok": true,
+  "path": "evidence/F32.archive/desktop-project.png",
+  "url": "http://127.0.0.1:18810/projects/b033d4eba06e406ca4b6e8df859cb7d5",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/conversations/090d9566-f80e-4186-806a-e9e43390e390",
+  "status": 200
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "path": "evidence/F32.archive/desktop-coordinator.png",
+  "url": "http://127.0.0.1:18810/conversations/090d9566-f80e-4186-806a-e9e43390e390",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
