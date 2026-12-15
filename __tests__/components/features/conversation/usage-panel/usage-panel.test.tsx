@@ -429,6 +429,26 @@ describe("UsagePanel in a project", () => {
     expect(row).not.toHaveTextContent(/\$\d/);
   });
 
+  it("never shows a cost of unknown unit as dollars", async () => {
+    const unknown: ProjectSpend = {
+      ...snapshot(2, 1_000, 100, "XXX"),
+      cost: 2,
+      currency: "XXX",
+    };
+    vi.mocked(ProjectsService.getUsage).mockResolvedValue({
+      ...projectUsage,
+      total: unknown,
+      complete: true,
+      models: [unknown],
+      conversations: [{ ...projectUsage.conversations[1], usage: unknown }],
+    });
+    coordinatorTab();
+
+    const row = await screen.findByTestId("project-usage-conversation");
+    expect(row).toHaveTextContent(I18nKey.PROJECT_USAGE$UNKNOWN_UNIT);
+    expect(row).not.toHaveTextContent(/\$\d/);
+  });
+
   it("marks a total that leaves out an unpriced model", async () => {
     vi.mocked(ProjectsService.getUsage).mockResolvedValue({
       ...projectUsage,
