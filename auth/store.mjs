@@ -1,6 +1,7 @@
 /**
- * The member store: members, their sign-in identities, invites and sessions,
- * in one SQLite file under the Canvas state directory.
+ * The member store: members, their sign-in identities, invites and
+ * sessions, in one SQLite file under the Canvas state directory. An agent is
+ * a member too (id `agent:<uuid>`), whose key is a session that never expires.
  *
  * No table names a conversation, project or any other resource, so nothing
  * here can become an owner: access is the member's role and nothing else.
@@ -8,8 +9,8 @@
  * The SQL is plain (no SQLite-only features beyond `INSERT OR IGNORE`), so a
  * Cloudflare deployment can later run the same statements on D1.
  *
- * Secrets are never stored: a session or invite keeps only the SHA-256 of its
- * random secret, and provider tokens never reach this file.
+ * Secrets are never stored: a session, invite or agent key keeps only the SHA-256
+ * of its random secret, and provider tokens never reach this file.
  */
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -20,6 +21,8 @@ import { DatabaseSync } from "node:sqlite";
 export const ROLES = /** @type {const} */ (["read", "write"]);
 export const PROVIDERS = /** @type {const} */ (["github", "google"]);
 export const GUEST_ID = "guest";
+/** This computer's own write member, signed in by a launcher's link. */
+export const LOCAL_ID = "local";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A member's browser session: renewed by use for 30 days, re-login after 90. */
@@ -28,6 +31,8 @@ export const SESSION_ABSOLUTE_MS = 90 * DAY_MS;
 /** A guest session lasts one day and is never renewed. */
 export const GUEST_SESSION_MS = 1 * DAY_MS;
 export const INVITE_TTL_MS = 7 * DAY_MS;
+/** How long the launcher's one-time sign-in link stays good. */
+export const LOCAL_LINK_MS = 15 * 60 * 1000;
 /** How often a session in use writes its new expiry and last-seen time. */
 const TOUCH_INTERVAL_MS = 60 * 1000;
 
@@ -102,6 +107,15 @@ export function newSecret() {
   return randomBytes(32).toString("base64url");
 }
 
+/** Agent keys start with this, so a leaked one is easy to spot. */
+export const KEY_PREFIX = "ohk_";
+const AGENT_PREFIX = "agent:";
+const AGENT_NAME_MAX = 80;
+/** An agent's key lasts until its member is disabled or changes role. */
+const NEVER = Number.MAX_SAFE_INTEGER;
+
+export const isAgentId = (id) => String(id).startsWith(AGENT_PREFIX);
+
 /**
  * @param {{ dir?: string, file?: string, now?: () => number }} options
  */
@@ -163,6 +177,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       role: row.role,
       status: row.status,
       is_guest: Boolean(row.is_guest),
+      is_agent: isAgentId(row.id),
       generation: row.generation,
       identities: identitiesOf(row.id),
       signed_in: isSignedIn(row.id, row.generation),
@@ -170,9 +185,11 @@ export function openMemberStore({ dir, file, now = Date.now }) {
     };
   }
 
+  /** People with write: agents and Guest never keep an instance open. */
   function activeWriters() {
     return q(
-      "SELECT COUNT(*) AS n FROM members WHERE role = 'write' AND status = 'active' AND is_guest = 0",
+      `SELECT COUNT(*) AS n FROM members WHERE role = 'write' AND status = 'active'
+       AND is_guest = 0 AND id NOT LIKE '${AGENT_PREFIX}%'`,
     ).get().n;
   }
 
@@ -323,6 +340,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
           return describe(row);
         }
         const losesWrite =
+          !isAgentId(row.id) &&
           row.role === "write" &&
           row.status === "active" &&
           (nextRole !== "write" || nextStatus !== "active");
@@ -562,6 +580,9 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       if (session?.revoked_at !== null || session.expires_at <= t) {
         return null;
       }
+      // An unspent local sign-in link is not a session: only
+      // redeemLocalLink may spend it.
+      if (session.member_id === LOCAL_ID && !session.sliding) return null;
       const member = getMemberRow(session.member_id);
       if (
         member?.status !== "active" ||
@@ -601,6 +622,91 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       return q(
         "UPDATE sessions SET revoked_at = ? WHERE member_id = ? AND revoked_at IS NULL",
       ).run(now(), memberId).changes;
+    },
+
+    /**
+     * People sign in, agents use keys: an agent is a member with no sign-in
+     * identity, and its key is a session that does not expire. Disabling the
+     * agent or changing its role ends the key (generation), like any session.
+     * The key is shown once; only its hash is kept.
+     */
+    createAgent({ name, role }) {
+      if (!ROLES.includes(role)) {
+        throw new StoreError("invalid", "Role must be read or write.");
+      }
+      const label = String(name ?? "").trim();
+      if (!label || label.length > AGENT_NAME_MAX) {
+        throw new StoreError(
+          "invalid",
+          `Name the agent (up to ${AGENT_NAME_MAX} characters).`,
+        );
+      }
+      return transaction(() => {
+        const id = `${AGENT_PREFIX}${randomUUID()}`;
+        const secret = `${KEY_PREFIX}${newSecret()}`;
+        const t = now();
+        q(
+          `INSERT INTO members (id, display_name, role, status, created_at, updated_at)
+           VALUES (?, ?, ?, 'active', ?, ?)`,
+        ).run(id, label, role, t, t);
+        q(
+          `INSERT INTO sessions (id, secret_hash, member_id, generation, created_at, last_seen,
+           expires_at, absolute_expires_at, sliding) VALUES (?, ?, ?, 1, ?, ?, ?, ?, 0)`,
+        ).run(randomUUID(), sha256(secret), id, t, t, NEVER, NEVER);
+        return { member: describe(getMemberRow(id)), secret };
+      });
+    },
+
+    /**
+     * A one-time sign-in link for this computer: a Canvas on loopback has no
+     * provider before anyone sets one up, so its launcher prints this link
+     * (as Jupyter prints its token). Makes the `local` write member once;
+     * the link is an unspent session of it that `redeemLocalLink` swaps for
+     * a browser session. It lasts 15 minutes, and a new link ends older ones.
+     * Disabling the member ends its links too.
+     */
+    createLocalLink() {
+      const t = now();
+      q(
+        `INSERT OR IGNORE INTO members (id, display_name, role, status, created_at, updated_at)
+         VALUES (?, 'This computer', 'write', 'active', ?, ?)`,
+      ).run(LOCAL_ID, t, t);
+      // A new link ends every earlier one that was not used.
+      q(
+        `UPDATE sessions SET revoked_at = ? WHERE member_id = ? AND sliding = 0
+         AND revoked_at IS NULL`,
+      ).run(t, LOCAL_ID);
+      const secret = newSecret();
+      q(
+        `INSERT INTO sessions (id, secret_hash, member_id, generation, created_at, last_seen,
+         expires_at, absolute_expires_at, sliding)
+         SELECT ?, ?, id, generation, ?, ?, ?, ?, 0 FROM members WHERE id = ?`,
+      ).run(
+        randomUUID(),
+        sha256(secret),
+        t,
+        t,
+        t + LOCAL_LINK_MS,
+        t + LOCAL_LINK_MS,
+        LOCAL_ID,
+      );
+      return secret;
+    },
+
+    /** Spend a local sign-in link for a browser session, or null. */
+    redeemLocalLink(secret, options = {}) {
+      if (typeof secret !== "string" || !secret) return null;
+      return transaction(() => {
+        const link = q(
+          `SELECT s.id FROM sessions s JOIN members m ON m.id = s.member_id
+           WHERE s.secret_hash = ? AND m.id = ? AND m.status = 'active'
+           AND s.generation = m.generation AND s.sliding = 0
+           AND s.revoked_at IS NULL AND s.expires_at > ?`,
+        ).get(sha256(secret), LOCAL_ID, now());
+        if (!link) return null;
+        this.revokeSession(link.id);
+        return this.createSession(LOCAL_ID, options);
+      });
     },
 
     activeWriters,

@@ -366,6 +366,68 @@ describe("Members settings", () => {
     expect(revoke).toHaveBeenCalledWith("i1");
   });
 
+  it("makes an agent with read or write access, lists it as a member, and shows its key once", async () => {
+    vi.spyOn(membersService, "getMemberSession").mockResolvedValue(
+      signedIn(writer),
+    );
+    const grumpy = member({
+      id: "agent:a1",
+      display_name: "Grumpy",
+      is_agent: true,
+      signed_in: false,
+    });
+    vi.spyOn(membersService, "listMembers")
+      .mockResolvedValueOnce([ada])
+      .mockResolvedValue([ada, grumpy]);
+    const create = vi
+      .spyOn(membersService, "createAgent")
+      .mockResolvedValue({ member: grumpy, secret: "ohk_secret" });
+    const user = userEvent.setup();
+
+    renderWithProviders(<MembersSettingsScreen />);
+
+    expect(await screen.findByTestId("agent-keys-tagline")).toHaveTextContent(
+      "KEYS$TAGLINE",
+    );
+    expect(screen.getByTestId("agent-key-create")).toBeDisabled();
+    await user.type(screen.getByTestId("agent-key-name"), "Grumpy");
+    await user.selectOptions(screen.getByTestId("agent-key-role"), "write");
+    await user.click(screen.getByTestId("agent-key-create"));
+    expect(create).toHaveBeenCalledWith({ name: "Grumpy", role: "write" });
+    expect(await screen.findByTestId("agent-key-secret")).toHaveValue(
+      "ohk_secret",
+    );
+    await user.click(screen.getByTestId("agent-key-done"));
+    expect(screen.queryByTestId("agent-key-secret")).toBeNull();
+
+    // The agent is a member: it is revoked by disabling it in the list.
+    await waitFor(() => expect(rowFor("Grumpy")).toBeTruthy());
+    expect(
+      within(rowFor("Grumpy")).getByTestId("member-agent-tag"),
+    ).toBeInTheDocument();
+  });
+
+  it("gives an agent's browser, even with write access, no controls and no keys", async () => {
+    vi.spyOn(membersService, "getMemberSession").mockResolvedValue(
+      signedIn({
+        ...writer,
+        id: "agent:a1",
+        display_name: "Grumpy",
+        is_agent: true,
+      }),
+    );
+    vi.spyOn(membersService, "listMembers").mockResolvedValue([ada]);
+    const listInvites = vi.spyOn(membersService, "listInvites");
+
+    renderWithProviders(<MembersSettingsScreen />);
+
+    await screen.findByTestId("members-table");
+    expect(screen.queryByTestId("member-disable-button")).toBeNull();
+    expect(screen.queryByTestId("agent-keys")).toBeNull();
+    expect(screen.queryByTestId("invite-form")).toBeNull();
+    expect(listInvites).not.toHaveBeenCalled();
+  });
+
   it("shows a read member the list with no controls and no invites", async () => {
     vi.spyOn(membersService, "getMemberSession").mockResolvedValue(
       signedIn({

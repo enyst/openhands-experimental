@@ -1,5 +1,7 @@
 # Self-Hosting Agent Canvas on a Virtual Machine
 
+> **This fork:** there is no shared session key and no `--public` mode, so the steps below no longer apply. People sign in with GitHub or Google through the front, and agents use keys; see [deploy/linode/README.md](../deploy/linode/README.md).
+
 This guide walks through running Agent Canvas on a virtual machine (VM) so you
 can reach it from anywhere via a browser.
 

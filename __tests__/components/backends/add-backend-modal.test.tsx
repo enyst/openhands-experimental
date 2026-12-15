@@ -412,7 +412,7 @@ describe("AddBackendModal – connection chooser", () => {
     const localGuidance = screen.getByTestId("add-backend-local-guidance");
     expect(localGuidance).toHaveTextContent("BACKEND$LOCAL_SETUP_DESCRIPTION");
     expect(localGuidance).toHaveTextContent(
-      "agent-canvas --backend-only --port 8001",
+      "SESSION_API_KEY=<your key> uvx --from openhands-agent-server agent-server --port 8001",
     );
 
     await user.click(screen.getByTestId("add-backend-location-option-remote"));

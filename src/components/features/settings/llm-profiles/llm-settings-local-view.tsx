@@ -34,6 +34,7 @@ import {
 import { SdkSectionSaveControl } from "../sdk-settings/sdk-section-page";
 import {
   buildProfileLlmConfig,
+  getProfileLlmChanges,
   profileConfigToFormValues,
 } from "./llm-profile-form";
 import {
@@ -326,10 +327,7 @@ export function LlmSettingsLocalView() {
           : {};
       dirtyLlm = {
         ...((initialPayload.llm ?? {}) as Record<string, unknown>),
-        ...((saveControl.getDirtyPayload().llm ?? {}) as Record<
-          string,
-          unknown
-        >),
+        ...getProfileLlmChanges(saveControl),
       };
     } catch (error) {
       displayErrorToast(

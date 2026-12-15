@@ -34,11 +34,7 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 import sirv from "sirv";
 
-import {
-  applySessionKeyPolicy,
-  DEFAULT_BIND_HOST,
-  isForeignLoopbackRequest,
-} from "./bind-host.mjs";
+import { DEFAULT_BIND_HOST, isForeignLoopbackRequest } from "./bind-host.mjs";
 import { resolveFeaturePolicy } from "./feature-policy.mjs";
 import { mountMarsWebBridge } from "./mars-web-bridge.mjs";
 import {
@@ -98,9 +94,7 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
     routes: {},
     rejectPrefixes: [],
     noReferrerPrefixes: [],
-    sessionApiKey: null,
     authRequired: false,
-    allowLanSessionKey: false,
     runtimeServicesInfo: null,
     lockToCloud: null,
     basePath: "/",
@@ -141,9 +135,6 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
         config.routes[prefix] = url;
         break;
       }
-      case "--session-api-key":
-        config.sessionApiKey = argv[++i] || null;
-        break;
       case "--runtime-services-info":
         config.runtimeServicesInfo = argv[++i] || null;
         break;
@@ -155,7 +146,7 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
         break;
       case "--vscode-base-path": {
         const prefix = argv[++i];
-        if (!prefix || !prefix.startsWith("/")) {
+        if (!prefix?.startsWith("/")) {
           throw new Error(
             `--vscode-base-path value must start with '/': ${prefix ?? "(empty)"}`,
           );
@@ -163,19 +154,15 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
         config.vscodeBasePath = prefix.replace(/\/+$/, "") || "/";
         break;
       }
-
       case "--auth-required":
         config.authRequired = true;
         break;
       case "--disable-telemetry":
         config.disableTelemetry = true;
         break;
-      case "--allow-lan-session-key":
-        config.allowLanSessionKey = true;
-        break;
       case "--reject-prefix": {
         const prefix = argv[++i];
-        if (!prefix || !prefix.startsWith("/")) {
+        if (!prefix?.startsWith("/")) {
           throw new Error(
             `--reject-prefix value must start with '/': ${prefix ?? "(empty)"}`,
           );
@@ -185,7 +172,7 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
       }
       case "--no-referrer-prefix": {
         const prefix = argv[++i];
-        if (!prefix || !prefix.startsWith("/")) {
+        if (!prefix?.startsWith("/")) {
           throw new Error(
             `--no-referrer-prefix value must start with '/': ${prefix ?? "(empty)"}`,
           );
@@ -206,27 +193,6 @@ export function parseArgs(argv = process.argv.slice(2), env = process.env) {
   // Canvas. After the loop above so `--help` still works when the environment
   // holds a bad policy — that is when the operator most needs the usage text.
   config.featurePolicy = resolveFeaturePolicy(env);
-
-  // Fallback: allow the session API key to be supplied via the
-  // SESSION_API_KEY environment variable instead of the command line, so
-  // launchers never have to expose it in `ps`/`/proc/<pid>/cmdline` on
-  // shared hosts. Only used in local mode (never with --auth-required).
-  if (!config.sessionApiKey && !config.authRequired && env.SESSION_API_KEY) {
-    config.sessionApiKey = env.SESSION_API_KEY;
-  }
-
-  // Guard: --session-api-key and --auth-required are semantically
-  // mutually exclusive. The first auto-injects the key (local mode);
-  // the second forces the user to paste it (public mode). Combining
-  // both is a misconfiguration.
-  if (config.sessionApiKey && config.authRequired) {
-    console.error(
-      "ERROR: --session-api-key and --auth-required are mutually exclusive.\n" +
-        "  Use --session-api-key for local mode (key auto-injected).\n" +
-        "  Use --auth-required for public mode (user pastes key).",
-    );
-    process.exit(1);
-  }
 
   // Guard: advertising the editor and routing it are the same decision, so
   // they cannot be allowed to drift. This flag is what the frontend gates the
@@ -263,23 +229,13 @@ USAGE:
 OPTIONS:
   -p, --port  <port>           Port to bind (default: 3001)
   -H, --host  <host>           Hostname to bind (default: 127.0.0.1 loopback).
-                               Use 0.0.0.0 or :: to expose on the LAN; the
-                               session key is then not injected unless you also
-                               pass --allow-lan-session-key.
+                               Use 0.0.0.0 or :: to expose on the LAN.
   -d, --dir   <dir>            Directory to serve (default: build)
   -r, --route <prefix=url>     Proxy <prefix> (and subpaths) to <url>;
                                may be repeated. WebSockets supported.
-  --session-api-key <key>      Inject session API key into index.html so the
-                               pre-built frontend authenticates to agent-server
-                               without needing VITE_SESSION_API_KEY baked in.
-                               Alternatively set SESSION_API_KEY env var (not
-                               shown in process listings), which is preferred on
-                               shared hosts.
   --auth-required              Inject authRequired flag into index.html so the
                                pre-built frontend shows the API key entry screen
                                (public mode) without VITE_AUTH_REQUIRED baked in.
-  --allow-lan-session-key      Permit --session-api-key when --host is not
-                               loopback (Docker/container entrypoints only).
   --runtime-services-info <json>
                                Inject a JSON description of the local runtime
                                services into index.html so the pre-built
@@ -341,19 +297,6 @@ ROUTING:
 /**
  * Build a tiny inline script that seeds runtime config into the page.
  *
- * - `sessionApiKey`: exposed to the app two ways so a fresh-localStorage
- *   browser can authenticate even though the published bundle has no
- *   VITE_SESSION_API_KEY baked in:
- *     1. `window.__AGENT_CANVAS_SESSION_API_KEY__` — read by
- *        `getBakedSessionApiKey()` in `agent-server-config.ts` as a fallback
- *        when the env var is empty. This is symmetric with how
- *        `__AGENT_CANVAS_AUTH_REQUIRED__` works for the auth-required flag.
- *     2. Written to `openhands-agent-server-config.sessionApiKey` in
- *        localStorage for compatibility with the legacy storage key. Useful
- *        for any code path that still reads it (e.g. e2e test fixtures).
- *        Always overwrites when the stored value differs so a rotated key
- *        is not shadowed by a stale one.
- *
  * - `authRequired`: sets `window.__AGENT_CANVAS_AUTH_REQUIRED__ = true` so the
  *   pre-built frontend shows the API key entry screen (public mode) without
  *   VITE_AUTH_REQUIRED baked in.
@@ -400,7 +343,6 @@ export function serializeForInlineScript(value) {
 }
 
 function makeConfigInjectionScript(
-  sessionApiKey,
   authRequired,
   runtimeServicesInfo,
   lockToCloud,
@@ -410,26 +352,6 @@ function makeConfigInjectionScript(
   featurePolicy,
 ) {
   const parts = [];
-
-  if (sessionApiKey) {
-    const keyLiteral = serializeForInlineScript(sessionApiKey);
-    // Window global — read at module init by getBakedSessionApiKey().
-    // Set first so it's available even if the localStorage write throws.
-    parts.push(`window.__AGENT_CANVAS_SESSION_API_KEY__=${keyLiteral};`);
-    // Always overwrite when the stored key differs from the runtime key.
-    // A previous session may have persisted a now-stale key; the runtime
-    // value (from --session-api-key) is the server's truth.
-    parts.push(
-      `try{` +
-        `var _k='openhands-agent-server-config',` +
-        `_c=JSON.parse(localStorage.getItem(_k)||'{}');` +
-        `if(_c.sessionApiKey!==${keyLiteral}){` +
-        `_c.sessionApiKey=${keyLiteral};` +
-        `localStorage.setItem(_k,JSON.stringify(_c));` +
-        `}` +
-        `}catch(e){}`,
-    );
-  }
 
   if (authRequired) {
     parts.push(`window.__AGENT_CANVAS_AUTH_REQUIRED__=true;`);
@@ -487,7 +409,6 @@ async function serveInjectedIndexHtml(
   res,
   indexPath,
   {
-    sessionApiKey,
     authRequired,
     runtimeServicesInfo,
     lockToCloud,
@@ -505,7 +426,6 @@ async function serveInjectedIndexHtml(
   }
 
   const script = makeConfigInjectionScript(
-    sessionApiKey,
     authRequired,
     runtimeServicesInfo,
     lockToCloud,
@@ -526,7 +446,7 @@ async function serveInjectedIndexHtml(
   res.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Length": buf.length,
-    "Cache-Control": sessionApiKey ? "no-store" : "no-cache",
+    "Cache-Control": "no-cache",
   });
   if (req.method === "HEAD") {
     res.end();
@@ -557,7 +477,6 @@ function isGetOrHead(req) {
 
 function needsRuntimeInjection(injectionOpts) {
   return Boolean(
-    injectionOpts.sessionApiKey ||
     injectionOpts.authRequired ||
     injectionOpts.runtimeServicesInfo ||
     injectionOpts.lockToCloud ||
@@ -705,15 +624,8 @@ export function startStaticServer(config) {
   const route = createRouter(config.routes);
   const proxy = createProxyHandlers({ label: `static:${config.port}` });
   const dirAbs = resolve(config.dir);
-  const policy = applySessionKeyPolicy({
-    host,
-    sessionApiKey: config.sessionApiKey || null,
-    authRequired: config.authRequired || false,
-    allowLanSessionKey: config.allowLanSessionKey || false,
-  });
   const injectionOpts = {
-    sessionApiKey: policy.sessionApiKey,
-    authRequired: policy.authRequired,
+    authRequired: config.authRequired || false,
     runtimeServicesInfo: config.runtimeServicesInfo || null,
     lockToCloud: config.lockToCloud || null,
     basePath: normalizeBasePath(config.basePath),
@@ -728,15 +640,10 @@ export function startStaticServer(config) {
 
   const uninstallDiagnostics = proxy.installDiagnostics();
   // DigitalOcean Managed Agents for the browser: with MARS_WEB=1, host the MARS
-  // bridge and proxies to sessions' tunnel listeners, behind the session key
-  // (see mars-web-bridge.mjs). Deliberately `config.sessionApiKey`, not
-  // `policy.sessionApiKey`: the policy decides whether the key may be baked
-  // into the HTML on a LAN bind (Docker binds `::` and strips it), while the
-  // bridge only ever checks a key the client sends — the one the user types
-  // on the API key screen. A LAN bind with no key at all refuses to mount.
+  // bridge and proxies to sessions' tunnel listeners (see mars-web-bridge.mjs).
+  // Its key is MARS_WEB_KEY; this server holds no agent-server key to lend it.
   const marsWeb = mountMarsWebBridge({
     host,
-    sessionApiKey: config.sessionApiKey || null,
     basePath,
   });
 

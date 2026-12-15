@@ -7,15 +7,17 @@ import { QUERY_KEYS } from "./query-keys";
  * Who is signed in to this Canvas host, as the app's root gate sees it.
  * The root asks (`enabled`); other components read its answer.
  */
+export const memberSignInQueryOptions = {
+  queryKey: QUERY_KEYS.MEMBER_SIGN_IN,
+  queryFn: getMemberSignIn,
+  retry: false,
+  staleTime: 1000 * 60 * 5,
+  meta: { disableToast: true },
+};
+
+/** Who is signed in to this host, as the app's root gate sees it. */
 export const useMemberSignIn = (enabled = false) =>
-  useQuery({
-    queryKey: QUERY_KEYS.MEMBER_SIGN_IN,
-    queryFn: getMemberSignIn,
-    enabled,
-    retry: false,
-    staleTime: 1000 * 60 * 5,
-    meta: { disableToast: true },
-  });
+  useQuery({ ...memberSignInQueryOptions, enabled });
 
 /**
  * A read member (Guest included) on this host's own agent-server. They

@@ -6,6 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { server } from "#/mocks/node";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -342,39 +344,46 @@ describe("LlmSettingsScreen", () => {
     });
   });
 
-  it("disables subscription model controls while models are loading", async () => {
-    vi.spyOn(LLMSubscriptionService, "getOpenAIStatus").mockResolvedValue({
-      vendor: "openai",
-      connected: true,
-      accountEmail: "graham@example.com",
-      expiresAt: null,
-    });
-    vi.spyOn(LLMSubscriptionService, "getOpenAIModels").mockReturnValue(
-      new Promise(() => {}),
-    );
-    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
-      buildSettings({
-        llm_model: "gpt-5.2-codex",
-        agent_settings: {
-          ...MOCK_DEFAULT_USER_SETTINGS.agent_settings,
-          llm: {
-            model: "gpt-5.2-codex",
-            auth_type: "subscription",
-            subscription_vendor: "openai",
-          },
+  it.each(["gpt-5.6-luna", ""])(
+    "keeps a server without the custom-ID capability on its own catalog (%s)",
+    async (known) => {
+      server.use(
+        http.get("*/server_info", () =>
+          HttpResponse.json({ capabilities: [] }),
+        ),
+      );
+      vi.spyOn(LLMSubscriptionService, "getOpenAIModels").mockResolvedValue(
+        known ? [known] : [],
+      );
+      let control: SdkSectionSaveControl | undefined;
+      renderLlmSettingsScreen({
+        initialValueOverrides: {
+          "llm.auth_type": "subscription",
+          "llm.model": "openai/gpt-5.6-luna",
         },
-      }),
-    );
+        onSaveControlChange: (next) => {
+          control = next;
+        },
+      });
+      const input = await screen.findByTestId("llm-subscription-model-input");
+      if (!known) {
+        await waitFor(() => expect(input).toBeDisabled());
+        expect(() => control?.getSavePayload()).toThrow();
+        return;
+      }
+      await waitFor(() => expect(input).toBeEnabled());
+      expect(input).toHaveValue(known);
+      await userEvent.clear(input);
+      await userEvent.type(input, "unlisted-model");
+      await userEvent.tab();
+      expect(input).toHaveValue(known);
+      expect(control?.getSavePayload()).toMatchObject({
+        agent_settings_diff: { llm: { model: known } },
+      });
+    },
+  );
 
-    renderLlmSettingsScreen();
-
-    await screen.findByTestId("llm-subscription-settings");
-
-    expect(screen.getByTestId("llm-auth-type-input")).toBeDisabled();
-    expect(screen.getByTestId("llm-subscription-model-input")).toBeDisabled();
-  });
-
-  it("throws translated error when saving subscription profile before models load", async () => {
+  it("edits and saves an unlisted subscription ID before suggestions load", async () => {
     vi.spyOn(LLMSubscriptionService, "getOpenAIStatus").mockResolvedValue({
       vendor: "openai",
       connected: true,
@@ -409,8 +418,17 @@ describe("LlmSettingsScreen", () => {
 
     await screen.findByTestId("llm-subscription-settings");
     await waitFor(() => expect(saveControlRef.current).not.toBeNull());
+    const input = screen.getByTestId("llm-subscription-model-input");
+    expect(input).toHaveValue("gpt-5.6-luna");
+    fireEvent.change(input, { target: { value: "gpt-custom" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue("gpt-custom");
+    expect(saveControlRef.current?.getSavePayload()).toMatchObject({
+      agent_settings_diff: { llm: { model: "gpt-custom" } },
+    });
+    fireEvent.change(input, { target: { value: "" } });
     expect(() => saveControlRef.current?.getSavePayload()).toThrow(
-      I18nKey.SETTINGS$SUBSCRIPTION_MODELS_NOT_LOADED,
+      I18nKey.SETTINGS$MODEL_REQUIRED,
     );
   });
 

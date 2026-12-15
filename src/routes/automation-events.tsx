@@ -313,7 +313,7 @@ function EventsContent({
                   key={source.id}
                   className="rounded-lg border border-border p-4"
                 >
-                  <div className="font-semibold text-content">
+                  <div className="break-words font-semibold text-content">
                     {source.name}
                   </div>
                   <div className="text-sm text-muted">

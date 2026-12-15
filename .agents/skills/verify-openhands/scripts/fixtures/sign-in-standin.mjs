@@ -12,7 +12,7 @@
  *     --run "$OH_VERIFY_RUN" [--seconds 1800] [--keyring own|session]
  *
  * It turns member sign-in on in the run's saved launcher environment
- * (OH_CANVAS_AUTH=members, both providers pointed at itself, qa-writer as the first
+ * (both providers pointed at itself, qa-writer as the first
  * member) and restores every
  * value it changed on exit; `control-openhands restart` then makes Canvas use
  * it. The run's own origin (http://127.0.0.1:<ingress>) is the issuer and
@@ -66,6 +66,19 @@
  * agent-server that accepts tokens (enyst/openhands-agent-server, e.g.
  * `control-openhands launch --new --sdk-path <checkout>`).
  *
+ * People sign in, agents use keys. With member sign-in there is no shared
+ * key, so the harness itself is an agent with a key:
+ *
+ *   node .../sign-in-standin.mjs key --run "$OH_VERIFY_RUN" <write|read>
+ *
+ * signs qa-writer in on the second device, makes an agent member with that
+ * role on the Members page's route (POST /auth/agents, name `verify harness
+ * (<role>)`) and keeps its key in the run's private folder
+ * (`agent-key-<role>`). `control-openhands` then sends the write key, as
+ * `Authorization: Bearer`, wherever it sent the run's session key (API calls,
+ * doctor); the stand-in's stop deletes both files.
+ * The secret is never printed.
+ *
  * `<run>/private/sign-in-standin/` holds standin.json (port, PID, deadline,
  * previous env, keyring) and the second-device cookies. Stop with SIGTERM;
  * every value the fixture or `trust` put into the launcher environment is
@@ -78,6 +91,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -162,7 +176,6 @@ export function signInEnv(
   // With a keyring the secrets live there only, never in the environment.
   const secret = keyring ? null : CLIENT_SECRET;
   return {
-    OH_CANVAS_AUTH: "members",
     OH_CANVAS_GITHUB_CLIENT_ID: "qa-github-client",
     OH_CANVAS_GITHUB_CLIENT_SECRET: secret,
     OH_CANVAS_GOOGLE_CLIENT_ID: "qa-google-client",
@@ -386,6 +399,41 @@ async function me(options, person) {
   );
 }
 
+export const agentKeyFile = (run, role) =>
+  join(run, "private", "sign-in-standin", `agent-key-${role}`);
+
+/** Make an agent (a member) and its key as qa-writer; keep the key for the harness. */
+async function makeAgentKey(options, role) {
+  if (!["write", "read"].includes(role))
+    throw new Error("key needs a role: write or read");
+  if (!existsSync(cookieFile(options.run, "qa-writer")))
+    await session(options, "qa-writer");
+  const { cookie } = readJson(cookieFile(options.run, "qa-writer"));
+  const base = runBase(options.run);
+  const res = await fetch(`${base}/auth/agents`, {
+    method: "POST",
+    headers: {
+      Cookie: cookie,
+      "Content-Type": "application/json",
+      "X-OH-Auth": "1",
+      Origin: base,
+    },
+    body: JSON.stringify({ name: `verify harness (${role})`, role }),
+  });
+  if (res.status !== 201)
+    throw new Error(`POST /auth/agents answered ${res.status}`);
+  const { member, secret } = await res.json();
+  writeFileSync(agentKeyFile(options.run, role), secret, { mode: 0o600 });
+  console.log(
+    JSON.stringify({
+      ok: true,
+      role,
+      id: member.id,
+      name: member.display_name,
+    }),
+  );
+}
+
 /**
  * Make the run's agent-server trust the host's member tokens: put the key
  * the host publishes now into the launcher environment.
@@ -501,6 +549,9 @@ async function serve(options) {
       applyEnv(current, toRestore);
       writePrivate(envFile, current);
     }
+    // The harness's agent keys are for this sign-in run only.
+    for (const role of ["write", "read"])
+      rmSync(agentKeyFile(options.run, role), { force: true });
     // A shared keyring gets back what it had: nothing (see sessionKeyring).
     for (const account of keyring?.stored ?? []) {
       try {
@@ -571,6 +622,7 @@ async function main() {
   const options = readOptions();
   const [command, person] = options.positionals;
   if (command === "trust") return trust(options);
+  if (command === "key") return makeAgentKey(options, person);
   const commands = { as: choose, session, me };
   if (command in commands) {
     if (!person) throw new Error(`${command} needs a person`);

@@ -28,4 +28,3 @@ The review asked for the steps the screenshots did not show. They were run again
 The quiet-view turn comes from the Server CLI's loopback `fixture llm-stub`. It made one terminal call, `echo QA_QUIET_TOOL_OUTPUT`, and then gave a fixed reply. The replay found two problems in the F16 recipe, and both are fixed in this PR. First, clicking `testid=quiet-view-switch` times out because the checkbox is visually hidden, so the label has to be clicked instead. Second, an unscoped `wait-text` on phone finds the reply preview in the hidden sidebar row. The F30 recipe now starts the phone run from 0.35.
 
 Side observation, not checked further: on a run with no saved LLM profile, the first Inbox judgment saved the conversation's LLM as the `resolution_judge` profile. That profile then became the active profile and appeared in the composer's model picker.
-

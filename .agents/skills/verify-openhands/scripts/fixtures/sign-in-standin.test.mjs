@@ -82,7 +82,6 @@ test("turns member sign-in on for the run and restores the environment on exit",
   assert.equal(line.ok, true);
 
   const env = readEnv(run);
-  assert.equal(env.OH_CANVAS_AUTH, "members");
   assert.equal(env.OH_CANVAS_FIRST_MEMBER, "github:910001");
   assert.equal(env.OH_CANVAS_SEED_MEMBERS, undefined);
   assert.equal(env.OH_CANVAS_AUTH_GITHUB_BASE_URL, `${line.baseUrl}/github`);

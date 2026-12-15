@@ -159,7 +159,10 @@ function isValidHostUrl(host: string): boolean {
 }
 
 const DEFAULT_OPENHANDS_CLOUD_HOST = "https://app.all-hands.dev";
-const LOCAL_BACKEND_COMMAND = "agent-canvas --backend-only --port 8001";
+// A Canvas launcher serves its agent server only behind its own sign-in, so
+// another backend is a bare agent server with its own key.
+const LOCAL_BACKEND_COMMAND =
+  "SESSION_API_KEY=<your key> uvx --from openhands-agent-server agent-server --port 8001";
 const LOCAL_AGENT_SERVER_DOCS_URL =
   "https://github.com/OpenHands/OpenHands/blob/main/docs/DEVELOPMENT.md#alternative-development-workflows";
 const REMOTE_AGENT_SERVER_DOCS_URL =

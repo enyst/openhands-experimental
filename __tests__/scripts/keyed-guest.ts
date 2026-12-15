@@ -6,7 +6,10 @@ import { join } from "node:path";
 import { vi } from "vitest";
 import { WebSocketServer } from "ws";
 
-import { startStaticServer } from "../../scripts/static-server.mjs";
+import {
+  serializeForInlineScript,
+  startStaticServer,
+} from "../../scripts/static-server.mjs";
 import type { startPortForwardTunnel } from "../../scripts/tunnel-client.mjs";
 
 const KEY_HEADER = "x-session-api-key";
@@ -31,7 +34,9 @@ function close(server: Server): Promise<void> {
 /**
  * A DigitalOcean session's guest port as the `openhands` template serves it
  * since November 2026: an agent-server that wants its own session key, behind
- * Agent Canvas's real static-server, which writes that key into its page.
+ * upstream Agent Canvas's static-server, which writes that key into its page.
+ * This fork's static-server writes no key, so the page here carries it as
+ * upstream's does.
  * `key: null` is a guest without a key. `keysSeen` records the key header of
  * every request and upgrade that reached the agent-server.
  */
@@ -66,7 +71,9 @@ export async function startKeyedGuest(key: string | null) {
   const dir = mkdtempSync(join(tmpdir(), "keyed-guest-"));
   writeFileSync(
     join(dir, "index.html"),
-    "<html><head></head><body>canvas</body></html>",
+    key
+      ? `<html><head><script>window.__AGENT_CANVAS_SESSION_API_KEY__=${serializeForInlineScript(key)};</script></head><body>canvas</body></html>`
+      : "<html><head></head><body>canvas</body></html>",
   );
   const front: Server = await startStaticServer({
     port: 0,
@@ -78,7 +85,6 @@ export async function startKeyedGuest(key: string | null) {
       "/server_info": agentUrl,
       "/alive": agentUrl,
     },
-    sessionApiKey: key,
   });
 
   return {

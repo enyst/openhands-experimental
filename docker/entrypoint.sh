@@ -40,9 +40,6 @@
 #                          pairing another device)
 #   MARS_TOKEN           – DigitalOcean personal access token to sign the bridge
 #                          in with at start (needs MARS_WEB=1)
-#   AGENT_CANVAS_ALLOW_LAN_SESSION_KEY – Set to true only when the published
-#                          host port is restricted to loopback and you accept
-#                          embedding the session key in the served HTML
 #   OH_SECRET_KEY        – Secret key for settings encryption (auto-generated
 #                          and persisted if not provided)
 #   OPENHANDS_AUTOMATION_API_KEY – Override automation backend auth key
@@ -88,14 +85,15 @@ fi
 # First, before any tool runs: member sign-in secrets never reach the
 # agent-server, automation or a setup utility, even when an upgraded
 # container keeps its old environment. Member sign-in runs in the front
-# (front/server.mjs), which this image does not ship, so member mode stops
-# here instead of starting with the session key in every page.
+# (front/server.mjs), which this image does not ship.
 unset OH_CANVAS_GITHUB_CLIENT_SECRET OH_CANVAS_GOOGLE_CLIENT_SECRET OH_CANVAS_AUTH_SIGNING_KEY
-if [ "${OH_CANVAS_AUTH:-}" = "members" ]; then
-  log_error "OH_CANVAS_AUTH=members is not supported in the Docker image. Run the front (node front/server.mjs) on a host instead, or unset OH_CANVAS_AUTH."
-  exit 1
-fi
 # <<< canvas-auth-secrets
+
+# This image ran every service on one shared session key and handed it to the
+# page. That key is gone from this fork (people sign in, agents use keys), and
+# sign-in runs in the front, which the image does not ship. So it stops here.
+log_error "This image is not supported in this fork: it depended on a shared session key, which was removed. Run Canvas on a host with bin/agent-canvas.mjs, where people sign in and agents use keys."
+exit 1
 
 PORT="${PORT:-${CONFIG_PROXY_PORT:-8000}}"
 AGENT_SERVER_PORT="${AGENT_SERVER_PORT:-${CONFIG_AGENT_SERVER_PORT:-18000}}"
@@ -770,18 +768,10 @@ if [ ! -e /proc/net/if_inet6 ]; then
   log "IPv6 is not available; binding the frontend to 0.0.0.0."
   STATIC_SERVER_BIND_HOST="0.0.0.0"
 fi
-# >>> docker-session-key-policy: extracted by the regression test below.
-STATIC_SERVER_SESSION_KEY_ARGS=()
-if [ "${AGENT_CANVAS_ALLOW_LAN_SESSION_KEY:-false}" = "true" ]; then
-  log "WARNING: Embedding the session API key in frontend HTML; publish port $PORT on host loopback only."
-  STATIC_SERVER_SESSION_KEY_ARGS+=(--allow-lan-session-key)
-fi
-# <<< docker-session-key-policy
 # Pass the key in the child environment, not its process arguments.
 SESSION_API_KEY="$EFFECTIVE_SESSION_KEY" node /opt/agent-canvas/static-server.mjs \
   --port "$PORT" \
   --host "$STATIC_SERVER_BIND_HOST" \
-  "${STATIC_SERVER_SESSION_KEY_ARGS[@]}" \
   --dir /opt/agent-canvas/frontend \
   --base-path "$AGENT_CANVAS_BASE_PATH" \
   --runtime-services-info "$RUNTIME_SERVICES_INFO" \

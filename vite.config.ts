@@ -127,7 +127,18 @@ export default defineConfig(({ command, mode }) => {
     VITE_BASE_PATH,
     VITE_VSCODE_BASE_PATH,
     VITE_VSCODE_TARGET,
+    VITE_SESSION_API_KEY,
   } = loadEnv(mode, process.cwd());
+
+  // No page carries a key, built or served by `vite dev`: people sign in,
+  // agents use their own keys outside the page. Unit tests (vitest) and mock
+  // mode, where MSW answers every call, may set a placeholder.
+  const mockMode = process.env.VITE_MOCK_API === "true";
+  if (VITE_SESSION_API_KEY && !process.env.VITEST && !mockMode) {
+    throw new Error(
+      "VITE_SESSION_API_KEY is set, but no page may carry a key. Unset it: people sign in, agents use their own keys.",
+    );
+  }
 
   const isLibraryBuild = process.env.BUILD_LIB === "true";
   const USE_TLS = VITE_USE_TLS === "true";
