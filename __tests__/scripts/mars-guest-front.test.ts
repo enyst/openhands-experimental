@@ -86,7 +86,7 @@ function openSocket(url: string): Promise<WebSocket> {
 }
 
 describe("reading the guest's key", () => {
-  it("reads the key a Canvas page carries, as static-server writes it", async () => {
+  it("reads the key a guest Canvas page carries, as upstream static-server writes it", async () => {
     const key = 'guest-"key"-</script> -end';
     const guest = await keyedGuest(key);
 

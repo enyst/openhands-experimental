@@ -7,6 +7,7 @@ import type {
 } from "#/api/members-service/members-service.types";
 import { isAuthRefusal } from "#/api/members-service/members-service.api";
 import { BrandButton } from "#/components/features/settings/brand-button";
+import { AgentKeys } from "#/components/features/settings/members-settings/agent-keys";
 import { InviteForm } from "#/components/features/settings/members-settings/invite-form";
 import {
   InviteList,
@@ -90,7 +91,8 @@ export function MembersSettingsScreen() {
   const session = useMemberSession({ refetchInterval: MEMBERS_POLL_MS });
   const me = session.data?.member ?? null;
   const isLoadingMe = session.isLoading;
-  const canManage = me?.role === "write";
+  // An agent (signed in with its key) manages nothing here.
+  const canManage = me?.role === "write" && !me.is_agent;
   const members = useMembers(!!me);
   const invites = useMemberInvites(canManage);
   const updateMember = useUpdateMember();
@@ -175,7 +177,7 @@ export function MembersSettingsScreen() {
   React.useEffect(() => {
     if (!refused || !me) return;
     void refetchMembers();
-    if (me.role === "write") void refetchInvites();
+    if (canManage) void refetchInvites();
     // Runs on each new session answer only.
   }, [sessionAnsweredAt]);
 
@@ -347,6 +349,7 @@ export function MembersSettingsScreen() {
               }
             />
           ) : null}
+          <AgentKeys />
         </>
       ) : null}
 

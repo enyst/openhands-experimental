@@ -175,7 +175,7 @@ if (mode === "drift") writeFileSync("src/main.js", "changed during build\\n");
       join(dir, "private/launcher-env.json"),
       JSON.stringify(saved),
     );
-    writeFileSync(join(dir, "private/session-key"), "fixture-session-key");
+    writeFileSync(join(dir, "private/agent-key-write"), "ohk_fixture-agent-key");
     writeFileSync(
       join(dir, "private/encryption-key"),
       "fixture-encryption-key",
@@ -324,8 +324,8 @@ test("restart --rebuild stops the owned server, preserves state and records actu
       "preserve-state",
     );
     assert.equal(
-      readFileSync(join(dir, "private/session-key"), "utf8"),
-      "fixture-session-key",
+      readFileSync(join(dir, "private/agent-key-write"), "utf8"),
+      "ohk_fixture-agent-key",
     );
     assert.equal(
       readFileSync(join(dir, "evidence/ledger.jsonl"), "utf8"),

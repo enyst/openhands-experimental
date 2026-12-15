@@ -95,7 +95,7 @@ async def measure(a):
 
     key = a.api_key_file.read_text().strip()
     if not key:
-        raise ValueError("The session-key file is empty")
+        raise ValueError("The agent key file is empty")
     a.output_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(a.output_dir, 0o700)
     url = a.base_url.rstrip("/") + "/api/file/download-trajectory/" + a.conversation_id
@@ -106,7 +106,7 @@ async def measure(a):
         counts = Counter()
         samples = set()
         async with httpx.AsyncClient(
-            headers={"X-Session-API-Key": key}, trust_env=False,
+            headers={"Authorization": f"Bearer {key}"}, trust_env=False,
             follow_redirects=False, timeout=5,
             limits=httpx.Limits(max_connections=1, max_keepalive_connections=1),
         ) as client:

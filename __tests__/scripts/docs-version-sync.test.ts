@@ -36,17 +36,17 @@ describe("docs/example references stay in sync with config/defaults.json", () =>
     expect(localStackGuide).toContain(
       `\`OH_AGENT_SERVER_VERSION\` — specific PyPI version (e.g., "${agentServerVersion}")`,
     );
-    expect(localStackGuide).toContain(
-      `Default: released PyPI version \`${agentServerVersion}\` for agent-server SDK libraries`,
-    );
+    // The default is the fork at a pinned commit, named by its key.
+    expect(localStackGuide).toContain("`agentServerSource.ref`");
   });
 
+  // This fork's READMEs no longer offer the Docker image; any reference left
+  // must still use the pinned tag.
   it("every README Docker image reference uses the pinned tag", () => {
     const imageRefPattern = /ghcr\.io\/openhands\/agent-canvas:[^\s`"]+/g;
 
     for (const file of ["README.md", "README.windows.md"]) {
       const refs = read(file).match(imageRefPattern) ?? [];
-      expect(refs.length).toBeGreaterThan(0);
       for (const ref of refs) {
         expect(ref).toBe(dockerImage);
       }

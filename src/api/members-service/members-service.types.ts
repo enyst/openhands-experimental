@@ -12,6 +12,14 @@ export interface CurrentMember {
   avatar_url: string | null;
   role: MemberRole;
   is_guest: boolean;
+  /** An agent (people sign in, agents use keys): it manages nothing here. */
+  is_agent?: boolean;
+}
+
+/** A new agent member and its key, shown once (the host keeps a digest). */
+export interface CreatedAgent {
+  member: Member;
+  secret: string;
 }
 
 export interface MemberSession {
@@ -41,6 +49,7 @@ export interface Member {
   avatar_url: string | null;
   role: MemberRole;
   is_guest: boolean;
+  is_agent?: boolean;
   status?: MemberStatus;
   identities?: MemberIdentity[];
   /** Has an unexpired session on some device. */

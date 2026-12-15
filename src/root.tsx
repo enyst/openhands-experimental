@@ -391,7 +391,7 @@ export default function App() {
     !hasRegisteredKey &&
     !isActiveCloudBackend &&
     !isActiveMarsSession;
-  // Member sign-in (Canvas host with OH_CANVAS_AUTH=members): a signed-in
+  // Member sign-in (a Canvas host behind the front): a signed-in
   // member needs no key. The host turns the member's session into a
   // short-lived token on every request it forwards to the agent-server, so
   // the key screen is only for hosts without member sign-in. Asked even when

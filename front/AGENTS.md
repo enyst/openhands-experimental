@@ -1,7 +1,9 @@
 # The front
 
-`front/server.mjs` is the one process people reach when member sign-in is on
-(`OH_CANVAS_AUTH=members`). It is a front door, in the sense smolpaws uses for
+`front/server.mjs` is the one process people reach, always: there is no
+shared session key and no way around it. People sign in (on loopback also
+through the launcher's one-time link, `GET /auth/local`), agents use keys. It
+is a front door, in the sense smolpaws uses for
 its bridges: a standalone process that owns who you are, talks to the
 agent-server only over its REST and socket API, and keeps no state about
 conversations.
@@ -13,8 +15,8 @@ conversations.
 - The page guard: a navigation without a session goes to sign-in.
 - The gates (`auth/gate.mjs`): a member's session cookie becomes a 15-minute
   agent-server token on `/api` requests and sockets, the exact-Origin rule on
-  writes and sockets, the member socket sweep, and the role check on
-  `/api/automation/*`.
+  writes and sockets, and the member socket sweep. `/api/automation/*`
+  answers 404: automation is not running behind the front.
 - The members database, sessions, signing key and provider secrets. No other
   process reads them.
 
@@ -27,13 +29,13 @@ conversations.
   agent-server's, which stays a thin REST interface over the SDK.
 - Upstream files in `scripts/`. Import their helpers (`proxy-utils.mjs`,
   `bind-host.mjs`) rather than adding hooks to them, so they merge cleanly
-  from upstream. The dev launchers keep one switch (`front/launch.mjs`) and
-  the secret hand-off; `bind-host.mjs` keeps its rule that no page carries
-  the key when members are on.
+  from upstream. The dev launchers start the front through `front/launch.mjs`
+  (agent-server trust, the one-time link, the secret hand-off). No page
+  carries a key.
 - The write log of agent-server writes. The agent-server keeps it
   (`auth_log.jsonl` in its state folder, `OH_PERSISTENCE_DIR`), with the
   member's name from the token; the front's `audit.jsonl` holds sign-ins,
-  member and invite changes, automation writes and refusals.
+  member and invite changes and refusals.
 
 ## Layout
 

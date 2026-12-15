@@ -414,7 +414,10 @@ function createMainWindow() {
   mainWin.on("enter-full-screen", sendFullScreenState);
   mainWin.on("leave-full-screen", sendFullScreenState);
 
-  mainWin.loadURL("http://localhost:8000");
+  // The launcher's one-time link signs this computer in; later windows reuse
+  // the session cookie. The front's origin is 127.0.0.1, not localhost.
+  mainWin.loadURL(signInLink ?? "http://127.0.0.1:8000");
+  signInLink = null;
 
   mainWin.once("ready-to-show", () => {
     loadingWin?.destroy();
@@ -684,10 +687,6 @@ async function startStack() {
     staticMode: true,
     staticDir: buildDir,
     mode: "agent-canvas",
-    isPublic: false,
-    // The preload provides window.marsBridge; the stack's ingress must not
-    // host a second, separate one.
-    marsWebBridge: false,
     skipNpmCheck: true,
     agentServerReadyTimeoutMs: 10 * 60_000,
     onServiceLog: handleServiceLog,
@@ -700,6 +699,7 @@ async function startStack() {
   // main() returns { config, agentServerReady } — treat a timeout as a fatal
   // startup error so the splash shows a clear dialog instead of dropping the
   // user into a half-booted UI that will only emit "Request timeout" popups.
+  signInLink = result?.signInLink ?? null;
   if (result?.agentServerReady === false) {
     throw new Error(
       "The agent server did not finish starting in time. " +
@@ -711,6 +711,8 @@ async function startStack() {
 }
 
 let startupFailed = false;
+/** The stack's one-time sign-in link, until the main window has used it. */
+let signInLink = null;
 
 /**
  * Show why startup failed on the splash, keeping the full startup log

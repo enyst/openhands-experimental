@@ -12,7 +12,7 @@
  *   version, see check-sdk-version-sync.mjs) and @openhands/extensions
  * - package-lock.json: the two packages' entries, from the npm registry
  * - the documented agent-server version examples, which
- *   __tests__/scripts/docs-version-sync.test.ts and dev-safe.test.ts assert
+ *   __tests__/scripts/docs-version-sync.test.ts asserts
  *
  * The lockfile is edited, not regenerated: a fresh `npm install` resolution
  * would re-resolve every other dependency too. That is only safe while the new
@@ -47,7 +47,6 @@ export const EXAMPLE_FILES = [
   ".agents/skills/local-stack-runtime/references/guide.md",
   "scripts/dev-safe.mjs",
   "scripts/check-sdk-version-sync.mjs",
-  "__tests__/scripts/dev-safe.test.ts",
 ];
 
 /**
