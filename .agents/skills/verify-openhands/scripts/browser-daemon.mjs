@@ -702,6 +702,24 @@ const handlers = {
   async ping() {
     return { url: activePage.url(), pages: context.pages().length };
   },
+  // Sign the browser in as an agent: the key goes to POST /auth/key-session
+  // from the context's own request client (it shares the browser's cookies),
+  // so the key never enters a page. Answers who the browser now is.
+  async keySession({ key }) {
+    const url = (path) => new URL(path, baseUrl).toString();
+    const res = await context.request.post(url("/auth/key-session"), {
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "X-OH-Auth": "1",
+        Origin: new URL(baseUrl).origin,
+      },
+    });
+    const me = await context.request.get(url("/auth/me"));
+    return {
+      status: res.status(),
+      member: me.ok() ? (await me.json()).member : null,
+    };
+  },
   async goto({ target, allowExternal }) {
     const url = assertAppUrl(target ?? "/", allowExternal);
     const response = await activePage.goto(url, {

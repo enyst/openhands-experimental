@@ -73,8 +73,6 @@ SIGN-IN:
 OPTIONS:
   -p, --port <port>     Ingress port (default: 8000)
   -H, --host <host>     Bind address (default: 127.0.0.1)
-  --frontend-only       Start only the static frontend behind the front
-  --backend-only        Start only the agent-server behind the front
   -v, --version         Show version number
   --info                Show version and default stack configuration
   -h, --help            Show this help message
@@ -98,12 +96,6 @@ EXAMPLES:
 
   # Use a specific port
   npx @openhands/agent-canvas --port 3000
-
-  # Start only the static frontend behind the front
-  npx @openhands/agent-canvas --frontend-only
-
-  # Start only the agent-server behind the front
-  npx @openhands/agent-canvas --backend-only
 
   # Show default stack versions and ports
   npx @openhands/agent-canvas --info

@@ -501,7 +501,7 @@ describe("buildConfig", () => {
         path.dirname(env.OH_SESSION_API_KEY_PATH),
         "state",
       );
-      const config = launchDirectoryProbe(env, ["--backend-only"]);
+      const config = launchDirectoryProbe(env, ["--skip-build"]);
       const expected = path.join(config.stateDir, "tmux");
       expect(config.tmuxTmpDir).toBe(expected);
       expect(existsSync(expected)).toBe(true);
@@ -520,19 +520,9 @@ describe("buildConfig", () => {
       path.dirname(env.OH_SESSION_API_KEY_PATH),
       "sockets",
     );
-    const config = launchDirectoryProbe(env, ["--backend-only"]);
+    const config = launchDirectoryProbe(env, ["--skip-build"]);
     expect(config.tmuxTmpDir).toBe(env.TMUX_TMPDIR);
     expect(existsSync(env.TMUX_TMPDIR)).toBe(true);
-    expect(existsSync(path.join(config.stateDir, "tmux"))).toBe(false);
-  });
-
-  it("does not create a local terminal directory in frontend-only mode", async () => {
-    const env = envWithIsolatedKeyPath();
-    env.OH_CANVAS_SAFE_STATE_DIR = path.join(
-      path.dirname(env.OH_SESSION_API_KEY_PATH),
-      "state",
-    );
-    const config = launchDirectoryProbe(env, ["--frontend-only"]);
     expect(existsSync(path.join(config.stateDir, "tmux"))).toBe(false);
   });
 
@@ -1406,8 +1396,8 @@ describe("dev-with-automation CLI", () => {
     expect(output).toContain("--automation-repo");
     expect(output).toContain("--static");
     expect(output).toContain("--dynamic");
-    expect(output).toContain("--frontend-only");
-    expect(output).toContain("--backend-only");
+    expect(output).not.toContain("--frontend-only");
+    expect(output).not.toContain("--backend-only");
     expect(output).toContain("OH_AUTOMATION_GIT_REF");
     expect(output).toContain("OH_AGENT_SERVER_LOCAL_PATH");
     expect(output).toContain("SIGN-IN:");

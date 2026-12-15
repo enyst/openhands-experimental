@@ -89,7 +89,10 @@ control-openhands stop                         # stops only this run; evidence s
   `HOME`, state and free port block, so it never touches a user's
   `~/.openhands` or another run. There is no shared key: the front is the only
   way in, the harness makes its own write agent key through a one-time local
-  sign-in link, and `control-openhands login` signs the browser in the same way.
+  sign-in link. `control-openhands login` signs the browser in as that agent
+  (the key goes to `/auth/key-session` from the browser's own request client,
+  never through a page; `--role read` uses a read agent key), and
+  `login --link` signs in as a person, "This computer", with a fresh link.
   `launch --new` starts a second independent run (for a baseline, or to drive
   two backends). `--sdk-version`, `--sdk-ref` or
   `--sdk-path` (and the `--automation-*` equivalents) choose other backends;

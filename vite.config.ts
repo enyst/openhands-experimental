@@ -130,11 +130,13 @@ export default defineConfig(({ command, mode }) => {
     VITE_SESSION_API_KEY,
   } = loadEnv(mode, process.cwd());
 
-  // A build is served to everyone, so it must never carry a shared key; only
-  // the local dev server may bake one in.
-  if (command === "build" && VITE_SESSION_API_KEY) {
+  // No page carries a key, built or served by `vite dev`: people sign in,
+  // agents use their own keys outside the page. Unit tests (vitest) and mock
+  // mode, where MSW answers every call, may set a placeholder.
+  const mockMode = process.env.VITE_MOCK_API === "true";
+  if (VITE_SESSION_API_KEY && !process.env.VITEST && !mockMode) {
     throw new Error(
-      "VITE_SESSION_API_KEY is set, but a build must not carry a shared key. Unset it: people sign in, agents use their own keys.",
+      "VITE_SESSION_API_KEY is set, but no page may carry a key. Unset it: people sign in, agents use their own keys.",
     );
   }
 

@@ -100,10 +100,9 @@ function getConfiguredBaseUrl(): string | null {
 }
 
 /**
- * The session API key baked into a `vite dev` page by VITE_SESSION_API_KEY,
- * for running the dev server against an agent server that has its own key.
- * Builds refuse it (vite.config.ts), and no server injects a key into pages:
- * on a Canvas host people sign in and agents use their own keys.
+ * VITE_SESSION_API_KEY, which only unit tests set (vitest stubs it):
+ * vite.config.ts refuses it for builds and `vite dev` alike, and no server
+ * injects a key into pages. People sign in; agents use their own keys.
  */
 export function getBakedSessionApiKey(): string | null {
   return trimToNull(import.meta.env.VITE_SESSION_API_KEY);

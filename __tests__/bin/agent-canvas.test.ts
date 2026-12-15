@@ -3,7 +3,6 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
 import {
-  chmodSync,
   copyFileSync,
   mkdirSync,
   mkdtempSync,
@@ -42,8 +41,9 @@ describe("agent-canvas CLI", () => {
     expect(stderr).toBe("");
     expect(stdout).toContain("@openhands/agent-canvas");
     expect(stdout).toContain("USAGE:");
-    expect(stdout).toContain("--frontend-only");
-    expect(stdout).toContain("--backend-only");
+    // The front needs the pages and the agent server together.
+    expect(stdout).not.toContain("--frontend-only");
+    expect(stdout).not.toContain("--backend-only");
     expect(stdout).toContain("SIGN-IN:");
     expect(stdout).not.toContain("--allow-lan-session-key");
     expect(stdout).toContain("--help");
@@ -56,7 +56,21 @@ describe("agent-canvas CLI", () => {
     );
     const port = (occupied.address() as net.AddressInfo).port;
     const state = mkdtempSync(resolve(tmpdir(), "canvas-busy-port-"));
+    // A copy of the CLI beside an empty build/, so no frontend build is needed.
+    const root = mkdtempSync(resolve(tmpdir(), "canvas-busy-port-root-"));
     try {
+      mkdirSync(resolve(root, "bin"));
+      mkdirSync(resolve(root, "build"));
+      copyFileSync(
+        resolve(repoRoot, "bin", "agent-canvas.mjs"),
+        resolve(root, "bin", "agent-canvas.mjs"),
+      );
+      for (const dir of ["scripts", "config"])
+        symlinkSync(
+          resolve(repoRoot, dir),
+          resolve(root, dir),
+          process.platform === "win32" ? "junction" : "dir",
+        );
       // The occupied port prevents any service from starting. Stub only uvx
       // discovery so this CLI diagnostic test also runs without Python tools.
       if (process.platform === "win32") {
@@ -68,7 +82,7 @@ describe("agent-canvas CLI", () => {
       }
       const child = spawn(
         process.execPath,
-        ["bin/agent-canvas.mjs", "--backend-only", "--port", String(port)],
+        [resolve(root, "bin", "agent-canvas.mjs"), "--port", String(port)],
         {
           cwd: repoRoot,
           env: {
@@ -102,84 +116,29 @@ describe("agent-canvas CLI", () => {
     } finally {
       await new Promise<void>((resolve) => occupied.close(() => resolve()));
       rmSync(state, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
-  it("does not require build/ in --backend-only mode", async () => {
-    const tempRoot = mkdtempSync(resolve(tmpdir(), "agent-canvas-bin-"));
-    const stubBinDir = mkdtempSync(resolve(tmpdir(), "agent-canvas-stub-bin-"));
-    const badSdkDir = mkdtempSync(resolve(tmpdir(), "agent-canvas-bad-sdk-"));
-    const isWindows = process.platform === "win32";
+  it("refuses --backend-only: the front needs the pages too", async () => {
+    // --backend-only skips the CLI's own build/ check, so this needs no build.
+    const child = spawn(
+      process.execPath,
+      ["bin/agent-canvas.mjs", "--backend-only"],
+      { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      output += chunk.toString();
+    });
+    child.stderr.on("data", (chunk) => {
+      output += chunk.toString();
+    });
+    const [code] = await once(child, "exit");
 
-    try {
-      mkdirSync(resolve(tempRoot, "bin"));
-      copyFileSync(
-        resolve(repoRoot, "bin", "agent-canvas.mjs"),
-        resolve(tempRoot, "bin", "agent-canvas.mjs"),
-      );
-      symlinkSync(
-        resolve(repoRoot, "scripts"),
-        resolve(tempRoot, "scripts"),
-        isWindows ? "junction" : "dir",
-      );
-      symlinkSync(
-        resolve(repoRoot, "config"),
-        resolve(tempRoot, "config"),
-        isWindows ? "junction" : "dir",
-      );
-
-      if (isWindows) {
-        writeFileSync(resolve(stubBinDir, "uvx.cmd"), "@exit /b 0\r\n");
-      } else {
-        const uvxPath = resolve(stubBinDir, "uvx");
-        writeFileSync(uvxPath, "#!/bin/sh\nexit 0\n");
-        chmodSync(uvxPath, 0o755);
-      }
-
-      const child = spawn(
-        process.execPath,
-        [resolve(tempRoot, "bin", "agent-canvas.mjs"), "--backend-only"],
-        {
-          cwd: tempRoot,
-          env: {
-            PATH: `${stubBinDir}${delimiter}${process.env.PATH ?? ""}`,
-            HOME: process.env.HOME ?? "",
-            OH_AGENT_SERVER_LOCAL_PATH: badSdkDir,
-            PORT: "19912",
-            OH_CANVAS_SAFE_BACKEND_PORT: "19910",
-            OH_CANVAS_SAFE_AUTOMATION_PORT: "19911",
-            OH_CANVAS_SAFE_VITE_PORT: "19913",
-            ...(isWindows
-              ? {
-                  PATHEXT: process.env.PATHEXT ?? ".CMD;.EXE;.BAT;.COM",
-                  SystemRoot: process.env.SystemRoot ?? "",
-                  USERPROFILE: process.env.USERPROFILE ?? "",
-                }
-              : {}),
-          },
-          stdio: ["ignore", "pipe", "pipe"],
-        },
-      );
-
-      let output = "";
-      child.stdout.on("data", (chunk) => {
-        output += chunk.toString();
-      });
-      child.stderr.on("data", (chunk) => {
-        output += chunk.toString();
-      });
-
-      const [code] = await once(child, "exit");
-
-      expect(code).toBe(1);
-      expect(output).toContain(
-        "OH_AGENT_SERVER_LOCAL_PATH is missing expected workspace package",
-      );
-      expect(output).not.toContain("No build found");
-    } finally {
-      rmSync(tempRoot, { recursive: true, force: true });
-      rmSync(stubBinDir, { recursive: true, force: true });
-      rmSync(badSdkDir, { recursive: true, force: true });
-    }
+    expect(code).toBe(1);
+    expect(output).toContain(
+      "--backend-only is not available: the front needs the pages and the agent server together.",
+    );
   });
 });

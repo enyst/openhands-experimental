@@ -845,12 +845,21 @@ describe("agent keys", () => {
     const asSessionKey = await raw(host, "/api/settings", {
       headers: { "X-Session-API-Key": reader.secret },
     });
+    // Nor as a cookie, which a page could hold: the request goes on with no
+    // credential (the agent server answers 401 to that) and /auth refuses it.
+    await raw(host, "/api/settings", {
+      headers: { Cookie: `oh_session=${reader.secret}` },
+    });
+    const meAsCookie = await raw(host, "/auth/me", {
+      headers: { Cookie: `oh_session=${reader.secret}` },
+    });
     await disableAgent(engel, writer);
     const afterRevoke = await raw(host, "/api/settings", {
       headers: { Authorization: `Bearer ${writer.secret}` },
     });
 
-    const [write, read] = host.toAgentServer;
+    const [write, read, cookieOnly] = host.toAgentServer;
+    expect(cookieOnly.authorization).toBeUndefined();
     expect(write.key).toBeUndefined();
     expect(
       decodeJwt(write.authorization!.replace(/^Bearer /, "")).payload,
@@ -864,8 +873,12 @@ describe("agent keys", () => {
     ).toMatchObject({ name: "Demo bot", scope: "api:read" });
     // A key in the query (the sockets' old way) never reaches the backend.
     expect(read.url).toBe("/api/settings?limit=5");
-    expect([asSessionKey.status, afterRevoke.status]).toEqual([401, 401]);
-    expect(host.toAgentServer).toHaveLength(2);
+    expect([
+      asSessionKey.status,
+      meAsCookie.status,
+      afterRevoke.status,
+    ]).toEqual([401, 401, 401]);
+    expect(host.toAgentServer).toHaveLength(3);
   });
 
   it("refuses a socket that brings no credential, since its first frame cannot be checked here", () => {

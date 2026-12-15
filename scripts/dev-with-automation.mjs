@@ -240,12 +240,13 @@ function parseArgs() {
       case "--skip-build":
         config.skipBuild = true;
         break;
+      // The front signs people in and needs both the pages and the agent
+      // server it trusts, so a stack with only one of them has no way in.
       case "--frontend-only":
-        config.frontendOnly = true;
-        break;
       case "--backend-only":
-        config.backendOnly = true;
-        break;
+        throw new Error(
+          `${args[i]} is not available: the front needs the pages and the agent server together. Start the whole stack.`,
+        );
       case "-H":
       case "--host":
         config.host = args[++i];
@@ -281,8 +282,6 @@ OPTIONS:
   --static-dir <dir>          Static build directory (default: build/)
   --skip-build                Reuse build/ when the launcher builds static assets
   --dynamic                   Force Vite dev server when a wrapper defaults static
-  --frontend-only             Start only the frontend behind ingress
-  --backend-only              Start only agent-server + automation behind ingress
   -v, --verbose               Set backend log level to DEBUG (default: WARNING)
   -h, --help                  Show this help
 

@@ -37,14 +37,14 @@ const DEFAULT_BACKEND_PORT = SHARED_DEFAULTS.ports.agentServer;
 // or the advertised URL and the route that serves it disagree.
 export const VSCODE_BASE_PATH = SHARED_DEFAULTS.paths.vscodeBasePath;
 const DEFAULT_AGENT_SERVER_PACKAGE = SHARED_DEFAULTS.packages.agentServer;
-const AGENT_SERVER_GIT_REPO = "https://github.com/OpenHands/software-agent-sdk";
+const AGENT_SERVER_GIT_REPO = SHARED_DEFAULTS.agentServerSource.repo;
+const DEFAULT_AGENT_SERVER_GIT_REF = SHARED_DEFAULTS.agentServerSource.ref;
 const LOCAL_AGENT_SERVER_SUBDIRS = [
   "openhands-agent-server",
   "openhands-sdk",
   "openhands-tools",
   "openhands-workspace",
 ];
-const DEFAULT_AGENT_SERVER_VERSION = SHARED_DEFAULTS.versions.agentServer;
 const DEFAULT_AGENT_SERVER_TELEMETRY_POSTHOG_API_KEY =
   SHARED_DEFAULTS.telemetry.posthogApiKey;
 const DEFAULT_AGENT_SERVER_TELEMETRY_POSTHOG_HOST =
@@ -502,9 +502,9 @@ export function buildUvxConstraintsArgs(
  * - OH_AGENT_SERVER_GIT_REF: Git commit SHA or branch name
  * - OH_AGENT_SERVER_VERSION: Specific PyPI version (e.g., "1.66.0")
  *
- * If none are set, defaults to the released version specified by
- * DEFAULT_AGENT_SERVER_VERSION. Set OH_AGENT_SERVER_GIT_REF to use a
- * git branch or commit instead.
+ * If none are set, installs the fork at the commit pinned in
+ * config/defaults.json (agentServerSource): the front needs an agent server
+ * that takes its sign-in tokens, which no PyPI release does.
  *
  * UV_PYTHON, when set, replaces the default interpreter request (the
  * python.uvxRequest range in config/defaults.json) given to uvx.
@@ -514,13 +514,15 @@ export function buildUvxConstraintsArgs(
  * finds no solution when another version is asked for.
  *
  * @param {Record<string, string | undefined>} env
- * @param {string} [uvVersion] output of `uv --version`; read from uv if omitted
+ * @param {string} [_uvVersion] unused since the default left PyPI; kept for callers
  * @returns {{ command: string, args: string[], source: string }}
  */
-export function buildAgentServerCommand(env = process.env, uvVersion) {
+export function buildAgentServerCommand(env = process.env, _uvVersion) {
   const localPath = env.OH_AGENT_SERVER_LOCAL_PATH;
-  const gitRef = env.OH_AGENT_SERVER_GIT_REF;
   const version = env.OH_AGENT_SERVER_VERSION;
+  const gitRef =
+    env.OH_AGENT_SERVER_GIT_REF ||
+    (localPath || version ? "" : DEFAULT_AGENT_SERVER_GIT_REF);
 
   const uvxArgs = buildUvxPythonArgs(env);
   let source = "";
@@ -547,32 +549,32 @@ export function buildAgentServerCommand(env = process.env, uvVersion) {
     );
     source = `local (${localPath})`;
   } else if (gitRef) {
-    // Use git ref with subdirectory syntax for uv workspace monorepo.
-    // The software-agent-sdk repo has packages in subdirectories:
-    // openhands-agent-server/, openhands-sdk/, openhands-tools/, openhands-workspace/
-    // All four must come from the same ref so inter-package APIs stay in sync.
-    //
-    // --reinstall is required because the git branch may carry the same version
-    // string as the current PyPI release (e.g. both "1.26.0"). Without it, uv
-    // silently reuses the cached PyPI wheels and the git ref is never actually
-    // used, even though it was explicitly requested.
-    const baseGitUrl = `git+${AGENT_SERVER_GIT_REPO}@${gitRef}`;
+    // The fork is a SHA-256 git repository, which uv's git client cannot
+    // fetch, so the four packages come from GitHub's source archive of the
+    // ref (subdirectories of one workspace, so their APIs stay in sync).
+    const explicit = gitRef === env.OH_AGENT_SERVER_GIT_REF;
+    const archive = `${AGENT_SERVER_GIT_REPO}/archive/${gitRef}.tar.gz`;
+    const pkg = (name) => `${name} @ ${archive}#subdirectory=${name}`;
     uvxArgs.push(
-      "--reinstall",
+      // A branch moves under the same URL, so an explicit ref is rebuilt each
+      // launch; the default is a fixed commit, built once and cached.
+      ...(explicit ? ["--reinstall"] : []),
       "--from",
-      `${baseGitUrl}#subdirectory=openhands-agent-server`,
+      pkg("openhands-agent-server"),
       "--with",
-      `${baseGitUrl}#subdirectory=openhands-sdk`,
+      pkg("openhands-sdk"),
       "--with",
-      `${baseGitUrl}#subdirectory=openhands-tools`,
+      pkg("openhands-tools"),
       "--with",
-      `${baseGitUrl}#subdirectory=openhands-workspace`,
+      pkg("openhands-workspace"),
       "--with",
       AGENT_SERVER_POSTHOG_CONSTRAINT,
       "agent-server",
     );
-    source = `git (${gitRef})`;
-  } else if (version) {
+    source = explicit
+      ? `git (${gitRef})`
+      : `git (${gitRef.slice(0, 12)}, default)`;
+  } else {
     // Use specific PyPI version: uvx --from openhands-agent-server==version agent-server
     // The package name differs from the executable name, so we need --from syntax
     // Pin all SDK packages to the same version for consistency
@@ -589,23 +591,6 @@ export function buildAgentServerCommand(env = process.env, uvVersion) {
     uvxArgs.push("--with", AGENT_SERVER_POSTHOG_CONSTRAINT);
     uvxArgs.push("agent-server");
     source = `PyPI (${version})`;
-  } else {
-    // Default to released PyPI version
-    // Pin all SDK packages to the same version for consistency
-    uvxArgs.push(
-      ...buildUvxConstraintsArgs(env, uvVersion),
-      "--from",
-      `${DEFAULT_AGENT_SERVER_PACKAGE}==${DEFAULT_AGENT_SERVER_VERSION}`,
-      "--with",
-      `openhands-sdk==${DEFAULT_AGENT_SERVER_VERSION}`,
-      "--with",
-      `openhands-tools==${DEFAULT_AGENT_SERVER_VERSION}`,
-      "--with",
-      `openhands-workspace==${DEFAULT_AGENT_SERVER_VERSION}`,
-    );
-    uvxArgs.push("--with", AGENT_SERVER_POSTHOG_CONSTRAINT);
-    uvxArgs.push("agent-server");
-    source = `PyPI (${DEFAULT_AGENT_SERVER_VERSION}, default)`;
   }
 
   // Everything after the executable name is an agent-server CLI argument.

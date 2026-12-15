@@ -44,14 +44,7 @@ For a static frontend build (better for slow networks, remote access, tunnels):
 npm run dev:static
 ```
 
-The published `agent-canvas` binary also supports partial-stack modes when you want to run the frontend and backend processes separately:
-
-```sh
-agent-canvas --frontend-only
-agent-canvas --backend-only
-```
-
-Both modes still start the ingress proxy; the proxy only routes to the services started by that mode.
+The published `agent-canvas` binary has no partial-stack modes (`--frontend-only`, `--backend-only`): the front needs the pages and the agent server together to sign anyone in.
 
 The dev stack uses `uvx` to run a temporary `agent-server`
 installation on `127.0.0.1:18000` and points the frontend at it. It isolates
@@ -443,7 +436,6 @@ You can create a `.env` file in the project directory with these variables based
 | --------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
 | `VITE_BACKEND_BASE_URL`     | Full base URL for the agent server used by direct browser requests                        | current browser origin |
 | `VITE_BACKEND_HOST`         | Backend host used by the Vite dev proxy                                                   | `127.0.0.1:8000`       |
-| `VITE_SESSION_API_KEY`      | `vite dev` only: a key for an agent server you started yourself (builds refuse it)        | -                      |
 | `VITE_WORKING_DIR`          | Workspace path sent when starting new conversations                                       | `workspace/project`    |
 | `VITE_ENABLE_BROWSER_TOOLS` | Set to `false` to start the agent-server with the browser tool set off                    | `true`                 |
 | `VITE_BASE_PATH`            | Build/serve the SPA under a subpath such as `/canvas`                                     | `/`                    |

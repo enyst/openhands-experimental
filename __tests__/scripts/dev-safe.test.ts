@@ -549,32 +549,39 @@ describe("buildAgentServerTelemetryEnv", () => {
 });
 
 describe("buildAgentServerCommand", () => {
-  it("uses released PyPI version by default with all packages pinned", () => {
+  const { repo: FORK, ref: FORK_REF } = (
+    JSON.parse(
+      readFileSync(path.join(repoRoot, "config", "defaults.json"), "utf-8"),
+    ) as { agentServerSource: { repo: string; ref: string } }
+  ).agentServerSource;
+
+  it("installs the pinned fork commit by default", () => {
+    // No PyPI release takes the front's sign-in tokens, so the default is
+    // the fork at the commit config/defaults.json pins, from GitHub's source
+    // archive (uv's git client cannot fetch a SHA-256 repository).
     const cmd = buildAgentServerCommand({}, "uv 0.6.5");
+    const archive = `${FORK}/archive/${FORK_REF}.tar.gz`;
+    const pkg = (name: string) => `${name} @ ${archive}#subdirectory=${name}`;
 
     expect(cmd.command).toBe("uvx");
-    // Defaults to the released PyPI version with all SDK packages pinned to
-    // same version, and their dependencies to the constraints file.
     expect(cmd.args).toEqual([
       "--python",
       ">=3.12,<3.15",
-      "--constraints",
-      UVX_CONSTRAINTS_FILE,
       "--from",
-      "openhands-agent-server==1.66.0",
+      pkg("openhands-agent-server"),
       "--with",
-      "openhands-sdk==1.66.0",
+      pkg("openhands-sdk"),
       "--with",
-      "openhands-tools==1.66.0",
+      pkg("openhands-tools"),
       "--with",
-      "openhands-workspace==1.66.0",
+      pkg("openhands-workspace"),
       "--with",
       "posthog>=6,<7",
       "agent-server",
       "--import-modules",
       "canvas_ui_tool",
     ]);
-    expect(cmd.source).toBe("PyPI (1.66.0, default)");
+    expect(cmd.source).toBe(`git (${FORK_REF.slice(0, 12)}, default)`);
   });
 
   it("uses specific PyPI version when OH_AGENT_SERVER_VERSION is set with all packages pinned", () => {
@@ -614,13 +621,13 @@ describe("buildAgentServerCommand", () => {
       ">=3.12,<3.15",
       "--reinstall",
       "--from",
-      "git+https://github.com/OpenHands/software-agent-sdk@feature-branch#subdirectory=openhands-agent-server",
+      "openhands-agent-server @ https://github.com/enyst/openhands-agent-server/archive/feature-branch.tar.gz#subdirectory=openhands-agent-server",
       "--with",
-      "git+https://github.com/OpenHands/software-agent-sdk@feature-branch#subdirectory=openhands-sdk",
+      "openhands-sdk @ https://github.com/enyst/openhands-agent-server/archive/feature-branch.tar.gz#subdirectory=openhands-sdk",
       "--with",
-      "git+https://github.com/OpenHands/software-agent-sdk@feature-branch#subdirectory=openhands-tools",
+      "openhands-tools @ https://github.com/enyst/openhands-agent-server/archive/feature-branch.tar.gz#subdirectory=openhands-tools",
       "--with",
-      "git+https://github.com/OpenHands/software-agent-sdk@feature-branch#subdirectory=openhands-workspace",
+      "openhands-workspace @ https://github.com/enyst/openhands-agent-server/archive/feature-branch.tar.gz#subdirectory=openhands-workspace",
       "--with",
       "posthog>=6,<7",
       "agent-server",
@@ -639,13 +646,13 @@ describe("buildAgentServerCommand", () => {
       ">=3.12,<3.15",
       "--reinstall",
       "--from",
-      "git+https://github.com/OpenHands/software-agent-sdk@abc1234#subdirectory=openhands-agent-server",
+      "openhands-agent-server @ https://github.com/enyst/openhands-agent-server/archive/abc1234.tar.gz#subdirectory=openhands-agent-server",
       "--with",
-      "git+https://github.com/OpenHands/software-agent-sdk@abc1234#subdirectory=openhands-sdk",
+      "openhands-sdk @ https://github.com/enyst/openhands-agent-server/archive/abc1234.tar.gz#subdirectory=openhands-sdk",
       "--with",
-      "git+https://github.com/OpenHands/software-agent-sdk@abc1234#subdirectory=openhands-tools",
+      "openhands-tools @ https://github.com/enyst/openhands-agent-server/archive/abc1234.tar.gz#subdirectory=openhands-tools",
       "--with",
-      "git+https://github.com/OpenHands/software-agent-sdk@abc1234#subdirectory=openhands-workspace",
+      "openhands-workspace @ https://github.com/enyst/openhands-agent-server/archive/abc1234.tar.gz#subdirectory=openhands-workspace",
       "--with",
       "posthog>=6,<7",
       "agent-server",
@@ -664,7 +671,7 @@ describe("buildAgentServerCommand", () => {
     expect(cmd.command).toBe("uvx");
     expect(cmd.args).toContain("--from");
     expect(cmd.args).toContain(
-      "git+https://github.com/OpenHands/software-agent-sdk@feature-branch#subdirectory=openhands-agent-server",
+      "openhands-agent-server @ https://github.com/enyst/openhands-agent-server/archive/feature-branch.tar.gz#subdirectory=openhands-agent-server",
     );
     expect(cmd.args).not.toContain("openhands-agent-server==1.18.0");
   });
@@ -706,7 +713,7 @@ describe("buildAgentServerCommand", () => {
     expect(cmd.source).toBe(`local (${sdk})`);
     expect(cmd.args).toContain(path.join(sdk, "openhands-agent-server"));
     expect(cmd.args).not.toContain(
-      "git+https://github.com/OpenHands/software-agent-sdk@feature-branch#subdirectory=openhands-agent-server",
+      "openhands-agent-server @ https://github.com/enyst/openhands-agent-server/archive/feature-branch.tar.gz#subdirectory=openhands-agent-server",
     );
     expect(cmd.args).not.toContain("openhands-agent-server==1.18.0");
   });
@@ -767,11 +774,12 @@ describe("buildUvxConstraintsArgs", () => {
   });
 
   it.each([
+    {},
     { OH_AGENT_SERVER_VERSION: "1.18.0" },
     { OH_AGENT_SERVER_GIT_REF: "feature-branch" },
     { OH_AGENT_SERVER_LOCAL_PATH: "/abs/path/to/software-agent-sdk" },
   ])("does not hold another agent-server source to the file: %j", (env) => {
-    // The file is resolved for the default release only; uvx finds no
+    // The file is resolved for the PyPI release only; uvx finds no
     // solution when it is combined with any other version.
     expect(buildAgentServerCommand(env, "uv 0.13.12").args).not.toContain(
       "--constraints",

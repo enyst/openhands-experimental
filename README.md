@@ -71,12 +71,7 @@ npm install -g @openhands/agent-canvas
 agent-canvas
 ```
 
-The `agent-canvas` command starts the full local stack by default. You can also split it when you want to run pieces separately:
-
-```sh
-agent-canvas --frontend-only  # static frontend + ingress only
-agent-canvas --backend-only   # agent server + automation backend + ingress only
-```
+The `agent-canvas` command starts the full local stack: the front, the pages and the agent server. There is no partial-stack mode, because the front needs both to sign anyone in.
 
 When the startup summary shows `Sign in (one use): http://127.0.0.1:8000/auth/local?link=…`, open that link. It signs this computer in once; start Canvas again for a new link.
 

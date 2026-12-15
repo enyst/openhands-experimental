@@ -375,6 +375,9 @@ export function createCanvasAuth({
 
   function sessionFromCookie(req) {
     const secret = readCookie(req, cookieName);
+    // An agent key is its member's session, but it travels only as Bearer:
+    // never as a cookie a page could hold.
+    if (secret?.startsWith(KEY_PREFIX)) return null;
     return store.resolveSession(secret);
   }
 

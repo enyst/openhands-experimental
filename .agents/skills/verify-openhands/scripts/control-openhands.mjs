@@ -207,9 +207,9 @@ function saveRun(run) {
   writeFileSync(join(dir, "run.json"), `${JSON.stringify(rest, null, 2)}\n`);
 }
 
-/** Where the harness keeps the write agent key it made for itself. */
-function harnessKeyFile(run) {
-  return join(run.dir, "private", "agent-key-write");
+/** Where the harness keeps an agent key it made for itself. */
+function harnessKeyFile(run, role = "write") {
+  return join(run.dir, "private", `agent-key-${role}`);
 }
 
 /**
@@ -258,8 +258,9 @@ async function localLink(run) {
  * in with a one-time link, then POST /auth/agents as that member. The key
  * survives restarts (agents are members in the run's state).
  */
-async function ensureHarnessKey(run) {
-  if (apiKey(run)) return;
+async function ensureHarnessKey(run, role = "write") {
+  if (role === "write" ? apiKey(run) : existsSync(harnessKeyFile(run, role)))
+    return;
   const link = await localLink(run);
   const signIn = await fetch(link, { redirect: "manual" });
   const cookie = signIn.headers.get("set-cookie")?.split(";")[0];
@@ -273,12 +274,15 @@ async function ensureHarnessKey(run) {
       "X-OH-Auth": "1",
       Origin: new URL(run.baseUrl).origin,
     },
-    body: JSON.stringify({ name: "verify harness", role: "write" }),
+    body: JSON.stringify({
+      name: role === "write" ? "verify harness" : `verify harness (${role})`,
+      role,
+    }),
   });
   if (res.status !== 201)
     throw new Error(`POST /auth/agents answered ${res.status}`);
   const { secret } = await res.json();
-  writeFileSync(harnessKeyFile(run), secret, { mode: 0o600 });
+  writeFileSync(harnessKeyFile(run, role), secret, { mode: 0o600 });
 }
 
 function git(args, cwd = repoRoot) {
@@ -1594,24 +1598,12 @@ async function cmdDoctor({ flags }) {
         "info",
       );
       const info = await http(run, "GET", "/server_info");
-      const pin = defaults().versions.agentServer;
       add(
         "agent-server reachable",
         info.status === 200,
         `version=${info.json?.version}`,
       );
       const version = info.json?.version;
-      const overridden = Object.keys(run.overrides ?? {}).filter((k) =>
-        k.startsWith("OH_AGENT_SERVER_"),
-      );
-      add(
-        "agent-server matches pin",
-        version === pin || overridden.length > 0,
-        overridden.length
-          ? `server=${version}, chosen by ${overridden.join(", ")} (default pin ${pin})`
-          : `server=${version} pin=${pin}`,
-        "warn",
-      );
       const minimum = defaults().compatibility?.minimumAgentServer;
       if (minimum && version)
         add(
@@ -2083,9 +2075,36 @@ async function visible(run, selector) {
 
 async function cmdLogin({ flags }) {
   const run = loadRun(flags);
-  // There is no shared key to type. The browser signs in as this computer's
-  // local write member with a one-time link, as a person opens the link the
-  // launcher prints. The sign-in stand-in's `as <person>` signs in others.
+  if (flags.link) return loginWithLink(run);
+  // The harness is an agent: the browser signs in with an agent key, handed
+  // to /auth/key-session by the browser's own request client, never by a
+  // page. --role read uses a read key the harness makes on first use.
+  const role = flags.role ?? "write";
+  if (role !== "write" && role !== "read")
+    throw new CliError("--role is read or write.", { code: 2 });
+  await ensureHarnessKey(run, role);
+  const key =
+    role === "write"
+      ? apiKey(run)
+      : readFileSync(harnessKeyFile(run, role), "utf8").trim();
+  const { status, member } = await browserCall(run, "keySession", { key });
+  if (status !== 204 || !member?.is_agent || member.role !== role)
+    throw new CliError(
+      `The browser did not sign in as a ${role} agent (key-session ${status}, /auth/me ${JSON.stringify(member)}).`,
+    );
+  await browserCall(run, "goto", { target: "/" });
+  out({
+    ok: true,
+    loggedIn: true,
+    via: "agent key (key-session, outside the page)",
+    as: { name: member.display_name, role: member.role, isAgent: true },
+    next: "control-openhands onboard --skip",
+  });
+}
+
+// A person's sign-in: open a one-time local link, as a person opens the link
+// the launcher prints. Kept as its own scenario (login --link).
+async function loginWithLink(run) {
   const link = new URL(await localLink(run));
   await browserCall(run, "goto", { target: `${link.pathname}${link.search}` });
   for (let i = 0; i < 40; i += 1) {
@@ -5117,13 +5136,18 @@ async function cmdMap({ positional, flags }) {
 // Help and dispatch.
 // ---------------------------------------------------------------------------
 const HELP = {
-  login: `control-openhands login
+  login: `control-openhands login [--role write|read] | login --link
 
-Signs the run's browser in as this computer's local write member ("This
-computer") by opening a one-time sign-in link, as a person opens the link the
-launcher prints. There is no shared key. API calls use the harness's own write
-agent key (private/agent-key-write, made at launch through the same kind of
-link). The sign-in stand-in's \`as <person>\` signs in other members.
+Signs the run's browser in as an agent, as the harness is one: the agent key
+goes to POST /auth/key-session from the browser's own request client (it
+shares the browser's cookies), so no page ever sees it. Checks /auth/me shows
+an agent with that role. The write key is the one API calls use
+(private/agent-key-write, made at launch through a one-time link, or the
+sign-in stand-in's); --role read makes private/agent-key-read on first use.
+
+--link signs in as a person instead: this computer's local write member
+("This computer"), by opening a one-time sign-in link as a person opens the
+link the launcher prints. The stand-in's \`as <person>\` signs in others.
 `,
   restart: `control-openhands restart [--rebuild] [--timeout SEC]
 
@@ -5184,7 +5208,7 @@ Arrange (preconditions, never UI proof)
   fixture       git-repo | git-remote | folder | image | file | tarball | skill | mcp-server — disposable fixtures in the run
 
 Essential pathways (driven through the real UI)
-  login         Sign the browser in with a one-time local link
+  login         Sign the browser in as the harness agent (--link: as a person)
   onboard       Telemetry consent + onboarding modal (--skip, or walk it with --agent)
   workspace     open PATH — pick a folder through Open Workspace (folder browser)
   conversation  start --prompt "..." [--wait] [--workspace PATH] | send | wait | status | list | events | pause
