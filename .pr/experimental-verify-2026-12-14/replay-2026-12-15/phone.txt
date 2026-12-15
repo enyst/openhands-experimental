@@ -1,0 +1,126 @@
+Canvas verify replay, phone viewport, 2026-12-15 (UTC)
+Canvas checkout f9bee572cdda (PR 58 head); served build 8456fac0a5cc5166 (doctor: served build matches checkout build inputs).
+Agent Server: enyst/openhands-agent-server main 25a4f5283e1d (version 1.67.0), launched by control-openhands --sdk-path.
+Each command is followed by its JSON output (run path removed). No model was used.
+
+## F30.intelligent-ui-setup
+$ control-openhands browser viewport phone
+{"ok":true,"viewport":{"width":390,"height":844}}
+$ control-openhands browser goto /settings/experimental
+{"ok":true,"url":"http://127.0.0.1:18800/settings/experimental","status":200}
+$ control-openhands browser wait testid=helper-settings
+{"ok":true,"state":"visible"}
+$ control-openhands browser value testid=helper-daily-limit
+{"ok":true,"value":"0.15"}
+$ control-openhands api GET /api/settings/intelligent-ui --pick body.daily_limit
+{"ok":true,"status":200,"pick":"body.daily_limit","value":0.15}
+$ control-openhands browser fill testid=helper-daily-limit 0.35
+{"ok":true,"length":4}
+$ control-openhands browser press Tab --selector testid=helper-daily-limit
+{"ok":true,"url":"http://127.0.0.1:18800/settings/experimental"}
+$ control-openhands browser reload
+{"ok":true,"url":"http://127.0.0.1:18800/settings/experimental"}
+$ control-openhands browser wait testid=helper-settings
+{"ok":true,"state":"visible"}
+$ control-openhands browser value testid=helper-daily-limit
+{"ok":true,"value":"0.35"}
+$ control-openhands api GET /api/settings/intelligent-ui --pick body.daily_limit
+{"ok":true,"status":200,"pick":"body.daily_limit","value":0.35}
+$ control-openhands browser screenshot testid=helper-settings --feature F30.intelligent-ui-setup --name helper-limit-phone
+{"ok":true,"path":"<run>/evidence/…/helper-limit-phone.png","url":"http://127.0.0.1:18800/settings/experimental","viewport":{"width":390,"height":844}}
+$ control-openhands api PATCH /api/settings/intelligent-ui --data {"daily_limit":0.25} --write --pick body.daily_limit
+{"ok":true,"status":200,"pick":"body.daily_limit","value":0.25}
+
+## F35.open and F35.resolve-reopen
+$ control-openhands browser viewport phone
+{"ok":true,"viewport":{"width":390,"height":844}}
+$ control-openhands browser goto /conversations
+{"ok":true,"url":"http://127.0.0.1:18800/conversations","status":200}
+$ control-openhands browser click testid=sidebar-mobile-menu-toggle
+{"ok":true,"url":"http://127.0.0.1:18800/conversations"}
+$ control-openhands browser count testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-needs_you
+{"ok":true,"count":1}
+$ control-openhands browser count testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-working
+{"ok":true,"count":1}
+$ control-openhands browser count testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-idle
+{"ok":true,"count":1}
+$ control-openhands browser count testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-resolved
+{"ok":true,"count":1}
+$ control-openhands browser wait testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-idle >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture
+{"ok":true,"state":"visible"}
+$ control-openhands browser screenshot testid=sidebar-mobile-drawer >> testid=inbox-panel --feature F35.resolve-reopen --name idle-before-phone
+{"ok":true,"path":"<run>/evidence/…/idle-before-phone.png","url":"http://127.0.0.1:18800/conversations","viewport":{"width":390,"height":844}}
+$ control-openhands browser click testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-idle >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture >> testid=inbox-resolve --hover-first
+{"ok":true,"url":"http://127.0.0.1:18800/conversations"}
+$ control-openhands browser wait testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-idle >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture --state detached
+{"ok":true,"state":"detached"}
+$ control-openhands browser attr testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-resolved-toggle aria-expanded
+{"ok":true,"aria-expanded":"true"}
+# Resolved is already expanded (group open state kept from the desktop pass), so no toggle click.
+$ control-openhands browser wait testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-resolved >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture
+{"ok":true,"state":"visible"}
+$ control-openhands browser screenshot testid=sidebar-mobile-drawer >> testid=inbox-panel --feature F35.resolve-reopen --name resolved-phone
+{"ok":true,"path":"<run>/evidence/…/resolved-phone.png","url":"http://127.0.0.1:18800/conversations","viewport":{"width":390,"height":844}}
+$ control-openhands browser click testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-resolved >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture >> testid=inbox-reopen --hover-first
+{"ok":true,"url":"http://127.0.0.1:18800/conversations"}
+$ control-openhands browser wait testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-resolved >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture --state detached
+{"ok":true,"state":"detached"}
+$ control-openhands browser wait testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-idle >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture
+{"ok":true,"state":"visible"}
+$ control-openhands browser count testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-idle >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture
+{"ok":true,"count":1}
+$ control-openhands browser count testid=sidebar-mobile-drawer >> testid=inbox-panel >> testid=inbox-group-resolved >> testid=inbox-conversation >> has-text=Nightly Verify Inbox Fixture
+{"ok":true,"count":0}
+$ control-openhands browser screenshot testid=sidebar-mobile-drawer --feature F35.resolve-reopen --name reopened-idle-phone
+{"ok":true,"path":"<run>/evidence/…/reopened-idle-phone.png","url":"http://127.0.0.1:18800/conversations","viewport":{"width":390,"height":844}}
+$ control-openhands browser errors --app-only
+{"ok":true,"since":"last clear","summary":{},"pageErrors":0,"appErrors":0,"warnings":0,"events":[]}
+
+## F16.quiet-view
+# Arrange (Server CLI, attached to this run's agent server): fixture llm-stub on loopback scripted one terminal call (echo QA_QUIET_TOOL_OUTPUT) and the reply 'QA quiet final reply: the echo printed QA_QUIET_TOOL_OUTPUT.'; conversation dd7cb422-151e-49f0-9ee8-5c2aa03d54d8 ran to idle with ActionEvent terminal, ObservationEvent, agent MessageEvent.
+$ control-openhands browser viewport phone
+{"ok":true,"viewport":{"width":390,"height":844}}
+$ control-openhands browser goto /settings/app
+{"ok":true,"url":"http://127.0.0.1:18800/settings/app","status":200}
+$ control-openhands browser eval document.querySelector('[data-testid=quiet-view-switch]').checked
+{"ok":true,"value":false}
+$ control-openhands browser goto /conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8
+{"ok":true,"url":"http://127.0.0.1:18800/conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8","status":200}
+$ control-openhands browser wait testid=chat-interface >> testid=agent-message >> has-text=QA quiet final reply: the echo printed QA_QUIET_TOOL_OUTPUT.
+{"ok":true,"state":"visible"}
+$ control-openhands browser count testid=chat-interface >> testid=user-message >> has-text=Run echo QA_QUIET_TOOL_OUTPUT and tell me what it printed.
+{"ok":true,"count":1}
+$ control-openhands browser count testid=chat-interface >> testid=event-group-toggle
+{"ok":true,"count":1}
+$ control-openhands browser screenshot --feature F16.quiet-view --name detailed-phone
+{"ok":true,"path":"<run>/evidence/…/detailed-phone.png","url":"http://127.0.0.1:18800/conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8","viewport":{"width":390,"height":844}}
+$ control-openhands browser goto /settings/app
+{"ok":true,"url":"http://127.0.0.1:18800/settings/app","status":200}
+$ control-openhands browser click testid=quiet-view-switch >> xpath=ancestor::label
+{"ok":true,"url":"http://127.0.0.1:18800/settings/app"}
+$ control-openhands browser reload
+{"ok":true,"url":"http://127.0.0.1:18800/settings/app"}
+$ control-openhands browser wait testid=quiet-view-switch --state attached
+{"ok":true,"state":"attached"}
+$ control-openhands browser eval document.querySelector('[data-testid=quiet-view-switch]').checked
+{"ok":true,"value":true}
+$ control-openhands browser goto /conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8
+{"ok":true,"url":"http://127.0.0.1:18800/conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8","status":200}
+$ control-openhands browser wait testid=chat-interface >> testid=agent-message >> has-text=QA quiet final reply: the echo printed QA_QUIET_TOOL_OUTPUT.
+{"ok":true,"state":"visible"}
+$ control-openhands browser count testid=chat-interface >> testid=user-message >> has-text=Run echo QA_QUIET_TOOL_OUTPUT and tell me what it printed.
+{"ok":true,"count":1}
+$ control-openhands browser count testid=chat-interface >> testid=event-group-toggle
+{"ok":true,"count":0}
+$ control-openhands browser screenshot --feature F16.quiet-view --name quiet-phone
+{"ok":true,"path":"<run>/evidence/…/quiet-phone.png","url":"http://127.0.0.1:18800/conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8","viewport":{"width":390,"height":844}}
+$ control-openhands browser goto /settings/app
+{"ok":true,"url":"http://127.0.0.1:18800/settings/app","status":200}
+$ control-openhands browser click testid=quiet-view-switch >> xpath=ancestor::label
+{"ok":true,"url":"http://127.0.0.1:18800/settings/app"}
+$ control-openhands browser eval document.querySelector('[data-testid=quiet-view-switch]').checked
+{"ok":true,"value":false}
+$ control-openhands browser goto /conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8
+{"ok":true,"url":"http://127.0.0.1:18800/conversations/dd7cb422-151e-49f0-9ee8-5c2aa03d54d8","status":200}
+$ control-openhands browser wait testid=chat-interface >> testid=event-group-toggle
+{"ok":true,"state":"visible"}

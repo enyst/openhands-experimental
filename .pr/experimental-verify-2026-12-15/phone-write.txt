@@ -1,0 +1,155 @@
+Canvas 9005c3826dcd8af4b3b95fa7b102606fe69d30add9bf69be53d700f120a7ca51
+Server c22e9505780d267b38b9e98db0047239096ff7e16babfbd7d56999f5e4159296
+{
+  "ok": true,
+  "stopped": {
+    "stopped": true,
+    "pid": 15219
+  },
+  "profileCleared": true,
+  "started": true,
+  "pid": 15825
+}
+{
+  "ok": true,
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/auth/sign-in?return_to=%2Fsettings%2Fmembers",
+  "status": 200
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/auth/sign-in?return_to=%2Fsettings%2Fmembers"
+}
+{
+  "ok": true,
+  "count": 0
+}
+Signed-out GET /api/settings returned 401.
+{
+  "ok": true,
+  "path": "evidence/F33.sign-in-gate/phone-signed-out-3.png",
+  "url": "http://127.0.0.1:18800/auth/sign-in?return_to=%2Fsettings%2Fmembers",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{"ok":true,"as":"qa-writer","provider":"github"}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/settings/members"
+}
+{
+  "ok": true,
+  "steps": [
+    "nothing to do: no consent form or onboarding modal shown"
+  ],
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "value": "QA Writer:write"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations",
+  "status": 200
+}
+{
+  "ok": true,
+  "steps": [
+    "onboarding: skipped (not an onboarding-success proof)"
+  ],
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "value": "03f40905add91f4e"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "count": 0
+}
+{
+  "ok": true,
+  "count": 1
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "text": "Connected\n·\nLocal\nv1.67.0"
+}
+{
+  "ok": true,
+  "path": "evidence/F33.member-backend-key/phone-write.png",
+  "url": "http://127.0.0.1:18800/",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{
+  "ok": true,
+  "length": 19
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "state": "detached"
+}
+{
+  "ok": true,
+  "value": ""
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "length": 5
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/"
+}
+{
+  "ok": true,
+  "state": "detached"
+}
+{
+  "ok": true,
+  "state": "visible"
+}

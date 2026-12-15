@@ -1,0 +1,94 @@
+{
+  "ok": true,
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations/ae410227-5037-46af-ab26-bdf1ed840569",
+  "status": 200
+}
+{
+  "ok": true,
+  "value": "03f40905add91f4e"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "path": "evidence/F16.quiet-view/desktop-detailed.png",
+  "url": "http://127.0.0.1:18800/conversations/ae410227-5037-46af-ab26-bdf1ed840569",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/settings/app",
+  "status": 200
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/settings/app"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/settings/app"
+}
+{
+  "ok": true,
+  "value": true
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations/ae410227-5037-46af-ab26-bdf1ed840569",
+  "status": 200
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "count": 0
+}
+{
+  "ok": true,
+  "path": "evidence/F16.quiet-view/desktop-quiet.png",
+  "url": "http://127.0.0.1:18800/conversations/ae410227-5037-46af-ab26-bdf1ed840569",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/settings/app",
+  "status": 200
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/settings/app"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations/ae410227-5037-46af-ab26-bdf1ed840569",
+  "status": 200
+}
+{
+  "ok": true,
+  "state": "visible"
+}

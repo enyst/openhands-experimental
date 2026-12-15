@@ -9,7 +9,7 @@ identity wait for **Save Changes** and are stored on the backend; theme,
 checklist, recommended automations and voice input apply instantly and live in
 this browser only (the checklist should follow the backend: #20140).
 
-Source: `src/routes/app-settings.tsx`, `src/components/features/settings/app-settings/`, `src/components/features/settings/settings-switch.tsx`, `src/components/features/settings/settings-dropdown-input.tsx`, `src/components/features/home/home-recommended-automations-storage.ts`, `src/themes/color-theme/`, `src/components/providers/agent-server-ui-root.tsx`, `src/styles/agent-server-ui-style-scope.ts`, `src/utils/transcription-endpoint-storage.ts`, `src/api/settings-service/settings-service.api.ts`, `src/services/telemetry.ts`.
+Source: `src/components/conversation-events/chat/quiet-view-setting.ts`, `src/components/conversation-events/chat/messages.tsx`, `src/routes/app-settings.tsx`, `src/components/features/settings/app-settings/`, `src/components/features/settings/settings-switch.tsx`, `src/components/features/settings/settings-dropdown-input.tsx`, `src/components/features/home/home-recommended-automations-storage.ts`, `src/themes/color-theme/`, `src/components/providers/agent-server-ui-root.tsx`, `src/styles/agent-server-ui-style-scope.ts`, `src/utils/transcription-endpoint-storage.ts`, `src/api/settings-service/settings-service.api.ts`, `src/services/telemetry.ts`.
 
 Server: F18.
 
@@ -38,6 +38,8 @@ Server: F18.
 - `F16.dropdown-scroll`: an open settings dropdown list (Language's 16 options) is at most 18rem (288 px) tall and scrolls inside itself; the mouse wheel over it scrolls only the list, also past its first or last option, and never the settings page behind it (desktop and phone).
 - `F16.backend-switch`: switching the active backend in the backend selector while this page is open shows the new backend's stored preferences (the footer already names it), also when switching back to a backend the page has already loaded; an unsaved edit is dropped on switch.
 - `F16.browser-scope`: backend-saved preferences (language and the rest of the Save group) follow the user to a fresh browser profile, while theme and the Recommended automations rail return to their defaults there. Checklist visibility should follow the user too. Known failure (reproduced 2026-11-30, [#20140](https://github.com/OpenHands/OpenHands/issues/20140)): it lives only in this browser's localStorage (`openhands-sidebar-onboarding-checklist-dismissed`), so a fresh profile on the same stack shows the checklist again with its switch on, and `GET /api/settings` `misc_settings.app_preferences` has no checklist field.
+
+- `F16.quiet-view`: **Quiet conversation view** is off by default and stored in this browser. Enabled, a finished turn shows the user's prompt and the agent's answer while hiding the intermediate tool activity. Turning it off shows that activity again.
 
 ## How to get to it (user POV)
 
@@ -182,6 +184,8 @@ control-openhands assert --field value --equals true -- browser eval "document.d
 control-openhands browser screenshot --feature F16.language --name rtl-unchecked-and-checklist
 control-openhands assert --field value --equals true -- browser eval "['enable-analytics-switch','show-getting-started-checklist-switch'].every(id=>{const i=document.querySelector('[data-testid='+id+']');const t=i.closest('label').querySelector('span[aria-hidden=true]');const a=t.getBoundingClientRect(),b=t.firstElementChild.getBoundingClientRect();return b.left>=a.left&&b.right<=a.right})"
 ```
+
+- **Quiet conversation view (`F16.quiet-view`).** Arrange a finished conversation with a terminal tool call and a distinct final reply. Scope chat checks to `testid=chat-interface`: the sidebar Inbox row previews the same reply, and at phone width that hidden copy is what a bare `wait-text` finds. With Quiet conversation view off, open its URL, wait for `testid=chat-interface >> testid=agent-message >> has-text=<final reply>` and check that `testid=chat-interface >> testid=event-group-toggle` is visible. In `/settings/app`, click `testid=quiet-view-switch >> xpath=ancestor::label` (the checkbox is visually hidden, as with the other switches), reload and check that it stays on with the `.checked` eval. Return to the conversation and wait for the same agent message. The `user-message` with the prompt is still there, and the scoped count of `event-group-toggle` is zero. Turn the switch off again. Repeat on desktop and phone and capture the detailed and quiet views separately.
 
 ## Gotchas
 
