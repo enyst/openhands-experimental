@@ -68,7 +68,10 @@ import {
 import { DEFAULT_SETTINGS } from "#/services/settings";
 import type { SdkSectionSaveControl } from "#/components/features/settings/sdk-settings/sdk-section-page";
 import { LlmSettingsInputsSkeleton } from "#/components/features/settings/llm-settings/llm-settings-inputs-skeleton";
-import { buildProfileLlmConfig } from "#/components/features/settings/llm-profiles/llm-profile-form";
+import {
+  buildProfileLlmConfig,
+  getProfileLlmChanges,
+} from "#/components/features/settings/llm-profiles/llm-profile-form";
 import { ProfileNameInput } from "#/components/features/settings/llm-profiles/profile-name-input";
 import {
   buildSdkSettingsPayload,
@@ -895,10 +898,7 @@ export function ConversationConfigurationModal({
         : {};
       dirtyLlm = {
         ...((initialPayload.llm ?? {}) as Record<string, unknown>),
-        ...((saveControl.getDirtyPayload().llm ?? {}) as Record<
-          string,
-          unknown
-        >),
+        ...getProfileLlmChanges(saveControl),
       };
     } catch (error) {
       setResult({

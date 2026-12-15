@@ -749,6 +749,7 @@ export const SETTINGS_HANDLERS = [
       idle_time: 0,
       version: MOCK_AGENT_SERVER_VERSION,
       capabilities: [
+        "subscription_custom_model_ids_v1",
         "conversation_configuration_additions_v1",
         "conversation_mcp_install_v1",
         "conversation_model_router_routes_v1",
