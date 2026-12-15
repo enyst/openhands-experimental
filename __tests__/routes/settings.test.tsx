@@ -5,8 +5,10 @@ import { createRoutesStub } from "react-router";
 import SettingsScreen, { clientLoader } from "#/routes/settings";
 import OptionService from "#/api/option-service/option-service.api";
 import SettingsService from "#/api/settings-service/settings-service.api";
+import { membersService } from "#/api/members-service/members-service.api";
 import {
   __resetActiveStoreForTests,
+  getActiveBackend,
   setRegisteredBackends,
 } from "#/api/backend-registry/active-store";
 import { readStoredBackends } from "#/api/backend-registry/storage";
@@ -34,6 +36,7 @@ describe("settings route", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     window.localStorage.clear();
     __resetActiveStoreForTests();
     queryClient.clear();
@@ -81,6 +84,48 @@ describe("settings route", () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toBe("/settings/agents");
+  });
+
+  it("loads a direct settings link after registering a first-visit guest's backend", async () => {
+    vi.stubEnv("VITE_AUTH_REQUIRED", "true");
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+    window.localStorage.clear();
+    __resetActiveStoreForTests();
+
+    vi.spyOn(membersService, "getMemberSession").mockResolvedValue({
+      signInAvailable: true,
+      member: {
+        id: "qa-guest",
+        display_name: "Guest",
+        avatar_url: null,
+        role: "read",
+        is_guest: true,
+      },
+    });
+    vi.spyOn(OptionService, "getConfig").mockImplementation(async () => {
+      expect(getActiveBackend().backend).toMatchObject({
+        host: window.location.origin,
+        apiKey: "",
+        kind: "local",
+      });
+      return {
+        feature_flags: { hide_llm_settings: false, hide_users_page: true },
+        providers_configured: [],
+        maintenance_start_time: null,
+        recaptcha_site_key: null,
+        faulty_models: [],
+        error_message: null,
+        updated_at: new Date().toISOString(),
+      };
+    });
+
+    const result = await clientLoader({
+      request: new Request("http://localhost/settings/members"),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(result).toBeNull();
   });
 
   it("does not redirect unrelated removed nested paths through the settings loader", async () => {
