@@ -221,6 +221,7 @@ const snapshot = (
   cost,
   currency,
   cost_by_currency: cost > 0 ? { [currency]: cost } : {},
+  unknown_unit_costs: [],
   priced: !(cost === 0 && input + output > 0),
   accumulated_token_usage: {
     prompt_tokens: input,
@@ -431,9 +432,11 @@ describe("UsagePanel in a project", () => {
 
   it("never shows a cost of unknown unit as dollars", async () => {
     const unknown: ProjectSpend = {
-      ...snapshot(2, 1_000, 100, "XXX"),
-      cost: 2,
-      currency: "XXX",
+      ...snapshot(0, 1_000, 100),
+      priced: true,
+      cost: null,
+      currency: null,
+      unknown_unit_costs: [2, 3],
     };
     vi.mocked(ProjectsService.getUsage).mockResolvedValue({
       ...projectUsage,
@@ -445,8 +448,13 @@ describe("UsagePanel in a project", () => {
     coordinatorTab();
 
     const row = await screen.findByTestId("project-usage-conversation");
-    expect(row).toHaveTextContent(I18nKey.PROJECT_USAGE$UNKNOWN_UNIT);
+    expect(row).toHaveTextContent(
+      `${I18nKey.PROJECT_USAGE$UNKNOWN_UNIT} + ${I18nKey.PROJECT_USAGE$UNKNOWN_UNIT}`,
+    );
     expect(row).not.toHaveTextContent(/\$\d/);
+    expect(screen.getByTestId("project-usage-total")).not.toHaveTextContent(
+      /\$\d/,
+    );
   });
 
   it("marks a total that leaves out an unpriced model", async () => {

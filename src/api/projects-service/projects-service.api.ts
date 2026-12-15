@@ -63,6 +63,8 @@ export interface ProjectSpend {
   currency: string | null;
   /** The cost per ISO 4217 currency code. */
   cost_by_currency: Record<string, number>;
+  /** Amounts saved without their unit, one per ledger; never added up. */
+  unknown_unit_costs: number[];
   /** `false` when some tokens came with no cost: the cost leaves them out. */
   priced: boolean;
   accumulated_token_usage?: {

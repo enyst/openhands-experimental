@@ -20,33 +20,36 @@ const tokensOf = (spend: ProjectSpend | null) => ({
   output: spend?.accumulated_token_usage?.completion_tokens ?? 0,
 });
 
-/** ISO 4217's "no currency": an amount whose unit nobody recorded. */
-const UNKNOWN_CURRENCY = "XXX";
-
 type Translate = ReturnType<typeof useTranslation>["t"];
 
 /** Dollars as on every Usage card; another currency by its code. */
-const withCurrency = (dollars: string, currency: string, t: Translate) => {
-  if (currency === "USD" || !dollars.includes("$")) return dollars;
-  const amount = dollars.replace("$", "");
-  return currency === UNKNOWN_CURRENCY
-    ? t(I18nKey.PROJECT_USAGE$UNKNOWN_UNIT, { amount })
-    : `${amount} ${currency}`;
-};
+const withCurrency = (dollars: string, currency: string) =>
+  currency === "USD" || !dollars.includes("$")
+    ? dollars
+    : `${dollars.replace("$", "")} ${currency}`;
 
 const spentAnything = (spend: ProjectSpend) =>
-  Object.values(spend.cost_by_currency).some((amount) => amount > 0);
+  Object.values(spend.cost_by_currency).some((amount) => amount > 0) ||
+  spend.unknown_unit_costs.some((amount) => amount > 0);
 
-/** Each currency's amount on its own, never added up: "2.0000 EUR + $1.0000". */
+/**
+ * Each currency's amount on its own, never added up ("2.0000 EUR + $1.0000"),
+ * then each amount of unknown unit on its own.
+ */
 const costText = (spend: ProjectSpend | null, t: Translate) => {
   const { input, output } = tokensOf(spend);
-  const amounts = Object.entries(spend?.cost_by_currency ?? {});
-  if (amounts.length === 0) return formatUsageCost(0, input + output);
-  return amounts
-    .map(([currency, amount]) =>
-      withCurrency(formatUsageCost(amount, input + output), currency, t),
-    )
-    .join(" + ");
+  const tokens = input + output;
+  const known = Object.entries(spend?.cost_by_currency ?? {}).map(
+    ([currency, amount]) =>
+      withCurrency(formatUsageCost(amount, tokens), currency),
+  );
+  const unknown = (spend?.unknown_unit_costs ?? []).map((amount) =>
+    t(I18nKey.PROJECT_USAGE$UNKNOWN_UNIT, {
+      amount: formatUsageCost(amount, tokens).replace("$", ""),
+    }),
+  );
+  const parts = [...known, ...unknown];
+  return parts.length > 0 ? parts.join(" + ") : formatUsageCost(0, tokens);
 };
 
 const breakdownEntry = (model: ProjectSpend): UsageBreakdownEntry => ({
