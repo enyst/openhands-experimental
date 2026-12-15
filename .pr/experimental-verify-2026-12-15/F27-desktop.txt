@@ -1,0 +1,60 @@
+{
+  "ok": true,
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/conversations/1f61aa45-0950-45d4-8bb9-a694db27ed85",
+  "status": 200
+}
+{
+  "ok": true,
+  "value": "03f40905add91f4e"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/conversations/1f61aa45-0950-45d4-8bb9-a694db27ed85"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/conversations/1f61aa45-0950-45d4-8bb9-a694db27ed85"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "text": "< $0.0001"
+}
+true
+{
+  "ok": true,
+  "path": "evidence/F27.usage-metrics/desktop-project-usage-2.png",
+  "url": "http://127.0.0.1:18810/conversations/1f61aa45-0950-45d4-8bb9-a694db27ed85",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/conversations/070430a970b044c08692e0fe92f00073"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/conversations/070430a970b044c08692e0fe92f00073"
+}
+true
+{
+  "ok": true,
+  "path": "evidence/F27.usage-metrics/desktop-worker-usage.png",
+  "url": "http://127.0.0.1:18810/conversations/070430a970b044c08692e0fe92f00073",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  }
+}

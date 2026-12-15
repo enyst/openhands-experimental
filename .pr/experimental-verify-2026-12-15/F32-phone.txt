@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/004160e75646400199218b0b918f0532",
+  "status": 200
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "value": "03f40905add91f4e"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/004160e75646400199218b0b918f0532"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/004160e75646400199218b0b918f0532"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/projects/004160e75646400199218b0b918f0532"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "id": "004160e75646400199218b0b918f0532",
+  "coordinator_conversation_id": "7dd6cd6469894c3689ed32113c9ad2be",
+  "archived_at": "2026-12-15T22:33:13.235431Z"
+}
+{
+  "ok": true,
+  "path": "evidence/F32.archive/phone-project.png",
+  "url": "http://127.0.0.1:18810/projects/004160e75646400199218b0b918f0532",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18810/conversations/7dd6cd64-6989-4c36-89ed-32113c9ad2be",
+  "status": 200
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "path": "evidence/F32.archive/phone-coordinator.png",
+  "url": "http://127.0.0.1:18810/conversations/7dd6cd64-6989-4c36-89ed-32113c9ad2be",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}

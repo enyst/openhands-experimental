@@ -1,0 +1,103 @@
+{
+  "ok": true,
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations",
+  "status": 200
+}
+{
+  "ok": true,
+  "value": "03f40905add91f4e"
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "path": "evidence/F35.open/phone-idle.png",
+  "url": "http://127.0.0.1:18800/conversations",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations"
+}
+{
+  "ok": true,
+  "state": "detached"
+}
+{
+  "ok": true,
+  "aria-expanded": "true"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "path": "evidence/F35.resolve-reopen/phone-resolved.png",
+  "url": "http://127.0.0.1:18800/conversations",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
+{
+  "ok": true,
+  "url": "http://127.0.0.1:18800/conversations"
+}
+{
+  "ok": true,
+  "state": "detached"
+}
+{
+  "ok": true,
+  "state": "visible"
+}
+{
+  "ok": true,
+  "count": 1
+}
+{
+  "ok": true,
+  "count": 0
+}
+{
+  "ok": true,
+  "path": "evidence/F35.resolve-reopen/phone-reopened.png",
+  "url": "http://127.0.0.1:18800/conversations",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}
