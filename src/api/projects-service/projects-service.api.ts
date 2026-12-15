@@ -54,6 +54,51 @@ export const isArchivedProject = (project: Pick<Project, "archived_at">) =>
  */
 const PROJECTS_ARCHIVE_CAPABILITY = "projects_archive_v1";
 
+/** Usage summed over some ledgers; amounts in different currencies are never added. */
+export interface ProjectSpend {
+  model_name: string | null;
+  /** The cost when it is in one currency; `null` when it mixes currencies. */
+  cost: number | null;
+  /** ISO 4217 code of `cost`; `null` with `cost`. */
+  currency: string | null;
+  /** The cost per ISO 4217 currency code. */
+  cost_by_currency: Record<string, number>;
+  /** `false` when some tokens came with no cost: the cost leaves them out. */
+  priced: boolean;
+  accumulated_token_usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+  } | null;
+}
+
+/** One member conversation's LLM usage, all its models together. */
+export interface ProjectConversationUsage {
+  conversation_id: string;
+  title: string | null;
+  /** Whether this is the project's coordinator. */
+  coordinator: boolean;
+  /** `null` when the server can't read the conversation's saved state. */
+  usage: ProjectSpend | null;
+}
+
+/**
+ * What a project has cost: every member's usage summed, by model, and a row
+ * per member (the coordinator first, then the costliest). Resolved and
+ * archived members count.
+ * TODO: take these types from the client after an SDK release with
+ * `ProjectsClient.getUsage`.
+ */
+export interface ProjectUsage {
+  project_id: string;
+  total: ProjectSpend;
+  /** `false` when some member's usage couldn't be read; `total` leaves it out. */
+  complete: boolean;
+  models: ProjectSpend[];
+  conversations: ProjectConversationUsage[];
+}
+
 export const supportsProjectEndings = (project: Project) =>
   "archived_at" in project;
 export type {
@@ -148,6 +193,18 @@ class ProjectsService {
     const http = new HttpClient(getAgentServerHttpClientOptions());
     const response = await http.post<Project>(
       `/api/projects/${encodeURIComponent(projectIdKey(projectId))}/archive`,
+    );
+    return response.data;
+  }
+
+  /**
+   * What the project has cost, summed over its conversations.
+   * TODO: use `ProjectsClient.getUsage` after an SDK release with it.
+   */
+  static async getUsage(projectId: string): Promise<ProjectUsage> {
+    const http = new HttpClient(getAgentServerHttpClientOptions());
+    const response = await http.get<ProjectUsage>(
+      `/api/projects/${encodeURIComponent(projectIdKey(projectId))}/usage`,
     );
     return response.data;
   }
