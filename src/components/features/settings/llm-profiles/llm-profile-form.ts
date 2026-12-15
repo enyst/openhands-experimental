@@ -1,3 +1,4 @@
+import type { SdkSectionSaveControl } from "#/components/features/settings/sdk-settings/sdk-section-page";
 import { LLM_PROVIDER_CONNECTION_KEY } from "#/constants/llm-provider-connection";
 import {
   LLM_AUTH_TYPE_API_KEY,
@@ -14,6 +15,24 @@ import {
   type SettingsFormValues,
   type SettingsView,
 } from "#/utils/sdk-settings-schema";
+
+/** Use the same subscription model validation in embedded and standalone saves. */
+export function getProfileLlmChanges(control: SdkSectionSaveControl) {
+  const changes = (control.getDirtyPayload().llm ?? {}) as Record<
+    string,
+    unknown
+  >;
+  if (
+    resolveLlmAuthType(control.values[LLM_AUTH_TYPE_KEY]) !==
+    LLM_AUTH_TYPE_SUBSCRIPTION
+  ) {
+    return changes;
+  }
+  const settings = control.getSavePayload().agent_settings_diff as {
+    llm: { model: string };
+  };
+  return { ...changes, model: settings.llm.model };
+}
 
 /**
  * Form values for an LLM profile, so every tab of the embedded LLM form shows
@@ -76,12 +95,6 @@ export interface BuildProfileLlmConfigOptions {
   /** Whether this backend can link a profile to a provider connection. */
   supportsConnections: boolean;
   isCloud: boolean;
-  /**
-   * The loaded subscription models. When given, a subscription profile whose
-   * model is not one of them gets the first, which is the model the form's
-   * subscription picker shows in that case.
-   */
-  subscriptionModels?: readonly string[];
 }
 
 /**
@@ -96,7 +109,6 @@ export function buildProfileLlmConfig({
   view,
   supportsConnections,
   isCloud,
-  subscriptionModels,
 }: BuildProfileLlmConfigOptions): {
   llmConfig: Record<string, unknown>;
   connectionId: string;
@@ -129,10 +141,8 @@ export function buildProfileLlmConfig({
     : "";
 
   if (authType === LLM_AUTH_TYPE_SUBSCRIPTION) {
-    const model = typeof llmConfig.model === "string" ? llmConfig.model : "";
-    if (subscriptionModels?.length && !subscriptionModels.includes(model)) {
-      [llmConfig.model] = subscriptionModels;
-    }
+    llmConfig.model =
+      typeof llmConfig.model === "string" ? llmConfig.model.trim() : "";
     llmConfig.auth_type = LLM_AUTH_TYPE_SUBSCRIPTION;
     llmConfig.subscription_vendor = OPENAI_SUBSCRIPTION_VENDOR;
     llmConfig.provider_connection_id = null;
