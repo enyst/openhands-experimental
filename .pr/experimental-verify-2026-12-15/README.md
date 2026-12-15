@@ -19,3 +19,14 @@ The run used `control-openhands launch --new --sdk-path <pinned Server checkout>
 Canvas #44 changed the front's credential contract. The prior Edit backend recipe expected a write through the retired header. The corrected recipe keeps the signed-out and role assertions and exercises the supported entry points.
 
 The bootstrap delta directly affected 28 Canvas families before expanding shared consumers. The matched boot and F33 evidence above is partial coverage. Full feature and viewport evidence is incomplete. The paired front disables the Automation service. Live-provider, ACP, alternate compatible backend, and other environment-dependent cases need their documented fixtures. The maintenance baseline stays held. There is no product-fix dependency for this correction.
+
+## Additional targeted checks
+
+| Recipe | Expected and observed | Evidence |
+| --- | --- | --- |
+| `F16.quiet-view` | A loopback-scripted conversation makes a terminal call and finishes. Quiet view survives reload and hides the tool group while keeping the prompt and final reply. Switching it off restores the group. | [Desktop](F16-desktop.txt), [phone](F16-phone.txt). |
+| `F30.intelligent-ui-setup` | The daily limit changes to 0.15 on desktop and 0.35 on phone. The input and API show the new value after reload. | [Desktop](F30-desktop.txt), [phone](F30-phone.txt). |
+| `F32.archive` | Each viewport archives its own disposable project. The board and coordinator show the archived notice and the Server reports an archive timestamp. | [Desktop](F32-desktop.txt), [phone](F32-phone.txt). |
+| `F35.open`, `F35.resolve-reopen` | Four Inbox groups are present. Resolve removes the synthetic conversation from Idle and moves it to Resolved. Reopen restores it to Idle and removes it from Resolved. | [Desktop](F35-desktop.txt), [phone](F35-phone.txt). |
+
+The [surface smoke](surface-smoke.tsv) recorded 43 matching assertions and 15 unverified observations across both viewports. Surface smoke does not provide full recipe or family coverage. The phone command menu also accepted search text, let Escape close only the command menu, and navigated to Secrets on Enter. The non-loopback HTTP fixture reached the signed-in page. The conversation did not complete there, so `F26.lan-http-origin` remains unverified.
