@@ -42,8 +42,8 @@ Each cell = create automation → dispatch run → run reaches COMPLETED → con
 
 | | **npm** | **Docker** |
 |---|:---:|:---:|
-| **Local (auto-generated key)** | ✅ P0 | ✅ P0 |
-| **Public (`--public` + user key)** | ✅ P1 | ✅ P1 |
+| **Local (one-time sign-in link)** | ✅ P0 | not supported |
+| **Members (GitHub / Google sign-in, agent keys)** | ✅ P0 | not supported |
 
 ---
 

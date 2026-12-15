@@ -37,14 +37,22 @@ const REQUIREMENTS_HEADER = "# requirements: ";
 const CUTOFF_HEADER = "# exclude-newer: ";
 
 /**
- * What the default launch commands ask uvx to install.
+ * What the PyPI launch commands ask uvx to install: automation, and the
+ * agent-server release it shares the SDK with. (The default agent server is
+ * a pinned git commit, which the file does not constrain.)
  *
  * @returns {string[]} requirement specifiers, e.g. "openhands-sdk==1.2.3"
  */
 export function launchRequirements() {
+  const { versions } = JSON.parse(
+    readFileSync(join(projectRoot, "config", "defaults.json"), "utf-8"),
+  );
   // An empty uv version: the commands are only read here, never run.
   return [
-    buildAgentServerCommand({}, ""),
+    buildAgentServerCommand(
+      { OH_AGENT_SERVER_VERSION: versions.agentServer },
+      "",
+    ),
     buildAutomationCommand({}, ""),
   ].flatMap(({ args }) =>
     args.filter((_, i) => args[i - 1] === "--from" || args[i - 1] === "--with"),

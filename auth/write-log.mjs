@@ -5,8 +5,8 @@
  * access.
  *
  * The agent-server keeps its own log of writes to its routes (design: "Write
- * log"); this one covers what passes through the host: sign-ins, member and
- * invite changes, and writes to the automation service.
+ * log"); this one covers what passes through the host: sign-ins, member,
+ * agent and invite changes.
  */
 
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -23,7 +23,7 @@ export function openWriteLog({ dir, now = Date.now, log = () => {} }) {
     file,
     /**
      * @param {{ id: string, name: string, role: string } | null} actor
-     * @param {string} action e.g. "member.update", "automation.write"
+     * @param {string} action e.g. "member.update", "agent.create"
      * @param {Record<string, unknown>} [details] target ids, route, status
      */
     record(actor, action, details = {}) {

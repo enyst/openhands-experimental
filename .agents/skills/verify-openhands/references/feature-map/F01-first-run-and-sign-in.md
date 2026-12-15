@@ -44,7 +44,7 @@ Server: F04, F18, F20, F21.
 ## How to get to it (user POV)
 
 - First run: open any URL of the app in a browser profile that has never onboarded. Every `control-openhands launch --new` starts with a fresh browser profile, and `control-openhands browser reset` gives the same run a fresh one again. Backend-side state (consent answer, LLM profile, agent kind) stays.
-- Public mode: `control-openhands launch --new --public` serves the UI without the injected key, so step 0 is "Add a backend". The API-key screen appears after skipping onboarding, after removing the last backend under backend selector → Manage backends (see F25), or when the server's key changes under a stored one.
+- Public mode: gone in this fork (no `--public`, no shared key; runs sign in through the front, F33). The backend step and the API-key screen still exist for a backend that wants a key, such as another origin's agent-server; the public-run recipes below (`launch --new --public`) can no longer be set up as written and are kept until they are redone for such a backend.
 - Telemetry consent: appears by itself over onboarding or the app. It is changed later in Settings → Application (see F16).
 - Onboarding preview: direct URL with `?previewOnboardingStep=N`, for example `/?previewOnboardingStep=3` or `/settings/app?previewOnboardingStep=3`.
 - Last onboarding step: Close, a recommended-automation card, or the "Skip Getting Started checklist" box below the modal.

@@ -136,7 +136,7 @@ export function createTokenIssuer({ key, issuer, now = Date.now }) {
 
     /**
      * Check a token this host signed for `audience`; returns its claims or
-     * null. Used by host gates (the automation proxy) that accept tokens.
+     * null. Used by host gates that accept tokens.
      */
     verify(token, audience) {
       if (typeof token !== "string") return null;

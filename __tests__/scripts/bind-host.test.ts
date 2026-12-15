@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_BIND_HOST,
-  applySessionKeyPolicy,
   bindHostArgs,
   isCrossOriginHttpRequest,
   isForeignLoopbackRequest,
@@ -38,56 +37,6 @@ describe("bind-host", () => {
     expect(isLoopbackBind("127.0.0.3")).toBe(true);
     expect(isLoopbackBind("127.1.2.3")).toBe(true);
     expect(isLoopbackBind("127.255.255.255")).toBe(true);
-  });
-
-  it("strips the session key when bound off-loopback", () => {
-    const warn = vi.fn();
-    const policy = applySessionKeyPolicy({
-      host: "::",
-      sessionApiKey: "secret-key",
-      warn,
-    });
-    expect(policy.sessionApiKey).toBeNull();
-    expect(policy.authRequired).toBe(true);
-    expect(policy.strippedSessionKey).toBe(true);
-    expect(warn).toHaveBeenCalled();
-  });
-
-  it("keeps the session key on loopback", () => {
-    const policy = applySessionKeyPolicy({
-      host: "127.0.0.1",
-      sessionApiKey: "secret-key",
-      warn: () => {},
-    });
-    expect(policy.sessionApiKey).toBe("secret-key");
-    expect(policy.authRequired).toBe(false);
-    expect(policy.strippedSessionKey).toBe(false);
-  });
-
-  it("keeps the session key on non-loopback when explicitly allowed", () => {
-    const policy = applySessionKeyPolicy({
-      host: "::",
-      sessionApiKey: "secret-key",
-      allowLanSessionKey: true,
-      warn: () => {},
-    });
-    expect(policy.sessionApiKey).toBe("secret-key");
-    expect(policy.strippedSessionKey).toBe(false);
-  });
-
-  it("never puts the session key in the page when member sign-in is on, even on loopback", () => {
-    const policy = applySessionKeyPolicy({
-      host: "127.0.0.1",
-      sessionApiKey: "secret-key",
-      allowLanSessionKey: true,
-      env: { OH_CANVAS_AUTH: "members" },
-      warn: () => {},
-    });
-    expect(policy).toEqual({
-      sessionApiKey: null,
-      authRequired: true,
-      strippedSessionKey: true,
-    });
   });
 
   it("emits --host for child processes", () => {

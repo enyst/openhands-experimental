@@ -16,7 +16,6 @@ import {
   vi,
 } from "vitest";
 
-import { classifyAutomationRequest } from "../../auth/automation-gate.mjs";
 import {
   createCanvasAuth,
   resolveAuthConfig,
@@ -57,7 +56,29 @@ const MALLORY = {
   avatar_url: null,
 };
 const LEGACY_KEY = "legacy-session-key";
-const AUTOMATION_KEY = "automation-local-key";
+
+/** Make an agent and its key as a write member does on the Members page. */
+async function makeKey(
+  writer: ReturnType<typeof browser>,
+  role: "read" | "write",
+  name = `${role} agent`,
+) {
+  const response = await writer.post("/auth/agents", { name, role });
+  expect(response.status).toBe(201);
+  return (await response.json()) as {
+    member: { id: string; display_name: string; role: string };
+    secret: string;
+  };
+}
+
+/** Revoke an agent's key the one way there is: disable the agent. */
+const disableAgent = (
+  writer: ReturnType<typeof browser>,
+  agent: { member: { id: string } },
+) =>
+  writer.patch(`/auth/members/${encodeURIComponent(agent.member.id)}`, {
+    status: "disabled",
+  });
 
 let standIn: StandIn;
 
@@ -75,11 +96,6 @@ interface Host {
   origin: string;
   auth: Auth;
   stateDir: string;
-  forwarded: {
-    url: string;
-    key: string | undefined;
-    authorization: string | undefined;
-  }[];
   /** What reached the agent-server stand-in behind the host. */
   toAgentServer: {
     method: string;
@@ -125,22 +141,10 @@ async function startHost(
   const stateDir =
     extraEnv.OH_CANVAS_AUTH_STATE_DIR ??
     mkdtempSync(join(tmpdir(), "canvas-auth-"));
-  const forwarded: Host["forwarded"] = [];
   const toAgentServer: Host["toAgentServer"] = [];
   let auth: Auth | null = null;
   const server: Server = createServer((req, res) => {
     if (auth!.handleHttp(req, res)) return;
-    if ((req.url ?? "").startsWith("/api/automation")) {
-      if (auth!.gateAutomation(req, res)) return;
-      forwarded.push({
-        url: req.url!,
-        key: req.headers["x-session-api-key"] as string | undefined,
-        authorization: req.headers.authorization,
-      });
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end("{}");
-      return;
-    }
     if ((req.url ?? "").startsWith("/api/")) {
       if (auth!.gateAgentServer(req, res)) return;
       toAgentServer.push({
@@ -161,21 +165,18 @@ async function startHost(
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as { port: number }).port;
   const env = {
-    OH_CANVAS_AUTH: "members",
     OH_CANVAS_AUTH_STATE_DIR: stateDir,
     OH_CANVAS_GITHUB_CLIENT_ID: "gh-client",
     OH_CANVAS_AUTH_GITHUB_BASE_URL: standIn.githubBase,
     OH_CANVAS_GOOGLE_CLIENT_ID: "google-client",
     OH_CANVAS_AUTH_GOOGLE_BASE_URL: standIn.googleBase,
     OH_CANVAS_FIRST_MEMBER: `github:${ENGEL.id}`,
-    OPENHANDS_AUTOMATION_API_KEY: AUTOMATION_KEY,
     ...extraEnv,
   };
   const config = resolveAuthConfig({ env, host: "127.0.0.1", port });
   auth = createCanvasAuth({
     env,
     config: config!,
-    sessionApiKey: LEGACY_KEY,
     secretStore,
     keyring,
     log,
@@ -185,7 +186,6 @@ async function startHost(
     origin: `http://127.0.0.1:${port}`,
     auth,
     stateDir,
-    forwarded,
     toAgentServer,
     close: async () => {
       await new Promise((done) => server.close(done));
@@ -633,13 +633,12 @@ describe("agent-server requests", () => {
     await engel.get("/api/conversations/search");
     await guest.get("/api/settings");
     await engel.post("/api/conversations", {}, { "X-OH-Auth": "" });
-    await raw(host, "/api/settings", {
+    const legacy = await raw(host, "/api/settings", {
       headers: { "X-Session-API-Key": LEGACY_KEY, Cookie: engel.cookie! },
     });
     await raw(host, "/api/settings", {});
 
-    const [settings, search, guestRead, write, legacy, anonymous] =
-      host.toAgentServer;
+    const [settings, search, guestRead, write, anonymous] = host.toAgentServer;
     const token = settings.authorization!.replace(/^Bearer /, "");
     expect(decodeJwt(token).payload).toMatchObject({
       aud: "agent-server",
@@ -656,12 +655,10 @@ describe("agent-server requests", () => {
     // Our cookie stays at the host; other cookies go on.
     expect(settings.cookie).toBe("theme=dark");
     expect(search.cookie).toBeUndefined();
-    // A request with its own credential goes on as it came.
-    expect(legacy).toMatchObject({
-      key: LEGACY_KEY,
-      authorization: undefined,
-      cookie: undefined,
-    });
+    // A credential the host does not know (the old shared key) opens
+    // nothing, cookie or not, and never reaches the agent-server.
+    expect(legacy.status).toBe(401);
+    expect(host.toAgentServer).toHaveLength(5);
     expect(anonymous.authorization).toBeUndefined();
     const log = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8")
       .trim()
@@ -759,6 +756,211 @@ describe("agent-server requests", () => {
   });
 });
 
+describe("agent keys", () => {
+  // People sign in, agents use keys.
+  const raw = (host: Host, path: string, init: RequestInit = {}) =>
+    // The host's gate is under test here, not an agent-server API call.
+
+    fetch(`${host.origin}${path}`, init);
+
+  it("makes an agent a member with a key, shown once and kept only as a digest; only write members make agents", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    const created = await invite(engel, {
+      role: "read",
+      for_provider: "github",
+      for_subject: String(ROSA.id),
+    });
+    const rosa = browser(host);
+    await rosa.signIn("github", ROSA, { invite: created.secret });
+
+    const made = await makeKey(engel, "write", "Grumpy");
+    const members = (await (await engel.get("/auth/members")).json()).members;
+    const byReader = await rosa.post("/auth/agents", {
+      name: "x",
+      role: "read",
+    });
+    const unnamed = await engel.post("/auth/agents", {
+      name: " ",
+      role: "read",
+    });
+    const disabled = await disableAgent(engel, made);
+
+    expect(made.secret).toMatch(/^ohk_[A-Za-z0-9_-]{43}$/);
+    expect(made.member.id).toMatch(/^agent:/);
+    expect(members).toContainEqual(
+      expect.objectContaining({
+        id: made.member.id,
+        display_name: "Grumpy",
+        role: "write",
+        is_agent: true,
+      }),
+    );
+    expect(JSON.stringify(members)).not.toContain(made.secret);
+    expect(
+      readFileSync(join(host.stateDir, "members.sqlite")).includes(made.secret),
+    ).toBe(false);
+    expect([byReader.status, unnamed.status, disabled.status]).toEqual([
+      403, 400, 200,
+    ]);
+    const log = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    expect(
+      log
+        .filter((e) => e.action === "agent.create")
+        .map((e) => [e.actor.name, e.name, e.role]),
+    ).toEqual([["Engel", "Grumpy", "write"]]);
+  });
+
+  it("never counts an agent as the last writer, so the last person can't be replaced by a key", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    await makeKey(engel, "write", "Grumpy");
+    const engelId = (await (await engel.get("/auth/me")).json()).member.id;
+
+    const lastPerson = await engel.patch(`/auth/members/${engelId}`, {
+      role: "read",
+    });
+
+    expect(lastPerson.status).toBe(409);
+    expect((await lastPerson.json()).error.code).toBe("last_writer");
+  });
+
+  it("swaps a key for a token with its name and role, drops other credentials, and refuses a revoked key at once", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    const writer = await makeKey(engel, "write", "Grumpy");
+    const reader = await makeKey(engel, "read", "Demo bot");
+
+    await raw(host, "/api/conversations", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${writer.secret}` },
+    });
+    await raw(host, "/api/settings?session_api_key=old&limit=5", {
+      headers: { Authorization: `Bearer ${reader.secret}` },
+    });
+    // A key travels as Bearer only; the old session-key header is not a way in.
+    const asSessionKey = await raw(host, "/api/settings", {
+      headers: { "X-Session-API-Key": reader.secret },
+    });
+    // Nor as a cookie, which a page could hold: the request goes on with no
+    // credential (the agent server answers 401 to that) and /auth refuses it.
+    await raw(host, "/api/settings", {
+      headers: { Cookie: `oh_session=${reader.secret}` },
+    });
+    const meAsCookie = await raw(host, "/auth/me", {
+      headers: { Cookie: `oh_session=${reader.secret}` },
+    });
+    await disableAgent(engel, writer);
+    const afterRevoke = await raw(host, "/api/settings", {
+      headers: { Authorization: `Bearer ${writer.secret}` },
+    });
+
+    const [write, read, cookieOnly] = host.toAgentServer;
+    expect(cookieOnly.authorization).toBeUndefined();
+    expect(write.key).toBeUndefined();
+    expect(
+      decodeJwt(write.authorization!.replace(/^Bearer /, "")).payload,
+    ).toMatchObject({
+      sub: `member:${writer.member.id}`,
+      name: "Grumpy",
+      scope: "api",
+    });
+    expect(
+      decodeJwt(read.authorization!.replace(/^Bearer /, "")).payload,
+    ).toMatchObject({ name: "Demo bot", scope: "api:read" });
+    // A key in the query (the sockets' old way) never reaches the backend.
+    expect(read.url).toBe("/api/settings?limit=5");
+    expect([
+      asSessionKey.status,
+      meAsCookie.status,
+      afterRevoke.status,
+    ]).toEqual([401, 401, 401]);
+    expect(host.toAgentServer).toHaveLength(3);
+  });
+
+  it("refuses a socket that brings no credential, since its first frame cannot be checked here", () => {
+    return startHost().then((host) => {
+      const ended: string[] = [];
+      const refused = host.auth.gateAgentServerUpgrade(
+        {
+          method: "GET",
+          url: "/sockets/events/abc?session_api_key=old",
+          headers: { host: new URL(host.origin).host },
+        } as never,
+        { end: (reply: string) => ended.push(reply) } as never,
+      );
+      expect(refused).toBe(true);
+      expect(ended).toEqual([expect.stringContaining("401")]);
+    });
+  });
+
+  it("turns a key into a browser session for an agent, which sees the app with the key's role and manages nothing", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    const writer = await makeKey(engel, "write", "Grumpy");
+    const agent = browser(host);
+
+    const signIn = await agent.post(
+      "/auth/key-session",
+      {},
+      { Authorization: `Bearer ${writer.secret}` },
+    );
+    const me = await (await agent.get("/auth/me")).json();
+    const page = await agent.get("/conversations", { Accept: "text/html" });
+    await agent.get("/api/settings");
+    const makeKeyAsAgent = await agent.post("/auth/agents", {
+      name: "x",
+      role: "write",
+    });
+    // A token would outlive a revoked key.
+    const tokenAsAgent = await agent.post("/auth/token", {
+      audience: "agent-server",
+    });
+    const badKey = await browser(host).post(
+      "/auth/key-session",
+      {},
+      {
+        Authorization: "Bearer ohk_nope",
+      },
+    );
+    // Signing the agent's browser out ends that browser only, not the key.
+    const second = browser(host);
+    await second.post(
+      "/auth/key-session",
+      {},
+      { Authorization: `Bearer ${writer.secret}` },
+    );
+    await second.post("/auth/sign-out", {});
+    const keyAfterSignOut = await raw(host, "/api/settings", {
+      headers: { Authorization: `Bearer ${writer.secret}` },
+    });
+    await disableAgent(engel, writer);
+    const afterRevoke = await agent.get("/auth/me");
+
+    expect(signIn.status).toBe(204);
+    expect(me.member).toMatchObject({
+      display_name: "Grumpy",
+      role: "write",
+      is_agent: true,
+    });
+    expect(page.status).toBe(200);
+    expect(keyAfterSignOut.status).toBe(200);
+    expect(
+      decodeJwt(host.toAgentServer[0].authorization!.replace(/^Bearer /, ""))
+        .payload,
+    ).toMatchObject({ sub: `member:${writer.member.id}`, name: "Grumpy" });
+    expect([
+      makeKeyAsAgent.status,
+      tokenAsAgent.status,
+      badKey.status,
+      afterRevoke.status,
+    ]).toEqual([403, 403, 401, 401]);
+  });
+});
+
 describe("members", () => {
   it("ends a member's sessions when their role changes, and never removes the last writer", async () => {
     const host = await startHost();
@@ -818,6 +1020,7 @@ describe("members", () => {
         "avatar_url",
         "display_name",
         "id",
+        "is_agent",
         "is_guest",
         "role",
       ]),
@@ -1086,171 +1289,6 @@ describe("pages", () => {
   });
 });
 
-describe("automation gate", () => {
-  it("classifies automation routes, refusing unknown and path-trick routes", () => {
-    expect(classifyAutomationRequest("GET", "/api/automation/v1?limit=5")).toBe(
-      "read",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/validate"),
-    ).toBe("read");
-    expect(classifyAutomationRequest("GET", "/api/automation/v1/drafts")).toBe(
-      "read",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/abc/dispatch"),
-    ).toBe("write");
-    expect(classifyAutomationRequest("GET", "/api/automation/v1/usage")).toBe(
-      "write",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/events/org/github"),
-    ).toBe("public");
-    expect(classifyAutomationRequest("GET", "/api/automation/health")).toBe(
-      "public",
-    );
-    expect(
-      classifyAutomationRequest("POST", "/api/automation/v1/unknown/thing"),
-    ).toBeNull();
-    expect(
-      classifyAutomationRequest("GET", "/api/automation/v1/a%2F..%2Fusage"),
-    ).toBeNull();
-    expect(
-      classifyAutomationRequest("GET", "/api/automation/v1/../v1/usage"),
-    ).toBeNull();
-    // Encoded letters name the route the service will see.
-    expect(classifyAutomationRequest("GET", "/api/automation/v1/%75sage")).toBe(
-      "write",
-    );
-  });
-
-  it("lets a read token read and refuses its writes; forwards allowed calls with the local key only", async () => {
-    const host = await startHost();
-    const engel = await signedInWriter(host);
-    await turnGuestOn(engel);
-    const guest = browser(host);
-    await guest.post("/auth/guest", {});
-    const readToken = (
-      await (await guest.post("/auth/token", { audience: "automation" })).json()
-    ).token;
-    const writeToken = (
-      await (await engel.post("/auth/token", { audience: "automation" })).json()
-    ).token;
-    const agentServerToken = (
-      await (
-        await engel.post("/auth/token", { audience: "agent-server" })
-      ).json()
-    ).token;
-    const call = (
-      method: string,
-      path: string,
-      headers: Record<string, string>,
-      // The host's gate is under test here, not an agent-server API call.
-      // eslint-disable-next-line local/no-direct-agent-server-fetch
-    ) => fetch(`${host.origin}/api/automation${path}`, { method, headers });
-
-    const readList = await call("GET", "/v1", {
-      Authorization: `Bearer ${readToken}`,
-    });
-    const readDispatch = await call("POST", "/v1/abc/dispatch", {
-      Authorization: `Bearer ${readToken}`,
-    });
-    const writeDispatch = await call("POST", "/v1/abc/dispatch", {
-      Authorization: `Bearer ${writeToken}`,
-    });
-    const wrongAudience = await call("GET", "/v1", {
-      Authorization: `Bearer ${agentServerToken}`,
-    });
-    // The Canvas page itself: the member's cookie and no credential.
-    const cookieOnly = await call("GET", "/v1", { Cookie: engel.cookie! });
-    const cookieWriteFromSibling = await call("POST", "/v1/abc/dispatch", {
-      Cookie: engel.cookie!,
-      Origin: "http://sibling.localhost",
-    });
-    const legacy = await call("DELETE", "/v1/abc", {
-      "X-Session-API-Key": LEGACY_KEY,
-    });
-
-    expect([
-      readList.status,
-      readDispatch.status,
-      writeDispatch.status,
-      wrongAudience.status,
-      cookieOnly.status,
-      cookieWriteFromSibling.status,
-      legacy.status,
-    ]).toEqual([200, 403, 200, 401, 200, 403, 200]);
-    expect(host.forwarded).toEqual([
-      {
-        url: "/api/automation/v1",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-      {
-        url: "/api/automation/v1/abc/dispatch",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-      {
-        url: "/api/automation/v1",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-      {
-        url: "/api/automation/v1/abc",
-        key: AUTOMATION_KEY,
-        authorization: undefined,
-      },
-    ]);
-    const log = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8")
-      .trim()
-      .split("\n")
-      .map((l) => JSON.parse(l));
-    expect(
-      log
-        .filter((e) => e.action === "automation.write")
-        .map((e) => [e.actor.name, e.method, e.route, e.status]),
-    ).toEqual([
-      ["Engel", "POST", "/api/automation/v1/abc/dispatch", 200],
-      ["Legacy session key", "DELETE", "/api/automation/v1/abc", 200],
-    ]);
-  });
-});
-
-describe("automation run tokens", () => {
-  it("passes a run's own token through unchanged on KV and outcome routes only", async () => {
-    const host = await startHost();
-    const runToken = "eyJhbGciOiJIUzI1NiJ9.run.token";
-    const call = (method: string, path: string) =>
-      // The host's gate is under test here, not an agent-server API call.
-      // eslint-disable-next-line local/no-direct-agent-server-fetch
-      fetch(`${host.origin}/api/automation${path}`, {
-        method,
-        headers: { Authorization: `Bearer ${runToken}` },
-      });
-
-    const kv = await call("PUT", "/v1/kv/progress");
-    const outcomes = await call("POST", "/v1/outcomes");
-    const elsewhere = await call("POST", "/v1/abc/dispatch");
-
-    expect([kv.status, outcomes.status, elsewhere.status]).toEqual([
-      200, 200, 401,
-    ]);
-    expect(host.forwarded).toEqual([
-      {
-        url: "/api/automation/v1/kv/progress",
-        key: undefined,
-        authorization: `Bearer ${runToken}`,
-      },
-      {
-        url: "/api/automation/v1/outcomes",
-        key: undefined,
-        authorization: `Bearer ${runToken}`,
-      },
-    ]);
-  });
-});
-
 describe("provider secrets", () => {
   it("takes a client secret from the OS keyring only, never the environment or the encrypted file", async () => {
     const { keyring } = createTestKeyring();
@@ -1445,7 +1483,6 @@ describe("provider secrets", () => {
           env: {
             ...process.env,
             ...testKeyring.env,
-            OH_CANVAS_AUTH: "members",
             OH_CANVAS_AUTH_STATE_DIR: mkdtempSync(join(tmpdir(), "ia-")),
             OH_CANVAS_FIRST_MEMBER: `github:${ENGEL.id}`,
             OH_CANVAS_GITHUB_CLIENT_ID: "gh-client",
@@ -1479,13 +1516,13 @@ describe("provider secrets", () => {
 });
 
 describe("configuration", () => {
-  it("stays off unless members are turned on, and needs a public origin off loopback", () => {
+  it("is always on, and needs a public origin off loopback", () => {
     expect(
       resolveAuthConfig({ env: {}, host: "127.0.0.1", port: 8000 }),
-    ).toBeNull();
+    ).toMatchObject({ publicOrigin: "http://127.0.0.1:8000", secure: false });
     expect(() =>
       resolveAuthConfig({
-        env: { OH_CANVAS_AUTH: "members" },
+        env: {},
         host: "0.0.0.0",
         port: 8000,
       }),
@@ -1493,7 +1530,6 @@ describe("configuration", () => {
     expect(() =>
       resolveAuthConfig({
         env: {
-          OH_CANVAS_AUTH: "members",
           OH_CANVAS_FIRST_MEMBER: "invalid-bootstrap",
         },
         host: "127.0.0.1",
@@ -1503,7 +1539,6 @@ describe("configuration", () => {
     expect(
       resolveAuthConfig({
         env: {
-          OH_CANVAS_AUTH: "members",
           PUBLIC_URL: "https://openhands.liberty-labs.org",
         },
         host: "127.0.0.1",
@@ -1513,6 +1548,76 @@ describe("configuration", () => {
       publicOrigin: "https://openhands.liberty-labs.org",
       secure: true,
     });
+  });
+});
+
+describe("the launcher's one-time sign-in link", () => {
+  it("signs this computer's write member in once", async () => {
+    const host = await startHost();
+    const store = openMemberStore({ dir: host.stateDir });
+    const link = store.createLocalLink();
+    store.close();
+
+    const person = browser(host);
+    const first = await person.get(`/auth/local?link=${link}`);
+    expect(first.status).toBe(302);
+    expect(first.headers.get("location")).toBe("/");
+    const me = await (await person.get("/auth/me")).json();
+    expect(me.member).toMatchObject({
+      id: "local",
+      display_name: "This computer",
+      role: "write",
+    });
+
+    const again = await browser(host).get(`/auth/local?link=${link}`);
+    expect(again.status).toBe(401);
+    expect(await again.text()).toContain("used or has expired");
+  });
+
+  it("is not a session cookie, and a new link ends the older one", async () => {
+    const host = await startHost();
+    const store = openMemberStore({ dir: host.stateDir });
+    const older = store.createLocalLink();
+    const link = store.createLocalLink();
+    store.close();
+
+    const asCookie = await fetch(`${host.origin}/auth/me`, {
+      headers: { Cookie: `oh_session=${link}` },
+    });
+    expect(asCookie.status).toBe(401);
+    expect((await browser(host).get(`/auth/local?link=${older}`)).status).toBe(
+      401,
+    );
+    expect((await browser(host).get(`/auth/local?link=${link}`)).status).toBe(
+      302,
+    );
+  });
+
+  it("refuses an expired link, a disabled member and a public origin", async () => {
+    let t = Date.UTC(2026, 11, 14);
+    const dir = mkdtempSync(join(tmpdir(), "canvas-auth-store-"));
+    const store = openMemberStore({ dir, now: () => t });
+    store.addFirstMember(String(ENGEL.id));
+    const old = store.createLocalLink();
+    t += 16 * 60 * 1000;
+    expect(store.redeemLocalLink(old)).toBeNull();
+    const fresh = store.createLocalLink();
+    store.updateMember("local", { role: "write", status: "disabled" });
+    expect(store.redeemLocalLink(fresh)).toBeNull();
+    store.updateMember("local", { role: "write", status: "active" });
+    expect(store.redeemLocalLink(store.createLocalLink())).toMatchObject({
+      secret: expect.any(String),
+    });
+    store.close();
+
+    const host = await startHost({
+      OH_CANVAS_PUBLIC_URL: "https://canvas.example",
+    });
+    const hostStore = openMemberStore({ dir: host.stateDir });
+    const link = hostStore.createLocalLink();
+    hostStore.close();
+    const response = await browser(host).get(`/auth/local?link=${link}`);
+    expect(response.status).not.toBe(302);
   });
 });
 

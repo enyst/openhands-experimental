@@ -244,9 +244,7 @@ describe("App root agent-server availability guard", () => {
       .__AGENT_CANVAS_AUTH_REQUIRED__;
     delete (window as unknown as Record<string, unknown>)
       .__AGENT_CANVAS_LOCK_TO_CLOUD__;
-    (
-      window as unknown as Record<string, unknown>
-    ).__AGENT_CANVAS_SESSION_API_KEY__ = "test-session-key";
+    vi.stubEnv("VITE_SESSION_API_KEY", "test-session-key");
     __resetActiveStoreForTests();
     rootMocks.settings = {
       data: { user_consents_to_analytics: false },
@@ -634,9 +632,6 @@ describe("App root agent-server availability guard", () => {
     // still owns the first-run Cloud login.
     vi.stubEnv("VITE_LOCK_TO_CLOUD", "https://app.all-hands.dev");
     vi.stubEnv("VITE_SESSION_API_KEY", "baked-session-key");
-    (
-      window as unknown as Record<string, unknown>
-    ).__AGENT_CANVAS_SESSION_API_KEY__ = "baked-session-key";
     window.localStorage.clear();
     __resetActiveStoreForTests();
 

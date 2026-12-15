@@ -94,17 +94,16 @@ import {
 } from "./dev-process-utils.mjs";
 import { fileLog, stripAnsi } from "./logger.mjs";
 import {
-  applySessionKeyPolicy,
   bindHostArgs,
-  isLoopbackBind,
+  DEFAULT_BIND_HOST,
   resolveBindHost,
 } from "./bind-host.mjs";
 import { takeAuthSecrets, withoutAuthSecrets } from "../auth/secrets.mjs";
 import {
-  entryScript,
+  agentServerTrust,
+  FRONT_SCRIPT,
   frontEnv,
-  membersOn,
-  pagesHost,
+  localSignInLink,
 } from "../front/launch.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -208,11 +207,9 @@ function parseArgs() {
     dynamic: false,
     staticDir: null,
     skipBuild: false,
-    public: false,
     frontendOnly: false,
     backendOnly: false,
     host: null,
-    allowLanSessionKey: false,
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -243,18 +240,13 @@ function parseArgs() {
       case "--skip-build":
         config.skipBuild = true;
         break;
-      case "--public":
-        config.public = true;
-        break;
+      // The front signs people in and needs both the pages and the agent
+      // server it trusts, so a stack with only one of them has no way in.
       case "--frontend-only":
-        config.frontendOnly = true;
-        break;
       case "--backend-only":
-        config.backendOnly = true;
-        break;
-      case "--allow-lan-session-key":
-        config.allowLanSessionKey = true;
-        break;
+        throw new Error(
+          `${args[i]} is not available: the front needs the pages and the agent server together. Start the whole stack.`,
+        );
       case "-H":
       case "--host":
         config.host = args[++i];
@@ -281,18 +273,15 @@ USAGE:
 
 OPTIONS:
   -p, --port <port>           Ingress port (default: 8000)
-  -H, --host <host>           Bind address for ingress/static (default: 127.0.0.1).
-                              Use 0.0.0.0 or :: to listen on all interfaces; the
-                              session key will not be injected into HTML.
+  -H, --host <host>           Bind address for the front (default: 127.0.0.1).
+                              Off loopback, set OH_CANVAS_PUBLIC_URL and a
+                              sign-in provider: nobody has a shared key.
   --automation-ref <ref>      Git ref for automation (branch/tag/SHA)
   --automation-repo <url>     Git repo URL (default: ${DEFAULT_AUTOMATION_REPO})
   --static                    Serve an existing production build instead of Vite
   --static-dir <dir>          Static build directory (default: build/)
   --skip-build                Reuse build/ when the launcher builds static assets
   --dynamic                   Force Vite dev server when a wrapper defaults static
-  --frontend-only             Start only the frontend behind ingress
-  --backend-only              Start only agent-server + automation behind ingress
-  --allow-lan-session-key      Inject the session key on a non-loopback bind (opt-in)
   -v, --verbose               Set backend log level to DEBUG (default: WARNING)
   -h, --help                  Show this help
 
@@ -314,18 +303,14 @@ ENVIRONMENT VARIABLES:
   AUTOMATION_LOG_LEVEL        Log level for the automation service only
                               (default: LOG_LEVEL)
 
-SECRETS:
-  The session API key is automatically seeded into agent-server secrets
-  as OPENHANDS_AUTOMATION_API_KEY, making it available to agents in conversations.
-  Both backends (agent-server and automation) share the same key value.
-  AUTOMATION_KV_SECRET encrypts automation KV state. Unless set explicitly,
-  it is pinned in <state dir>/automation-kv-secret.txt on first launch (seeded
-  with the session key) and kept from then on, so rotating the session key does
-  not change it. Deleting that file makes existing KV state unreadable.
+SIGN-IN:
+  There is no shared key: people sign in, agents use keys a write member
+  makes on the Members page. On loopback the launcher prints a one-time link
+  that signs this computer in. The automation service does not run: it
+  reached the agent-server only with a shared key.
 
 ACCESS POINTS:
   Main UI:      http://localhost:PORT/
-  API Docs:     http://localhost:PORT/api/automation/docs
 `);
 }
 
@@ -467,22 +452,9 @@ async function buildConfig(args, env = process.env) {
 
   const launchFrontend = !backendOnly;
   const launchAgentServer = !frontendOnly;
-  const launchAutomation = !frontendOnly;
-  const isPublic = args.public;
-
-  if (isPublic && frontendOnly) {
-    throw new Error("--public cannot be used with --frontend-only");
-  }
-
-  // In public mode, LOCAL_BACKEND_API_KEY is required — without it the
-  // auth screen has nothing to validate against.
-  if (isPublic && !env.LOCAL_BACKEND_API_KEY) {
-    logError(
-      "PUBLIC MODE requires LOCAL_BACKEND_API_KEY environment variable.\n" +
-        "  Example: LOCAL_BACKEND_API_KEY=my-secret npm run dev -- --public",
-    );
-    process.exit(1);
-  }
+  // No automation until the queue package replaces it: the upstream service
+  // reached the agent-server only with a shared key, and there is none.
+  const launchAutomation = false;
 
   // Preferred ports (from env or defaults).
   // OH_CANVAS_SAFE_BACKEND_PORT / OH_CANVAS_SAFE_AUTOMATION_PORT /
@@ -510,10 +482,6 @@ async function buildConfig(args, env = process.env) {
 
   const vscodePort = preferredBackendPort + 1000;
 
-  // API key — shared by both agent-server and automation backend.
-  // Both validate it via the `X-Session-API-Key` header.
-  // LOCAL_BACKEND_API_KEY is the single user-facing env var: if set it's
-  // used directly; otherwise one is auto-generated and persisted.
   const stateDir =
     env.OH_CANVAS_SAFE_STATE_DIR ||
     join(homedir(), ".openhands", "agent-canvas");
@@ -524,21 +492,6 @@ async function buildConfig(args, env = process.env) {
     OH_CANVAS_SAFE_BACKEND_PORT: preferredBackendPort.toString(),
     OH_CANVAS_SAFE_VSCODE_PORT: vscodePort.toString(),
   });
-  const sessionApiKey = safeConfig.sessionApiKey;
-
-  if (isPublic) {
-    logService(
-      "auth",
-      "PUBLIC MODE — key will NOT be injected into the frontend",
-      c.yellow,
-    );
-    logService(
-      "auth",
-      "Users must paste the LOCAL_BACKEND_API_KEY in the browser",
-      c.dim,
-    );
-  }
-
   const bindHost = resolveBindHost({
     flag: args.host,
     env:
@@ -548,14 +501,6 @@ async function buildConfig(args, env = process.env) {
         ? "0.0.0.0"
         : undefined),
   });
-  if (!isLoopbackBind(bindHost) && !isPublic && !args.allowLanSessionKey) {
-    logService(
-      "auth",
-      `Bind host ${bindHost} is not loopback — session key will not be injected into HTML`,
-      c.yellow,
-    );
-  }
-
   // The frontend is internal (browsers reach it through the ingress), so a
   // taken preferred port falls back to a free one instead of failing (#17546).
   let vitePort = preferredVitePort;
@@ -604,15 +549,9 @@ async function buildConfig(args, env = process.env) {
       ? safeConfig.workingDir
       : env.VITE_WORKING_DIR,
 
-    // Auth — single key for both backends
-    sessionApiKey,
     // Settings encryption key; the MARS web bridge also encrypts saved
     // DigitalOcean sign-ins with it where the host has no keychain.
     secretKey: safeConfig.secretKey,
-
-    // Public mode — the session key should NOT be baked into the frontend
-    isPublic,
-    allowLanSessionKey: Boolean(args.allowLanSessionKey),
 
     frontendOnly,
     backendOnly,
@@ -958,7 +897,7 @@ function buildRejectPrefixArgs(prefixes) {
 
 function getFrontendBackend(config) {
   return config.launchFrontend
-    ? `http://${pagesHost("localhost")}:${config.vitePort}`
+    ? `http://${DEFAULT_BIND_HOST}:${config.vitePort}`
     : null;
 }
 
@@ -991,18 +930,6 @@ function buildViteBackendEnv(config, env = process.env) {
   }
 
   return env_out;
-}
-
-function buildAgentServerAutomationEnv(config) {
-  return {
-    // Make the session API key available to terminal commands spawned by the
-    // agent-server as OPENHANDS_AUTOMATION_API_KEY. The launcher also seeds
-    // this into Settings > Secrets, but agents commonly create automations
-    // with a curl command that references `$OPENHANDS_AUTOMATION_API_KEY`;
-    // exposing it here keeps that path working even before/without
-    // secret-registry env expansion.
-    OPENHANDS_AUTOMATION_API_KEY: config.sessionApiKey,
-  };
 }
 
 function buildAutomationTelemetryEnv(env = process.env) {
@@ -1140,7 +1067,8 @@ function resolveAutomationKvSecret(config, env = process.env) {
     );
     return key;
   };
-  // An unreadable pin throws instead of falling back to the session key, which
+  const seed = randomBytes(32).toString("hex");
+  // An unreadable pin throws instead of falling back to a new key, which
   // could encrypt new state with the wrong key. The attempts allow about 5
   // seconds of waiting on a concurrent launcher that is replacing a blank pin.
   let locked = false;
@@ -1149,9 +1077,7 @@ function resolveAutomationKvSecret(config, env = process.env) {
       const current = readPinnedKvSecret(filePath);
       if (current?.trim()) return current;
       if (current === null) {
-        if (createPinnedKvSecret(filePath, config.sessionApiKey)) {
-          return pinned(config.sessionApiKey);
-        }
+        if (createPinnedKvSecret(filePath, seed)) return pinned(seed);
         continue;
       }
       // A blank pin counts as not pinned yet. One launcher takes the lock and
@@ -1161,8 +1087,8 @@ function resolveAutomationKvSecret(config, env = process.env) {
         if (!locked) sleepSync(100);
         continue;
       }
-      replaceBlankPinnedKvSecret(filePath, config.sessionApiKey);
-      return pinned(config.sessionApiKey);
+      replaceBlankPinnedKvSecret(filePath, seed);
+      return pinned(seed);
     }
   } finally {
     if (locked) rmSync(lockPath, { recursive: true, force: true });
@@ -1199,12 +1125,13 @@ function startAgentServer(config) {
       vscodeBasePath: config.vscodeBasePath,
       verbose: config.verbose,
     }),
-    ...buildAgentServerAutomationEnv(config),
+    // The agent-server takes the front's tokens only: no shared key.
+    ...agentServerTrust(frontProcessEnv(config), {
+      host: config.bindHost,
+      port: config.ingressPort,
+    }),
     OPENHANDS_REMOTE_WS_READY_REQUIRED:
       process.env.OPENHANDS_REMOTE_WS_READY_REQUIRED || "false",
-    // Ensure the agent-server uses the resolved key from config. This is
-    // LOCAL_BACKEND_API_KEY when set, or the auto-generated persisted key.
-    OH_SESSION_API_KEYS_0: config.sessionApiKey,
     // Emit structured JSON log lines instead of Rich-formatted output.
     // Rich wraps long messages across multiple lines and prepends its own
     // timestamp; LOG_JSON=true produces one JSON object per record which
@@ -1324,7 +1251,6 @@ function startAutomationBackend(config) {
                 config.sandboxAgentServerUrl,
             }
           : {}),
-        AUTOMATION_AGENT_SERVER_API_KEY: config.sessionApiKey,
         // ~/.openhands/automation/automations.db — matches docker/entrypoint.sh.
         AUTOMATION_DB_URL: `sqlite+aiosqlite:///${join(dirname(config.stateDir), SHARED_DEFAULTS.paths.automationDb)}`,
         // The automation backend uses this as its publicly-reachable base
@@ -1348,8 +1274,6 @@ function startAutomationBackend(config) {
           process.env.AUTOMATION_WORKSPACE_BASE ||
           config.automationWorkspaceBase ||
           join(config.stateDir, "workspaces"),
-        // Session API key for self-hosted auth — shared with agent-server via X-Session-API-Key header
-        AUTOMATION_LOCAL_API_KEY: config.sessionApiKey,
         ...buildAutomationTelemetryEnv(),
         // KV store secret — required for automations to use the built-in
         // key-value store for state persistence between runs. Used for JWT
@@ -1486,36 +1410,12 @@ process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 process.on("SIGHUP", shutdown);
 
-/**
- * One MARS web bridge per stack, on the server the browser reaches: the
- * ingress, guarded by the stack's session key (the same one the page holds).
- * The static child behind it gets `MARS_WEB=0`: a second bridge there would
- * answer /mars/* with its own, separate sign-in state for anyone who opens
- * that port directly. Without a key the ingress bridge would take
- * destroySession and savePat from any local process, the agent's shell
- * included, so a stack with no session key mounts nothing. Electron turns it
- * off altogether (`config.marsWebBridge`), its preload provides the bridge.
- * The bridge keeps sign-ins under the stack's state directory, encrypted with
- * its secret key where the host has no keychain.
- */
-export function buildMarsWebEnv(role, config) {
-  if (role === "static" || config.marsWebBridge === false) {
-    return { MARS_WEB: "0" };
-  }
-  return config.sessionApiKey
-    ? {
-        MARS_WEB_KEY: config.sessionApiKey,
-        ...(config.stateDir ? { MARS_STATE_DIR: config.stateDir } : {}),
-        ...(config.secretKey ? { OH_SECRET_KEY: config.secretKey } : {}),
-      }
-    : { MARS_WEB: "0" };
-}
-
 function startIngress(config, { onUnexpectedExit } = {}) {
   logService("ingress", `Starting on port ${config.ingressPort}...`, c.yellow);
 
-  // With member sign-in on, the front (front/server.mjs) takes this place.
-  const ingressScript = entryScript(projectRoot);
+  // The front (front/server.mjs) takes the ingress's place: people sign in,
+  // agents use keys.
+  const ingressScript = FRONT_SCRIPT;
   const frontendBackend = getFrontendBackend(config);
   const runtimeServicesInfo = config.launchAgentServer
     ? JSON.stringify(buildAutomationRuntimeServicesInfo(config))
@@ -1539,9 +1439,7 @@ function startIngress(config, { onUnexpectedExit } = {}) {
     {
       cwd: projectRoot,
       color: c.yellow,
-      env: membersOn()
-        ? frontEnv(config, canvasAuthSecrets)
-        : buildMarsWebEnv("ingress", config),
+      env: frontEnv(config, canvasAuthSecrets),
       onUnexpectedExit,
     },
   );
@@ -1587,7 +1485,10 @@ function buildViteFrontendEnv(config) {
     // mode uses the separately running backend ingress instead.
     ...buildViteBackendEnv(config),
     VITE_FRONTEND_PORT: config.vitePort.toString(),
-    VITE_BIND_HOST: pagesHost(config.bindHost),
+    // Behind the front, pages listen on loopback only.
+    VITE_BIND_HOST: DEFAULT_BIND_HOST,
+    // No page carries a key: people sign in through the front.
+    VITE_AUTH_REQUIRED: "true",
   };
   if (config.viteWorkingDir) {
     viteEnv.VITE_WORKING_DIR = config.viteWorkingDir;
@@ -1610,27 +1511,6 @@ function buildViteFrontendEnv(config) {
     viteEnv.VITE_VSCODE_TARGET = `http://127.0.0.1:${config.vscodePort}`;
   }
 
-  // The Vite origin is directly reachable on its own port, so it must use the
-  // same bind/key policy as ingress and the static server. Local loopback mode
-  // keeps transparent auth; public or off-loopback mode serves no credential
-  // and shows the API-key entry screen.
-  const policy = applySessionKeyPolicy({
-    host: config.bindHost,
-    allowLanSessionKey: config.allowLanSessionKey,
-    sessionApiKey:
-      config.launchAgentServer && !config.isPublic
-        ? config.sessionApiKey
-        : null,
-    authRequired: Boolean(config.launchAgentServer && config.isPublic),
-    warn: (msg) => logService("vite", msg, c.yellow),
-  });
-  if (policy.authRequired) {
-    viteEnv.VITE_AUTH_REQUIRED = "true";
-  }
-  if (policy.sessionApiKey) {
-    viteEnv.VITE_SESSION_API_KEY = policy.sessionApiKey;
-  }
-
   return viteEnv;
 }
 
@@ -1647,104 +1527,7 @@ function startVite(config) {
   });
 }
 
-/**
- * Seed the session API key into agent-server's secrets store as
- * OPENHANDS_AUTOMATION_API_KEY so agents can authenticate with the
- * automation backend in curl commands during conversations.
- *
- * Includes retry logic to handle slow server startup or transient failures.
- *
- * @param {object} config - Configuration object with agentServerPort, sessionApiKey
- * @param {object} options - Options for retry behavior
- * @param {number} options.maxRetries - Maximum number of retry attempts (default: 5)
- * @param {number} options.retryDelayMs - Delay between retries in ms (default: 2000)
- * @param {number} options.timeoutMs - Request timeout in ms (default: 10000)
- * @returns {Promise<boolean>} True if seeding succeeded, false otherwise
- */
-async function seedAutomationSecret(config, options = {}) {
-  const { maxRetries = 5, retryDelayMs = 2000, timeoutMs = 10000 } = options;
-
-  const secretName = "OPENHANDS_AUTOMATION_API_KEY";
-  const secretDescription =
-    "API key for authenticating with the automation backend";
-
-  logService("secrets", `Seeding ${secretName} into agent-server...`, c.dim);
-
-  const url = `${getAgentServerBaseUrl(config)}/api/settings/secrets`;
-  const body = JSON.stringify({
-    name: secretName,
-    value: config.sessionApiKey,
-    description: secretDescription,
-  });
-
-  const headers = {
-    "Content-Type": "application/json",
-    // Include session API key if configured
-    ...(config.sessionApiKey && { "X-Session-API-Key": config.sessionApiKey }),
-  };
-
-  let lastError = null;
-
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      const response = await fetch(url, {
-        method: "PUT",
-        headers,
-        body,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-
-      if (response.ok) {
-        logService("secrets", `${secretName} seeded successfully`, c.green);
-        return true;
-      }
-
-      const text = await response.text();
-      lastError = `HTTP ${response.status}: ${text}`;
-
-      // Don't retry on authentication errors - they won't resolve with retries
-      if (response.status === 401 || response.status === 403) {
-        logService(
-          "secrets",
-          `Warning: Failed to seed secret (${response.status}): ${text}`,
-          c.yellow,
-        );
-        return false;
-      }
-
-      // Retry on server errors or service unavailable
-      if (attempt < maxRetries) {
-        logService(
-          "secrets",
-          `Retry ${attempt}/${maxRetries} after ${response.status}...`,
-          c.dim,
-        );
-        await delay(retryDelayMs);
-      }
-    } catch (err) {
-      lastError = err.message;
-
-      // Connection errors likely mean server isn't ready - wait and retry
-      if (attempt < maxRetries) {
-        logService(
-          "secrets",
-          `Retry ${attempt}/${maxRetries}: ${err.message}`,
-          c.dim,
-        );
-        await delay(retryDelayMs);
-      }
-    }
-  }
-
-  logService(
-    "secrets",
-    `Warning: Failed to seed secret after ${maxRetries} attempts: ${lastError}`,
-    c.yellow,
-  );
-  return false;
-}
-
-function printBanner(config) {
+function printBanner(config, signInLink = null) {
   const stackName = config.frontendOnly
     ? "Agent Canvas Frontend Stack"
     : config.backendOnly
@@ -1781,14 +1564,14 @@ function printBanner(config) {
   );
   console.log(
     ansiPadEnd(
-      `${c.green}${c.bold}║${c.reset}  Ingress:      ${c.cyan}http://localhost:${config.ingressPort}/${c.reset}`,
+      `${c.green}${c.bold}║${c.reset}  Ingress:      ${c.cyan}http://127.0.0.1:${config.ingressPort}/${c.reset}`,
       BOX_INNER,
     ) + `${c.green}${c.bold}║${c.reset}`,
   );
   if (config.launchFrontend) {
     console.log(
       ansiPadEnd(
-        `${c.green}${c.bold}║${c.reset}  Main UI:      ${c.cyan}http://localhost:${config.ingressPort}/${c.reset}`,
+        `${c.green}${c.bold}║${c.reset}  Main UI:      ${c.cyan}http://127.0.0.1:${config.ingressPort}/${c.reset}`,
         BOX_INNER,
       ) + `${c.green}${c.bold}║${c.reset}`,
     );
@@ -1796,7 +1579,7 @@ function printBanner(config) {
   if (config.launchAutomation) {
     console.log(
       ansiPadEnd(
-        `${c.green}${c.bold}║${c.reset}  API Docs:     ${c.cyan}http://localhost:${config.ingressPort}/api/automation/docs${c.reset}`,
+        `${c.green}${c.bold}║${c.reset}  API Docs:     ${c.cyan}http://127.0.0.1:${config.ingressPort}/api/automation/docs${c.reset}`,
         BOX_INNER,
       ) + `${c.green}${c.bold}║${c.reset}`,
     );
@@ -1808,6 +1591,10 @@ function printBanner(config) {
     `${c.green}${c.bold}╚══════════════════════════════════════════════════════════════╝${c.reset}`,
   );
   console.log("");
+  if (signInLink) {
+    // Not in the log file: the link signs in as this computer's writer.
+    console.log(`${c.bold}Sign in (one use):${c.reset} ${signInLink}`);
+  }
   console.log(`${c.dim}State directory: ${config.stateDir}${c.reset}`);
   console.log(`${c.dim}Press Ctrl+C to stop${c.reset}`);
   console.log("");
@@ -1815,13 +1602,13 @@ function printBanner(config) {
   // Write a compact plain-text summary to the log file.
   const summary = [
     `${stackName} — started`,
-    `  Ingress:         http://localhost:${config.ingressPort}/`,
+    `  Ingress:         http://127.0.0.1:${config.ingressPort}/`,
     ...(config.launchFrontend
-      ? [`  Main UI:         http://localhost:${config.ingressPort}/`]
+      ? [`  Main UI:         http://127.0.0.1:${config.ingressPort}/`]
       : []),
     ...(config.launchAutomation
       ? [
-          `  API Docs:        http://localhost:${config.ingressPort}/api/automation/docs`,
+          `  API Docs:        http://127.0.0.1:${config.ingressPort}/api/automation/docs`,
         ]
       : []),
     `  State directory: ${config.stateDir}`,
@@ -1831,6 +1618,11 @@ function printBanner(config) {
 
 /** What only the front (member sign-in) is given back; set in main(). */
 let canvasAuthSecrets = {};
+
+/** The environment the front runs with, for work done on its behalf here. */
+function frontProcessEnv(config) {
+  return { ...process.env, ...frontEnv(config, canvasAuthSecrets) };
+}
 
 async function main(options = {}) {
   // First: no tool this launcher runs inherits a sign-in secret.
@@ -1852,11 +1644,6 @@ async function main(options = {}) {
     // AUTOMATION_AGENT_SERVER_URL.
     sandboxAgentServerUrl,
     staticMode: staticModeOverride,
-    // Whether the ingress hosts the MARS web bridge (DigitalOcean Managed
-    // Agents for the browser). Electron passes false: its preload already
-    // provides the bridge, and a second one would hold its own sign-in state
-    // and, with MARS_TOKEN set, validate the token against DO at every start.
-    marsWebBridge = true,
     defaultStaticMode = false,
     buildStaticFrontend,
     staticDir: staticDirOverride,
@@ -1865,9 +1652,6 @@ async function main(options = {}) {
     // Human-readable label for the dev mode, surfaced in the agent's
     // <RUNTIME_SERVICES> system-prompt block.
     mode = "dev:automation",
-    // When true, enable public mode (require LOCAL_BACKEND_API_KEY,
-    // don't bake session key into frontend).
-    isPublic: isPublicOverride,
     // When true, skip the npm prerequisite check. Used by the Electron desktop
     // launcher where npm is not needed at runtime in static mode.
     skipNpmCheck = false,
@@ -1897,11 +1681,6 @@ async function main(options = {}) {
   setServiceLogListener(onServiceLog);
 
   const args = parseArgs();
-
-  // Allow options to override CLI args for public mode
-  if (isPublicOverride != null) {
-    args.public = isPublicOverride;
-  }
 
   // Allow options to override CLI args (for bin/agent-canvas.mjs)
   const useStaticMode =
@@ -1937,8 +1716,7 @@ async function main(options = {}) {
 
   // Fail fast on an obviously bad OH_AGENT_SERVER_LOCAL_PATH so we don't waste
   // time allocating ports / generating keys / launching uvx with a path that
-  // would only produce a cryptic build error. Mirrors dev-safe.mjs and
-  // dev-extra-backend.mjs.
+  // would only produce a cryptic build error.
   if (!args.frontendOnly && process.env.OH_AGENT_SERVER_LOCAL_PATH) {
     try {
       validateLocalAgentServerPath(process.env.OH_AGENT_SERVER_LOCAL_PATH);
@@ -1979,7 +1757,6 @@ async function main(options = {}) {
   // so downstream helpers (Vite spawn, static build) can produce a
   // runtime-services info object describing what the agent can reach.
   config.mode = mode;
-  config.marsWebBridge = marsWebBridge;
   config.agentHostAlias = agentHostAlias;
   config.frontendKind = useStaticMode ? "static" : "vite";
   ensureDirectories(config);
@@ -2032,19 +1809,6 @@ async function main(options = {}) {
     );
   }
 
-  // 2. Seed automation API key into agent-server secrets
-  // This makes the key available to agents during conversations
-  // Note: seedAutomationSecret has its own retry logic if server is still warming up
-  if (config.launchAutomation && agentServerReady) {
-    await seedAutomationSecret(config);
-  } else if (config.launchAutomation) {
-    logService(
-      "secrets",
-      "Skipping secret seeding - agent-server not ready",
-      c.yellow,
-    );
-  }
-
   // 3. Start automation backend
   const automationProc = config.launchAutomation
     ? startAutomationBackend(config)
@@ -2074,7 +1838,12 @@ async function main(options = {}) {
   // Wait for ingress to start
   await delay(1000);
 
-  printBanner(config);
+  // On loopback, a one-time link signs this computer in (no shared key).
+  const signInLink = localSignInLink(frontProcessEnv(config), {
+    host: config.bindHost,
+    port: config.ingressPort,
+  });
+  printBanner(config, signInLink);
 
   // 7. Watch the automation backend in the background: if it exits before it
   //    is healthy, stop the stack and report the failure.
@@ -2090,7 +1859,7 @@ async function main(options = {}) {
   // Return the resolved config + readiness signal so embedded launchers can
   // (a) build URLs from the actual allocated ports and (b) decide whether to
   // show an error to the user when the agent-server never came up.
-  return { config, agentServerReady };
+  return { config, agentServerReady, signInLink };
 }
 
 function startStaticFrontend(config, staticDir, { onUnexpectedExit } = {}) {
@@ -2105,16 +1874,6 @@ function startStaticFrontend(config, staticDir, { onUnexpectedExit } = {}) {
     : null;
 
   const staticServerScript = join(projectRoot, "scripts", "static-server.mjs");
-  const keyPolicy = applySessionKeyPolicy({
-    host: config.bindHost,
-    allowLanSessionKey: config.allowLanSessionKey,
-    sessionApiKey:
-      config.launchAgentServer && !config.isPublic
-        ? config.sessionApiKey
-        : null,
-    authRequired: Boolean(config.launchAgentServer && config.isPublic),
-    warn: (msg) => logService("static", msg, c.yellow),
-  });
   spawnService(
     "static",
     "node",
@@ -2125,16 +1884,12 @@ function startStaticFrontend(config, staticDir, { onUnexpectedExit } = {}) {
       "--port",
       String(config.vitePort),
       // With members on, only the front is reachable from outside.
-      ...bindHostArgs(pagesHost(config.bindHost)),
+      ...bindHostArgs(DEFAULT_BIND_HOST),
       ...(process.env.VITE_BASE_PATH
         ? ["--base-path", process.env.VITE_BASE_PATH]
         : []),
-      // Explicit LAN opt-in: let static-server keep the key on a non-loopback bind.
-      ...(keyPolicy.sessionApiKey && config.allowLanSessionKey
-        ? ["--allow-lan-session-key"]
-        : []),
-      // Off-loopback binds and public mode show the API key entry screen.
-      ...(keyPolicy.authRequired ? ["--auth-required"] : []),
+      // No page carries a key: people sign in through the front.
+      "--auth-required",
       // Inject runtime-services info so the agent knows what's reachable.
       ...(runtimeServicesInfo
         ? ["--runtime-services-info", runtimeServicesInfo]
@@ -2154,11 +1909,8 @@ function startStaticFrontend(config, staticDir, { onUnexpectedExit } = {}) {
     {
       cwd: config.canvasPath,
       color: c.magenta,
-      // Clear an inherited key in public or frontend-only mode.
-      env: {
-        ...buildMarsWebEnv("static", config),
-        SESSION_API_KEY: keyPolicy.sessionApiKey || "",
-      },
+      // The front hosts no DigitalOcean web bridge, and neither do pages.
+      env: { MARS_WEB: "0" },
       onUnexpectedExit,
     },
   );
@@ -2169,7 +1921,6 @@ function startStaticFrontend(config, staticDir, { onUnexpectedExit } = {}) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export {
-  buildAgentServerAutomationEnv,
   buildAutomationCommand,
   buildAutomationTelemetryEnv,
   buildConfig,
