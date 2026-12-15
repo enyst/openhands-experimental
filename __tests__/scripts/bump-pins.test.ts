@@ -109,8 +109,6 @@ const FILES: Record<string, string> = {
     'Default: released PyPI version `1.61.0` (e.g., "1.61.0")\n',
   "scripts/dev-safe.mjs": ' * - OH_AGENT_SERVER_VERSION: e.g., "1.61.0"\n',
   "scripts/check-sdk-version-sync.mjs": ' *   "openhands-sdk>=1.61.0,<2.0.0"\n',
-  "__tests__/scripts/dev-safe.test.ts":
-    'expect(cmd.source).toBe("PyPI (1.61.0, default)"); // not 11.61.0\n',
 };
 
 describe("setPin", () => {

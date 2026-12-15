@@ -52,7 +52,7 @@ function useCloudConfigurationCapabilities(enabled: boolean) {
   });
 }
 
-function useRuntimeConfigurationCapabilities(
+export function useRuntimeConfigurationCapabilities(
   enabled: boolean,
   runtime: ConversationRuntimeCapabilityOptions = {},
 ) {

@@ -1,5 +1,7 @@
 # Let an agent use your DigitalOcean backend
 
+> **This fork:** there is no Canvas session key, and launcher stacks host no `/mars/*` bridge, so this page does not apply here (tracked in issue #50). The desktop app keeps its own bridge.
+
 People sign in to DigitalOcean in Canvas; agents use the Canvas session key.
 Once you are signed in, an agent that holds that key can list your
 DigitalOcean agents, start or wake a session, and run a conversation in it,

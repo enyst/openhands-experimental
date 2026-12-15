@@ -86,11 +86,15 @@ control-openhands stop                         # stops only this run; evidence s
   should each `launch --new`, export their own `OH_VERIFY_RUN`, and never touch
   another agent's run.
 - **Launch** starts `bin/agent-canvas.mjs` from this checkout with a private
-  `HOME`, state, session key and free port block, so it never touches a user's
-  `~/.openhands` or another run. `launch --new` starts a second independent run
-  (for a baseline, or to drive two backends); `--public` exercises the API-key
-  login screen (`control-openhands login`). It still binds to 127.0.0.1; it only
-  stops injecting the session key into the page. `--sdk-version`, `--sdk-ref` or
+  `HOME`, state and free port block, so it never touches a user's
+  `~/.openhands` or another run. There is no shared key: the front is the only
+  way in, the harness makes its own write agent key through a one-time local
+  sign-in link. `control-openhands login` signs the browser in as that agent
+  (the key goes to `/auth/key-session` from the browser's own request client,
+  never through a page; `--role read` uses a read agent key), and
+  `login --link` signs in as a person, "This computer", with a fresh link.
+  `launch --new` starts a second independent run (for a baseline, or to drive
+  two backends). `--sdk-version`, `--sdk-ref` or
   `--sdk-path` (and the `--automation-*` equivalents) choose other backends;
   record them. Version variables exported in your shell are not forwarded.
   The block includes the VS Code editor port (`ports.vscode`) only when the
@@ -99,9 +103,8 @@ control-openhands stop                         # stops only this run; evidence s
   turns it on; where the editor is bundled (before #17660, or since #18048), it
   is always included and `--vscode` changes nothing.
 - **Launch variants** that a launcher flag or a deployment sets, not the
-  operator's shell: `--mars-web` starts the launcher with `MARS_WEB=1` (the
-  ingress hosts the Managed Agents bridge, `/mars/*`, and Add Backend offers
-  Providers; doctor checks `/mars/health`). Server settings with no flag, such
+  operator's shell. (`--mars-web` is gone here: launcher stacks host no
+  Managed Agents bridge, enyst/openhands-experimental#50.) Server settings with no flag, such
   as `DO_OAUTH_CLIENT_ID` for the browser **Sign in with DigitalOcean**
   ([F25](references/feature-map/F25-backends-and-cloud.md)), go in the run's
   `private/launcher-env.json` followed by `restart`, as the DigitalOcean
@@ -154,8 +157,7 @@ control-openhands stop                         # stops only this run; evidence s
 - **State control** reaches states a happy path never shows, without mocks:
   `browser reset` (fresh browser profile: first run again), `service stop
   automation|agent-server` (backend-down UI), `restart` (same state after a
-  backend restart: persistence and reconnection) and `restart --rotate-key`
-  (stale session key). `restart` keeps the browser on its page.
+  backend restart: persistence and reconnection). `restart` keeps the browser on its page.
   For a frontend fix, `restart --rebuild --run <owned-run>` stops that run,
   runs `npm run build:app`, checks that inputs stayed unchanged, stamps the new
   build and restarts with the same state and keys. Ordinary `restart` reuses

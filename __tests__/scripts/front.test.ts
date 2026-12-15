@@ -19,7 +19,12 @@ import {
   startFront,
 } from "../../front/server.mjs";
 import { openMemberStore } from "../../auth/store.mjs";
-import { entryScript, frontEnv, pagesHost } from "../../front/launch.mjs";
+import {
+  agentServerTrust,
+  FRONT_SCRIPT,
+  frontEnv,
+  localSignInLink,
+} from "../../front/launch.mjs";
 
 /** A fresh state directory whose Guest a write member has turned on. */
 function guestOnStateDir(): string {
@@ -98,25 +103,20 @@ function recordingUpstream(name: string, seen: Seen[]): Server {
 }
 
 describe("front/server.mjs configuration", () => {
-  it("refuses to start unless member sign-in is on and both the agent-server and pages are given", () => {
+  it("refuses to start unless both the agent-server and pages are given", () => {
     const args = parseArgs([
       "--route",
       "/api=http://127.0.0.1:18000",
       "--default",
       "http://127.0.0.1:3001",
     ]);
-    expect(() => buildConfig(args, {})).toThrow(/OH_CANVAS_AUTH=members/);
     expect(() =>
-      buildConfig(parseArgs(["--default", "http://127.0.0.1:3001"]), {
-        OH_CANVAS_AUTH: "members",
-      }),
+      buildConfig(parseArgs(["--default", "http://127.0.0.1:3001"])),
     ).toThrow(/needs the agent-server/);
     expect(() =>
-      buildConfig(parseArgs(["--route", "/api=http://127.0.0.1:18000"]), {
-        OH_CANVAS_AUTH: "members",
-      }),
+      buildConfig(parseArgs(["--route", "/api=http://127.0.0.1:18000"])),
     ).toThrow(/needs the pages/);
-    expect(buildConfig(args, { OH_CANVAS_AUTH: "members" })).toMatchObject({
+    expect(buildConfig(args)).toMatchObject({
       port: 8000,
       host: "127.0.0.1",
       routes: { "/api": "http://127.0.0.1:18000" },
@@ -124,9 +124,8 @@ describe("front/server.mjs configuration", () => {
     });
   });
 
-  it("forwards only to this machine, and keeps automation apart from the agent-server", () => {
-    const members = { OH_CANVAS_AUTH: "members" };
-    const build = (...argv: string[]) => buildConfig(parseArgs(argv), members);
+  it("forwards only to this machine", () => {
+    const build = (...argv: string[]) => buildConfig(parseArgs(argv));
     expect(() =>
       build(
         "--route",
@@ -149,8 +148,6 @@ describe("front/server.mjs configuration", () => {
         "/api=http://[::1]:18000",
         "--route",
         "/sockets=http://localhost:18000/",
-        "--route",
-        "/api/automation=http://localhost:18001/",
         "--default",
         "http://127.0.0.1:3001",
       ).routes,
@@ -158,18 +155,7 @@ describe("front/server.mjs configuration", () => {
       // Any spelling of the agent-server's port is the agent-server.
       "/api": "http://[::1]:18000",
       "/sockets": "http://[::1]:18000",
-      "/api/automation": "http://localhost:18001",
     });
-    expect(() =>
-      build(
-        "--route",
-        "/api=http://127.0.0.1:18000",
-        "--route",
-        "/api/automation=http://localhost:18000/",
-        "--default",
-        "http://127.0.0.1:3001",
-      ),
-    ).toThrow(/need their own ports/);
     expect(() =>
       build(
         "--route",
@@ -185,7 +171,7 @@ describe("front/server.mjs configuration", () => {
         "--default",
         "http://127.0.0.1:3001",
       ),
-    ).toThrow(/bare service origins/);
+    ).toThrow(/bare service origin/);
   });
 
   it("uses the checked connection for a forward and checks a new peer after restart", async () => {
@@ -232,28 +218,70 @@ describe("front/server.mjs configuration", () => {
     }
   });
 
-  it("is what a launcher starts in the ingress's place when members are on", () => {
-    expect(entryScript("/repo", { OH_CANVAS_AUTH: "members" })).toMatch(
-      /front[/\\]server\.mjs$/,
-    );
-    expect(pagesHost("0.0.0.0", { OH_CANVAS_AUTH: "members" })).toBe(
-      loopbackHost,
-    );
-    expect(pagesHost("0.0.0.0", {})).toBe("0.0.0.0");
-    expect(entryScript("/repo", {})).toBe(
-      path.join("/repo", "scripts", "ingress.mjs"),
-    );
+  it("is what a launcher starts in the ingress's place", () => {
+    expect(FRONT_SCRIPT).toMatch(/front[/\\]server\.mjs$/);
     expect(
       frontEnv(
-        { sessionApiKey: "stack-key", stateDir: "/state", secretKey: "sk" },
+        { stateDir: "/state", secretKey: "sk" },
         { OH_CANVAS_AUTH_SIGNING_KEY: "jwk" },
       ),
     ).toEqual({
-      SESSION_API_KEY: "stack-key",
       OH_CANVAS_AUTH_STATE_DIR: "/state",
       OH_SECRET_KEY: "sk",
       OH_CANVAS_AUTH_SIGNING_KEY: "jwk",
     });
+  });
+});
+
+describe("what a launcher gives the agent-server and the person", () => {
+  const env = () => ({
+    OH_CANVAS_SECRET_STORE: "file",
+    OH_SECRET_KEY: "launcher-test-secret",
+    OH_CANVAS_AUTH_STATE_DIR: mkdtempSync(path.join(tmpdir(), "front-")),
+  });
+  const bind = { host: "127.0.0.1", port: 18990 };
+
+  it("trusts the signing key the front will load, unless a trust is set", () => {
+    const e = env();
+    const trust = agentServerTrust(e, bind);
+    expect(trust).toMatchObject({
+      OH_AUTH_PUBLIC_KEYS_0_ISSUER: "http://127.0.0.1:18990",
+      OH_AUTH_PUBLIC_KEYS_0_AUDIENCE: "agent-server",
+    });
+    expect(
+      JSON.parse(trust.OH_AUTH_PUBLIC_KEYS_0_PUBLIC_KEY ?? "{}"),
+    ).not.toHaveProperty("d");
+    // The same store gives the same key, so the front and the trust agree.
+    expect(agentServerTrust(e, bind)).toEqual(trust);
+    expect(
+      agentServerTrust({ ...e, OH_AUTH_PUBLIC_KEYS_0_KID: "set" }, bind),
+    ).toEqual({});
+  });
+
+  it("prints a one-time link on loopback and none for a public origin", () => {
+    const e = env();
+    const link = localSignInLink(e, bind);
+    expect(link).toMatch(
+      /^http:\/\/127\.0\.0\.1:18990\/auth\/local\?link=[\w-]+$/,
+    );
+    expect(localSignInLink(e, bind)).not.toBe(link);
+    expect(
+      localSignInLink(
+        {
+          ...e,
+          OH_CANVAS_PUBLIC_URL: "https://canvas.example",
+          OH_CANVAS_GITHUB_CLIENT_ID: "id",
+        },
+        bind,
+      ),
+    ).toBeNull();
+    // A LAN bind gets no link, even with a loopback public URL.
+    expect(
+      localSignInLink(
+        { ...e, OH_CANVAS_PUBLIC_URL: "http://127.0.0.1:18990" },
+        { host: "0.0.0.0", port: 18990 },
+      ),
+    ).toBeNull();
   });
 });
 
@@ -265,6 +293,7 @@ describe("front/server.mjs with its upstreams", () => {
   let front: Server;
   let origin: string;
   let port: number;
+  let stateDir: string;
 
   beforeAll(async () => {
     const agentServerPort = await listen(agentServer);
@@ -275,9 +304,8 @@ describe("front/server.mjs with its upstreams", () => {
     const frontPort = await listen(probe);
     await close(probe);
     const env: Record<string, string> = {
-      OH_CANVAS_AUTH: "members",
       OH_CANVAS_SECRET_STORE: "memory",
-      OH_CANVAS_AUTH_STATE_DIR: guestOnStateDir(),
+      OH_CANVAS_AUTH_STATE_DIR: (stateDir = guestOnStateDir()),
     };
     const config = buildConfig(
       parseArgs([
@@ -296,7 +324,6 @@ describe("front/server.mjs with its upstreams", () => {
         "--default",
         `http://${loopbackHost}:${pagesPort}`,
       ]),
-      env,
     );
     front = await startFront(config, { env });
     port = (front.address() as AddressInfo).port;
@@ -415,7 +442,7 @@ describe("front/server.mjs with its upstreams", () => {
     expect(seen).toEqual([]);
   });
 
-  it("sends no automation request anywhere when the automation service is not routed", async () => {
+  it("answers automation itself: it does not run with member sign-in", async () => {
     const session = await guestSession();
     seen.length = 0;
     // eslint-disable-next-line local/no-direct-agent-server-fetch
@@ -428,7 +455,6 @@ describe("front/server.mjs with its upstreams", () => {
 
   it("keeps an unready agent-server closed", async () => {
     const env: Record<string, string> = {
-      OH_CANVAS_AUTH: "members",
       OH_CANVAS_SECRET_STORE: "memory",
       OH_CANVAS_AUTH_STATE_DIR: mkdtempSync(path.join(tmpdir(), "front-")),
     };
@@ -451,7 +477,6 @@ describe("front/server.mjs with its upstreams", () => {
           "--default",
           `http://${loopbackHost}:${(pages.address() as AddressInfo).port}`,
         ]),
-        env,
       ),
       { env },
     );
@@ -459,7 +484,6 @@ describe("front/server.mjs with its upstreams", () => {
     // eslint-disable-next-line local/no-direct-agent-server-fetch
     const response = await fetch(
       `http://${loopbackHost}:${openPort}/api/conversations`,
-      { headers: { "X-Session-API-Key": "agent-key" } },
     );
     expect(response.status).toBe(503);
     expect(requests).toEqual(["/api/conversations/count"]);
@@ -468,14 +492,26 @@ describe("front/server.mjs with its upstreams", () => {
     await close(unready);
   });
 
-  it("passes a request that brings its own credential on as it came", async () => {
+  it("forwards an agent key as a token and refuses a credential it does not know", async () => {
+    const store = openMemberStore({ dir: stateDir });
+    const { secret } = store.createAgent({ name: "Grumpy", role: "read" });
+    store.close();
     seen.length = 0;
     // eslint-disable-next-line local/no-direct-agent-server-fetch
-    await fetch(`${origin}/api/conversations`, {
-      headers: { "X-Session-API-Key": "agent-key" },
+    const agent = await fetch(`${origin}/api/conversations`, {
+      headers: { Authorization: `Bearer ${secret}` },
     });
+    // eslint-disable-next-line local/no-direct-agent-server-fetch
+    const shared = await fetch(`${origin}/api/conversations`, {
+      headers: { "X-Session-API-Key": "old-shared-key" },
+    });
+    expect([agent.status, shared.status]).toEqual([200, 401]);
     expect(seen).toEqual([
-      { upstream: "agent-server", url: "/api/conversations" },
+      {
+        upstream: "agent-server",
+        url: "/api/conversations",
+        authorization: expect.stringMatching(/^Bearer /),
+      },
     ]);
   });
 });

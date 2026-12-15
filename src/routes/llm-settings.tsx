@@ -31,6 +31,7 @@ import {
   OPENAI_SUBSCRIPTION_VENDOR,
   resolveLlmAuthType,
 } from "#/constants/llm-subscription";
+import { useRuntimeConfigurationCapabilities } from "#/hooks/query/use-conversation-configuration-capability";
 import { useOpenAISubscriptionModels } from "#/hooks/query/use-llm-subscription-models";
 import { useProviderConnections } from "#/hooks/query/use-provider-connections";
 import { useActiveBackend } from "#/contexts/active-backend-context";
@@ -176,15 +177,24 @@ export function LlmSettingsScreen({
   );
   const [enableSubscriptionModels, setEnableSubscriptionModels] =
     React.useState(initialAuthType === LLM_AUTH_TYPE_SUBSCRIPTION);
-  const {
-    data: subscriptionModels,
-    isLoading: isSubscriptionModelsLoading,
-    isFetching: isSubscriptionModelsFetching,
-  } = useOpenAISubscriptionModels({ enabled: enableSubscriptionModels });
-  const isWaitingForSubscriptionModels =
-    enableSubscriptionModels &&
-    !subscriptionModels &&
-    (isSubscriptionModelsLoading || isSubscriptionModelsFetching);
+  const { data: subscriptionModels } = useOpenAISubscriptionModels({
+    enabled: enableSubscriptionModels,
+  });
+  const { data: capabilities, isLoading: loadingCapabilities } =
+    useRuntimeConfigurationCapabilities(!isCloud);
+  const supportsCustomModels =
+    !isCloud &&
+    capabilities?.includes("subscription_custom_model_ids_v1") === true;
+  const selectedCatalogModel = React.useCallback(
+    (value: string) => {
+      const id = value.trim().replace(/^openai\//, "");
+      return id
+        ? subscriptionModels?.find((model) => model === id)
+        : subscriptionModels?.[0];
+    },
+    [subscriptionModels],
+  );
+
   const lastApiKeyModelRef = React.useRef<string | null>(null);
   const lastSubscriptionModelRef = React.useRef<string | null>(null);
 
@@ -244,12 +254,6 @@ export function LlmSettingsScreen({
       // a self-hosted endpoint there).
       const hideInlineCredentials =
         isCloud && showOpenHandsApiKeyHelp && !isSubscriptionAuth;
-      const shouldDisableSubscriptionControls =
-        isDisabled || (isSubscriptionAuth && isWaitingForSubscriptionModels);
-      const subscriptionModelValue = subscriptionModels?.includes(modelValue)
-        ? modelValue
-        : (subscriptionModels?.[0] ?? "");
-
       const apiKeyValue =
         typeof values["llm.api_key"] === "string" ? values["llm.api_key"] : "";
       // For embedded profile forms (create/edit) the global
@@ -352,33 +356,23 @@ export function LlmSettingsScreen({
       );
 
       const handleAuthTypeChange = (selectedKey: React.Key | null) => {
+        if (selectedKey == null) return;
         const nextAuthType =
           selectedKey === LLM_AUTH_TYPE_SUBSCRIPTION
             ? LLM_AUTH_TYPE_SUBSCRIPTION
             : LLM_AUTH_TYPE_API_KEY;
+        if (nextAuthType === authType) return;
         onChange(LLM_AUTH_TYPE_KEY, nextAuthType);
 
         if (nextAuthType === LLM_AUTH_TYPE_SUBSCRIPTION) {
           setEnableSubscriptionModels(true);
-          if (modelValue && !subscriptionModels?.includes(modelValue)) {
-            lastApiKeyModelRef.current = modelValue;
-          }
-          const restoredSubscriptionModel =
-            lastSubscriptionModelRef.current &&
-            subscriptionModels?.includes(lastSubscriptionModelRef.current)
-              ? lastSubscriptionModelRef.current
-              : subscriptionModels?.[0];
+          lastApiKeyModelRef.current = modelValue;
           onChange(LLM_SUBSCRIPTION_VENDOR_KEY, OPENAI_SUBSCRIPTION_VENDOR);
-          if (
-            !subscriptionModels?.includes(modelValue) &&
-            restoredSubscriptionModel
-          ) {
-            onChange("llm.model", restoredSubscriptionModel);
-          }
-          return;
-        }
-
-        if (modelValue && subscriptionModels?.includes(modelValue)) {
+          onChange(
+            "llm.model",
+            lastSubscriptionModelRef.current ?? subscriptionModels?.[0] ?? "",
+          );
+        } else {
           lastSubscriptionModelRef.current = modelValue;
           onChange("llm.model", lastApiKeyModelRef.current ?? defaultModel);
         }
@@ -402,7 +396,7 @@ export function LlmSettingsScreen({
           selectedKey={authType}
           isClearable={false}
           required
-          isDisabled={shouldDisableSubscriptionControls}
+          isDisabled={isDisabled}
           onSelectionChange={handleAuthTypeChange}
         />
       );
@@ -420,20 +414,27 @@ export function LlmSettingsScreen({
               key: model,
               label: model,
             }))}
-            selectedKey={subscriptionModelValue}
+            inputValue={supportsCustomModels ? modelValue : undefined}
+            selectedKey={
+              supportsCustomModels
+                ? (subscriptionModels?.find((id) => id === modelValue) ?? null)
+                : (selectedCatalogModel(modelValue) ?? null)
+            }
+            allowsCustomValue={supportsCustomModels}
             isClearable={false}
             required
             isDisabled={
-              shouldDisableSubscriptionControls || !subscriptionModels?.length
+              isDisabled ||
+              loadingCapabilities ||
+              (!supportsCustomModels && !subscriptionModels?.length)
             }
-            onSelectionChange={(selectedKey) => {
-              const nextModel =
-                typeof selectedKey === "string"
-                  ? selectedKey
-                  : subscriptionModels?.[0];
-              if (nextModel) {
-                onChange("llm.model", nextModel);
-              }
+            onInputChange={
+              supportsCustomModels
+                ? (value) => onChange("llm.model", value)
+                : undefined
+            }
+            onSelectionChange={(key) => {
+              if (typeof key === "string") onChange("llm.model", key);
             }}
           />
           <OpenAISubscriptionAuthCard isDisabled={isDisabled} />
@@ -550,9 +551,11 @@ export function LlmSettingsScreen({
       embedded,
       isCloud,
       freeModels,
-      isWaitingForSubscriptionModels,
       settings?.llm_api_key_set,
       subscriptionModels,
+      selectedCatalogModel,
+      supportsCustomModels,
+      loadingCapabilities,
       t,
     ],
   );
@@ -578,20 +581,18 @@ export function LlmSettingsScreen({
       if (authType === LLM_AUTH_TYPE_SUBSCRIPTION) {
         llm.auth_type = LLM_AUTH_TYPE_SUBSCRIPTION;
         llm.subscription_vendor = OPENAI_SUBSCRIPTION_VENDOR;
-        const model =
-          typeof llm.model === "string"
-            ? llm.model
-            : String(context.values["llm.model"] ?? "");
-        const fallbackSubscriptionModel = subscriptionModels?.[0];
         if (
-          !subscriptionModels?.includes(model) &&
-          !fallbackSubscriptionModel
+          loadingCapabilities ||
+          (!supportsCustomModels && !subscriptionModels?.length)
         ) {
           throw new Error(t(I18nKey.SETTINGS$SUBSCRIPTION_MODELS_NOT_LOADED));
         }
-        llm.model = subscriptionModels?.includes(model)
-          ? model
-          : fallbackSubscriptionModel;
+        const value = String(context.values["llm.model"] ?? "").trim();
+        const model = supportsCustomModels
+          ? value
+          : selectedCatalogModel(value);
+        if (!model) throw new Error(t(I18nKey.SETTINGS$MODEL_REQUIRED));
+        llm.model = model;
         delete llm.api_key;
         delete llm.base_url;
       } else {
@@ -617,7 +618,15 @@ export function LlmSettingsScreen({
       agentSettings.llm = llm;
       return { agent_settings_diff: agentSettings };
     },
-    [schema, subscriptionModels, isCloud, t],
+    [
+      schema,
+      isCloud,
+      loadingCapabilities,
+      supportsCustomModels,
+      subscriptionModels,
+      selectedCatalogModel,
+      t,
+    ],
   );
 
   return (

@@ -57,16 +57,12 @@ describe("Docker sign-in secrets", () => {
     );
   });
 
-  it("refuses member mode, which the image does not ship", () => {
-    const result = runBlock({
-      OH_CANVAS_AUTH: "members",
-      OH_CANVAS_AUTH_SIGNING_KEY: "{jwk}",
-    });
-
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toContain(
-      "OH_CANVAS_AUTH=members is not supported in the Docker image",
+  it("stops right after, because the image needs the removed shared key", () => {
+    const after = entrypoint.slice(
+      entrypoint.indexOf("# <<< canvas-auth-secrets"),
+      entrypoint.indexOf('PORT="${PORT:-'),
     );
+    expect(after).toContain("depended on a shared session key");
+    expect(after).toContain("exit 1");
   });
 });
