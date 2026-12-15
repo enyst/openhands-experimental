@@ -256,7 +256,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F24 | [Automation Git Sync](F24-git-sync.md) | configure, sync cycles, encryption, status | `/automations/git-sync` | `fixture git-repo` | 27 |
 | F25 | [Backends, Cloud and sharing](F25-backends-and-cloud.md) | add, edit, remove and switch backends, per-backend consent, Cloud login, shared pages, DigitalOcean sign-in and agent access, pairing another device | backend selector | a second stack; Cloud account (blocked); DigitalOcean account for approval | 39 |
 | F26 | [Launcher modes, Docker, desktop and library](F26-runtime-variants.md) | launcher flags, partial stacks, LAN bind, Docker, Electron, embeddable library | a terminal | Docker/Electron where available | 43 |
-| F27 | [Workspace tools](F27-workspace-tools.md) | terminal, browser, planner, task list, usage, `canvas_ui_control` | drawer tabs | LLM | 34 |
+| F27 | [Workspace tools](F27-workspace-tools.md) | terminal, browser, planner, task list, usage, `canvas_ui_control` | drawer tabs | LLM | 35 |
 | F28 | [Automation setup page](F28-automation-setup-page.md) | blank form, kind toggle, schedule presets, event fields, timeout, draft save and validation, draft Test, Create | **Add Automation → Create Automation**, `/automations/setup`, draft Resume, kebab Edit | automation service; no LLM | 25 |
 | F29 | [ACP agent sessions](F29-acp-sessions.md) | an ACP (Codex) conversation: narration order, tool cards, edits and Changes, follow-up, model switch, Stop, reload and restart, usage | Home composer with an ACP profile active (F13) | approved Codex login (`CODEX_AUTH_JSON`); fixture repo | 12 |
 | F30 | [Experimental features and reactions](F30-experimental-features.md) | Experimental settings page, flag switches, notice; agent and user emoji reactions, picker placement; Intelligent interface (Helper setup, Model roles, board summaries, suggested replies) | `/settings/experimental`, settings navigation, command menu, `/settings/model-roles`; reactions under messages | LLM; local backend (Cloud hides it) | 10 |
@@ -266,7 +266,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F34 | [Members](F34-members.md) | member list, access changes, last write member, disable/enable, Guest on/off, sign out everywhere, GitHub and Google invites, pending invites, read and guest views, session lost elsewhere, key-only Canvas | Settings → **Members**, command menu, `/settings/members` | F33's stand-in run; signed-in member | 15 |
 | F35 | [Conversation inbox](F35-inbox.md) | attention groups, counts, manual resolve and reopen | Sidebar conversation list, including phone drawer | paired inbox-capable server | 2 |
 
-35 families, 993 sub-features. `control-openhands map ids` lists every ID with its file.
+35 families, 994 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 
