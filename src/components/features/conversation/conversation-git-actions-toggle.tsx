@@ -80,13 +80,14 @@ export function ConversationGitActionsToggle({
           "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-muted",
         className,
       )}
+      aria-label={label}
       aria-expanded={isGitMenuOpen}
       aria-haspopup="menu"
       aria-disabled={isArchivedConversation}
       data-testid="conversation-git-actions-toggle"
     >
       <GitCommitHorizontal className="size-4 shrink-0" size={16} aria-hidden />
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="hidden whitespace-nowrap sm:inline">{label}</span>
     </button>
   );
 
