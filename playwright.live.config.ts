@@ -2,6 +2,15 @@ import { defineConfig, devices } from "@playwright/test";
 import { resolve } from "node:path";
 
 const liveE2EFrontendPort = process.env.LIVE_E2E_FRONTEND_PORT ?? "3101";
+// It goes into a URL and a shell command.
+const portNumber = Number(liveE2EFrontendPort);
+if (
+  !/^\d+$/.test(liveE2EFrontendPort) ||
+  portNumber < 1 ||
+  portNumber > 65535
+) {
+  throw new Error("LIVE_E2E_FRONTEND_PORT must be a port number (1-65535).");
+}
 // Away from a normal dev stack (8000 / 18000), so a run never reuses one.
 const liveE2EBackendPort = "18100";
 // The launcher keeps its members database here; the suite makes its agent
@@ -59,6 +68,9 @@ export default defineConfig({
       "node -e \"const fs=require('node:fs'); for (const p of ['.tmp/live-e2e-state','node_modules/.vite']) fs.rmSync(p,{recursive:true,force:true});\" && " +
       [
         envAssignment("OH_CANVAS_SAFE_STATE_DIR", liveE2EStateDir),
+        // On loopback, at the test origin, whatever the shell exports.
+        "OH_BIND_HOST=127.0.0.1",
+        envAssignment("OH_CANVAS_PUBLIC_URL", liveE2EFrontendURL.slice(0, -1)),
         envAssignment("TMUX_TMPDIR", liveE2ETmuxTmpDir),
         envAssignment("OH_CANVAS_SAFE_BACKEND_PORT", liveE2EBackendPort),
         "VITE_DO_NOT_TRACK=1",
