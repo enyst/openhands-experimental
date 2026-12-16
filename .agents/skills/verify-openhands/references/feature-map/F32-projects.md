@@ -202,8 +202,7 @@ Preconditions:
   again), `testid=project-sidebar` count `0`, Home with the `Read access`
   note. `browser goto /projects/<project id>`: the page's Back link
   (`[data-testid=project-page] a` reading **All projects**) has `href`
-  `/conversations` too. As Guest (`F33.guest`, **Look around as guest** from
-  `/conversations/<CID>`) the same holds. `login --role write` and the same
+  `/conversations` too. `login --role write` and the same
   page load: Back's `href` is `/` and a click stays on `/` (Home).
 
 - **Project tab (`F32.project-tab`).** In a worker click
