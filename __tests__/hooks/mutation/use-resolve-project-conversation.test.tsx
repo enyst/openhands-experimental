@@ -7,12 +7,22 @@ import ProjectsService, {
 import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import { useResolveProjectConversation } from "#/hooks/mutation/use-resolve-project-conversation";
+import type { MemberSignIn } from "#/api/member-sign-in";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 
 const projectsFlag = vi.hoisted(() => ({ enabled: true }));
 
 vi.mock("#/hooks/query/use-experimental-features", () => ({
   useIsExperimentalFeatureEnabled: (key: string) =>
     key === "projects" && projectsFlag.enabled,
+}));
+
+// The real `useIsReadMember` reads the sign-in the app's root asked for; the
+// tests answer whether the active backend is this host's own agent-server.
+const onMemberHost = vi.hoisted(() => ({ value: false }));
+vi.mock("#/api/member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/api/member-sign-in")>()),
+  isMemberHostBackend: () => onMemberHost.value,
 }));
 
 const PROJECT_ID = "proj1";
@@ -31,18 +41,23 @@ function project(overrides: Partial<Project> = {}): Project {
 
 function renderCommand(
   conversation: { id: string; tags: Record<string, string> } | undefined,
+  signIn?: MemberSignIn,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  if (signIn) queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, signIn);
   const wrapper = ({ children }: { children: import("react").ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <ActiveBackendProvider>{children}</ActiveBackendProvider>
     </QueryClientProvider>
   );
-  return renderHook(() => useResolveProjectConversation(conversation), {
-    wrapper,
-  });
+  return {
+    queryClient,
+    ...renderHook(() => useResolveProjectConversation(conversation), {
+      wrapper,
+    }),
+  };
 }
 
 describe("useResolveProjectConversation", () => {
@@ -63,6 +78,7 @@ describe("useResolveProjectConversation", () => {
     localStorage.clear();
     __resetActiveStoreForTests();
     projectsFlag.enabled = true;
+    onMemberHost.value = false;
   });
 
   it("resolves an open worker through the project's route", async () => {
@@ -114,6 +130,29 @@ describe("useResolveProjectConversation", () => {
       tags: { project: PROJECT_ID },
     });
     await waitFor(() => expect(getProject).toHaveBeenCalled());
+
+    expect(result.current).toBeUndefined();
+  });
+
+  it("is not offered to a read member (Guest included) on this host", async () => {
+    onMemberHost.value = true;
+    const { result, queryClient } = renderCommand(
+      { id: WORKER_ID, tags: { project: PROJECT_ID } },
+      "reader",
+    );
+    // Let the project load, so only the read member check can hide it.
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getQueryCache()
+          .findAll({ queryKey: undefined })
+          .some(
+            (q) =>
+              q.queryKey.includes(PROJECT_ID) && q.state.status === "success",
+          ),
+      ).toBe(true),
+    );
+    await act(async () => {});
 
     expect(result.current).toBeUndefined();
   });
