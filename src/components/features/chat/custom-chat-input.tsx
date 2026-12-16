@@ -20,6 +20,7 @@ import { useMessageQueueAvailable } from "#/hooks/use-message-queue-available";
 import { submitWithDelivery } from "#/stores/message-delivery-store";
 
 export interface CustomChatInputProps {
+  inputRef?: React.RefObject<HTMLDivElement | null>;
   disabled?: boolean;
   isNewConversationPending?: boolean;
   hasStartedConversation?: boolean;
@@ -43,6 +44,7 @@ export interface CustomChatInputProps {
 }
 
 export function CustomChatInput({
+  inputRef,
   disabled = false,
   isNewConversationPending = false,
   hasStartedConversation,
@@ -103,7 +105,7 @@ export function CustomChatInput({
 
   // Custom hooks
   const { chatInputRef, messageToSend, checkIsContentEmpty, saveDraft } =
-    useChatInputLogic({ persistDraft });
+    useChatInputLogic({ persistDraft, inputRef });
 
   const syncCanSubmit = React.useCallback(() => {
     const text = chatInputRef.current?.innerText ?? "";

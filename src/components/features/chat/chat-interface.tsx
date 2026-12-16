@@ -123,6 +123,7 @@ export function ChatInterface({
   composerPlaceholder?: string;
 } = {}) {
   useAutoRefreshFilesOnEdit();
+  const composerInputRef = React.useRef<HTMLDivElement>(null);
 
   const { trackInitialQuerySubmitted, trackUserMessageSent } = useTracking();
   const { setMessageToSend, conversationMode, planContent } =
@@ -816,6 +817,7 @@ export function ChatInterface({
         minimal={isMinimalComposer}
       >
         <InteractiveChatBox
+          inputRef={composerInputRef}
           onSubmit={(content, images, files) => {
             if (isComposerDocked) onDockedComposerSubmit?.();
             return handleSendMessage(content, images, files);
@@ -946,7 +948,10 @@ export function ChatInterface({
             <SkillInstallRestartBanner conversationId={conversationId} />
             <BtwMessages conversationId={conversationId} />
             {!isArchivedConversation && (
-              <QueuedMessages conversationId={conversationId} />
+              <QueuedMessages
+                conversationId={conversationId}
+                inputRef={composerInputRef}
+              />
             )}
             {recoveryAgentState === AgentState.RUNNING &&
               !errorMessage &&

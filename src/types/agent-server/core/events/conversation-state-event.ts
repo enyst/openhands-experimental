@@ -73,7 +73,12 @@ export interface QueuedMessage {
   id: string;
   message: {
     role: "user";
-    content: Array<{ type: string; text?: string }>;
+    content: Array<{
+      type: string;
+      text?: string;
+      image_urls?: string[];
+      cache_prompt?: boolean;
+    }>;
   };
   sender?: string | null;
   queued_at: string;
