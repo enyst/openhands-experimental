@@ -746,8 +746,7 @@ test("--lock-to-cloud takes P+4, keeps it across a restart, and needs an http(s)
   const help = spawnSync(process.execPath, [cli, "help", "launch"], {
     encoding: "utf8",
   });
-  assert.match(help.stdout, /--mars-web/);
-  assert.match(help.stdout, /MARS_WEB=1/);
+  assert.doesNotMatch(help.stdout, /--mars-web/);
   assert.match(help.stdout, /--lock-to-cloud URL/);
 });
 
@@ -1005,7 +1004,7 @@ test("map check --server-map checks Server: IDs against the server map", () => {
   );
   mkdirSync(map, { recursive: true });
   // Every family a shipped Server: line names, except F16.
-  for (const n of Array.from({ length: 37 }, (_, i) => i + 1)) {
+  for (const n of Array.from({ length: 42 }, (_, i) => i + 1)) {
     if (n === 16) continue;
     const id = `F${String(n).padStart(2, "0")}`;
     writeFileSync(
@@ -1477,16 +1476,16 @@ test("map baseline reads the index line, and map affected starts from it by defa
   } else {
     assert.match(recorded.sha, /^(?:[0-9a-f]{7,40}|[0-9a-f]{64})$/);
     assert.match(recorded.date, /^\d{4}-\d{2}-\d{2}$/);
-    if (recorded.known) {
+    if (recorded.known && recorded.ancestorOfHead) {
       assert.equal(affected.status, 0, affected.stdout);
       assert.equal(json.range.base, recorded.sha);
       assert.equal(json.range.baseSource, "map index baseline");
     } else {
-      // A shallow clone (CI checks out at depth 1) does not hold the
-      // baseline commit: an environment error with the deepening hint, not
-      // a stack trace.
+      // A shallow clone (CI checks out at depth 1) may not hold the
+      // baseline commit, or may hold it without the history that links it
+      // to HEAD: an environment error with a fetch hint, not a stack trace.
       assert.equal(affected.status, 3, affected.stdout);
-      assert.match(json.hint, /shallow clone/);
+      assert.match(json.hint, /shallow clone|its history/);
     }
   }
   // An explicit --base never consults the line. HEAD..HEAD is the one range

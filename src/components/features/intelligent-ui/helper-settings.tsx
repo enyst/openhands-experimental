@@ -40,10 +40,12 @@ function StatusPill({ status }: { status: HelperStatus }) {
       data-status={status}
       className={cn(
         "rounded-full px-2 py-0.5 text-xs",
-        status === "ready" && "bg-success/15 text-success",
+        status === "ready" &&
+          "bg-success-soft text-success-soft-foreground dark:bg-success/15 dark:text-success",
         (status === "paused" || status === "missing") &&
-          "bg-warning/15 text-warning",
-        status === "failing" && "bg-danger/15 text-danger",
+          "bg-warning-soft text-warning-soft-foreground dark:bg-warning/15 dark:text-warning",
+        status === "failing" &&
+          "bg-danger-soft text-danger-soft-foreground dark:bg-danger/15 dark:text-danger",
         status === "off" && "bg-surface-deep text-muted",
       )}
     >
@@ -69,7 +71,7 @@ export function HelperSettings() {
     return (
       <p
         data-testid="helper-settings-unsupported"
-        className="ml-12 max-w-2xl rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-xs text-warning"
+        className="ml-12 max-w-2xl rounded-md border border-warning/60 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground dark:bg-warning/10 dark:text-warning"
       >
         {t(I18nKey.INTELLIGENT_UI$SERVER_UNSUPPORTED)}
       </p>
@@ -106,7 +108,7 @@ export function HelperSettings() {
       {helper.status === "paused" ? (
         <p
           data-testid="helper-paused"
-          className="rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-xs text-warning"
+          className="rounded-md border border-warning/60 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground dark:bg-warning/10 dark:text-warning"
         >
           {t(I18nKey.INTELLIGENT_UI$PAUSED_BANNER, {
             limit: formatCost(data.daily_limit),
@@ -116,7 +118,7 @@ export function HelperSettings() {
       {helper.status === "failing" ? (
         <div
           data-testid="helper-failing"
-          className="flex flex-wrap items-center gap-3 rounded-md border border-danger/60 bg-danger/10 px-3 py-2 text-xs text-danger"
+          className="flex flex-wrap items-center gap-3 rounded-md border border-danger/60 bg-danger-soft px-3 py-2 text-xs text-danger-soft-foreground dark:bg-danger/10 dark:text-danger"
         >
           <span className="flex-1">
             {t(I18nKey.INTELLIGENT_UI$FAILING_BANNER, {
