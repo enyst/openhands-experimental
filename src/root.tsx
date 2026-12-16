@@ -25,7 +25,6 @@ import {
 import {
   getLockedCloudAuthMode,
   getLockedCloudHost,
-  getAgentServerSessionApiKey,
   isAuthRequiredAndMissing,
   isSameCloudHost,
 } from "#/api/agent-server-config";
@@ -416,12 +415,8 @@ export default function App() {
   // short-lived token on every request it forwards to the agent-server, so
   // the key screen is only for hosts without member sign-in. Asked even when
   // a key was saved before members were turned on: a member's page drops it.
-  // Asked whenever the page has no baked key, public mode or not: the host
-  // knows whether it has members, so its pages need no flag to say so.
   const memberSignInApplies =
-    !getAgentServerSessionApiKey() &&
-    !isActiveCloudBackend &&
-    !isActiveMarsSession;
+    bakedKeyMissing && !isActiveCloudBackend && !isActiveMarsSession;
   const memberSignIn = useMemberSignIn(memberSignInApplies);
   const waitingForMemberSignIn =
     memberSignInApplies && memberSignIn.isPending && !memberSignIn.isError;

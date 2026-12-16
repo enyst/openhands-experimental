@@ -252,8 +252,16 @@ export function getAgentServerHeaders(): Record<string, string> {
   return sessionApiKey ? { "X-Session-API-Key": sessionApiKey } : {};
 }
 
+/**
+ * Whether the agent-server needs a credential this page does not carry. No
+ * page carries a key any more (people sign in, agents use their own keys), so
+ * a page without one is always in public mode: a host serving its pages
+ * without `--auth-required` (or a build without `VITE_AUTH_REQUIRED`) gets the
+ * same sign-in, reader and refusal screens as one that sets it.
+ */
 export function isAuthRequired(): boolean {
   return (
+    !getAgentServerSessionApiKey() ||
     import.meta.env.VITE_AUTH_REQUIRED === "true" ||
     (typeof window !== "undefined" &&
       (window as unknown as Record<string, unknown>)

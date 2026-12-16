@@ -19,6 +19,7 @@ const { chromium } = require('playwright');
   await page.waitForTimeout(4000);
   const ids2 = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-testid]')].map(e => e.dataset.testid))]);
   console.log('/conversations', pick.filter(p => ids2.includes(p)));
+  console.log('refused', await page.locator('[data-testid=member-refused-screen]').first().innerText({timeout:2000}).catch(() => null));
   console.log('banner', await page.locator('[data-testid=read-only-member-banner]').first().innerText().catch(() => null));
   await page.screenshot({ path: process.argv[3] });
   await browser.close();
