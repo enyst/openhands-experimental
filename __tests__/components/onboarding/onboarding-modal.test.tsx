@@ -738,6 +738,38 @@ describe("OnboardingModal", () => {
     expect(screen.queryByText("BACKEND$LOGIN_OR")).toBeNull();
   });
 
+  it.each([
+    { flag: "", nextEnabled: true },
+    { flag: "true", nextEnabled: false },
+  ])(
+    "on a fresh keyless page with VITE_AUTH_REQUIRED=$flag, Next with a blank key is enabled: $nextEnabled",
+    async ({ flag, nextEnabled }) => {
+      // Only flagged public mode demands a key in the backend form; a
+      // standalone page without the flag may add a backend that takes none.
+      window.localStorage.clear();
+      vi.stubEnv("VITE_BACKEND_BASE_URL", "");
+      vi.stubEnv("VITE_SESSION_API_KEY", "");
+      vi.stubEnv("VITE_AUTH_REQUIRED", flag);
+      delete (window as unknown as Record<string, unknown>)
+        .__AGENT_CANVAS_SESSION_API_KEY__;
+      __resetActiveStoreForTests();
+
+      renderModal();
+      const user = userEvent.setup();
+
+      await user.clear(screen.getByTestId("onboarding-backend-host"));
+      await user.type(
+        screen.getByTestId("onboarding-backend-host"),
+        "http://127.0.0.1:8000",
+      );
+      await user.clear(screen.getByTestId("onboarding-backend-api-key"));
+
+      const next = screen.getByTestId("onboarding-backend-next");
+      if (nextEnabled) expect(next).toBeEnabled();
+      else expect(next).toBeDisabled();
+    },
+  );
+
   it("shows a connection error when the backend API key is invalid", async () => {
     window.localStorage.clear();
     vi.stubEnv("VITE_BACKEND_BASE_URL", "");

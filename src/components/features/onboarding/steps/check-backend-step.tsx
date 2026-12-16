@@ -6,7 +6,7 @@ import type { Backend } from "#/api/backend-registry/types";
 import {
   getAgentServerFormDefaults,
   getLockedCloudHost,
-  isAuthRequired,
+  isPublicModeFlagSet,
   isSameCloudHost,
 } from "#/api/agent-server-config";
 import { DEFAULT_LOCAL_BACKEND_NAME } from "#/api/backend-registry/default-backend";
@@ -292,7 +292,7 @@ export function CheckBackendStep({
             onConnected={handleConnected}
             testIdRoot="onboarding-backend"
             initialManualBackend={backendForForm}
-            requireManualApiKey={isAuthRequired()}
+            requireManualApiKey={isPublicModeFlagSet()}
             manualSubmitLabel={t(I18nKey.ONBOARDING$NEXT)}
             manualSubmittingLabel={t(I18nKey.SETTINGS$SAVING)}
             manualSubmitTestId="onboarding-backend-next"
