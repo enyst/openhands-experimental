@@ -25,6 +25,7 @@ import {
 import {
   getLockedCloudAuthMode,
   getLockedCloudHost,
+  getAgentServerSessionApiKey,
   isAuthRequiredAndMissing,
   isSameCloudHost,
 } from "#/api/agent-server-config";
@@ -62,6 +63,7 @@ import { AgentServerUIRoot } from "#/components/providers";
 import { TelemetryConsentBanner } from "#/components/features/analytics/telemetry-consent-banner";
 import { buildAgentCanvasPath } from "#/utils/base-path";
 import { useOnboardingCompletion } from "#/components/features/onboarding/use-onboarding-completion";
+import { hasUsableLlm } from "#/components/features/onboarding/has-usable-llm";
 import {
   NavigationProvider,
   useCurrentPathGetter,
@@ -268,9 +270,11 @@ function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
 
 function LocalFirstRunOnboardingSequence({
   backend,
+  onMemberHost,
   onClose,
 }: {
   backend: Backend;
+  onMemberHost: boolean;
   onClose: () => void;
 }) {
   const settings = useSettings();
@@ -286,6 +290,14 @@ function LocalFirstRunOnboardingSequence({
     setHasAnsweredTelemetry(false);
   }, [backend.id]);
 
+  // Members share one server: once one member set up its LLM, setup is
+  // done for every member, so only the very first setup shows onboarding.
+  const setUpByAMember =
+    onMemberHost && settings.isSuccess && hasUsableLlm(settings.data);
+  React.useEffect(() => {
+    if (setUpByAMember) onClose();
+  }, [setUpByAMember, onClose]);
+
   // An unreachable backend outranks every settings-derived signal. During an
   // outage SettingsService.getSettings() resolves DEFAULT_SETTINGS instead of
   // rejecting, so `settings.isSuccess` (and a null stored consent) does not
@@ -297,6 +309,8 @@ function LocalFirstRunOnboardingSequence({
   if (backendUnreachable) {
     return <FirstRunOnboardingScreen onClose={onClose} />;
   }
+
+  if (setUpByAMember) return <AgentServerBootstrapLoading />;
 
   const needsTelemetryChoice =
     settings.isSuccess &&
@@ -325,9 +339,11 @@ function LocalFirstRunOnboardingSequence({
 
 function FirstRunOnboardingSequence({
   backend,
+  onMemberHost,
   onClose,
 }: {
   backend: Backend;
+  onMemberHost: boolean;
   onClose: () => void;
 }) {
   if (
@@ -339,7 +355,11 @@ function FirstRunOnboardingSequence({
   }
 
   return (
-    <LocalFirstRunOnboardingSequence backend={backend} onClose={onClose} />
+    <LocalFirstRunOnboardingSequence
+      backend={backend}
+      onMemberHost={onMemberHost}
+      onClose={onClose}
+    />
   );
 }
 
@@ -396,8 +416,12 @@ export default function App() {
   // short-lived token on every request it forwards to the agent-server, so
   // the key screen is only for hosts without member sign-in. Asked even when
   // a key was saved before members were turned on: a member's page drops it.
+  // Asked whenever the page has no baked key, public mode or not: the host
+  // knows whether it has members, so its pages need no flag to say so.
   const memberSignInApplies =
-    bakedKeyMissing && !isActiveCloudBackend && !isActiveMarsSession;
+    !getAgentServerSessionApiKey() &&
+    !isActiveCloudBackend &&
+    !isActiveMarsSession;
   const memberSignIn = useMemberSignIn(memberSignInApplies);
   const waitingForMemberSignIn =
     memberSignInApplies && memberSignIn.isPending && !memberSignIn.isError;
@@ -565,6 +589,7 @@ export default function App() {
     return (
       <FirstRunOnboardingSequence
         backend={active.backend}
+        onMemberHost={onMemberHostBackend}
         onClose={markCompleted}
       />
     );

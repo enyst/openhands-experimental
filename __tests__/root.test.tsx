@@ -1184,6 +1184,61 @@ describe("App root agent-server availability guard", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("gives Guest the reader view on a host whose pages carry no public-mode flag", async () => {
+      // The Linode serves the plain build: no VITE_AUTH_REQUIRED, no
+      // --auth-required. The page must still ask the host who is in.
+      publicModeWithoutKey();
+      vi.stubEnv("VITE_AUTH_REQUIRED", "");
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: {
+              id: "guest",
+              display_name: "Guest",
+              role: "read",
+              is_guest: true,
+            },
+          }),
+        ),
+      );
+
+      await renderApp(["/"]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
+      });
+      expect(
+        screen.queryByTestId("first-run-onboarding-screen"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("skips onboarding for a write member once a member set up the LLM", async () => {
+      publicModeWithoutKey();
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      rootMocks.settings.data = {
+        user_consents_to_analytics: false,
+        llm_api_key_set: true,
+        agent_settings: { llm: { model: "openai/gpt-5.5" } },
+      } as typeof rootMocks.settings.data;
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: { id: "m1", display_name: "Rosa", role: "write" },
+          }),
+        ),
+      );
+
+      await renderApp(["/"]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
+      });
+      expect(
+        window.localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY),
+      ).not.toBeNull();
+    });
+
     it("keeps the API key screen on a host without member sign-in", async () => {
       publicModeWithoutKey();
       server.use(

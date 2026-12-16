@@ -4,24 +4,13 @@ import { useActiveBackend } from "#/contexts/active-backend-context";
 import { SEEDED_DEFAULT_BACKEND_ID } from "#/api/backend-registry/default-backend";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
-import { isSubscriptionLlmConfig } from "#/constants/llm-subscription";
-import type { Settings } from "#/types/settings";
+import { hasUsableLlm } from "./has-usable-llm";
 import { OnboardingModal } from "./onboarding-modal";
 import {
   isOnboardingPreviewActive,
   readOnboardingPreviewStep,
 } from "./onboarding-preview";
 import { useOnboardingCompletion } from "./use-onboarding-completion";
-
-function hasUsableLlm(settings: Settings | undefined): boolean {
-  const llm = settings?.agent_settings?.llm as
-    Record<string, unknown> | undefined;
-  const hasModel =
-    typeof llm?.model === "string" && llm.model.trim().length > 0;
-  const hasAuth =
-    settings?.llm_api_key_set === true || isSubscriptionLlmConfig(llm);
-  return hasModel && hasAuth;
-}
 
 /**
  * Mounts the onboarding modal automatically the first time the user
