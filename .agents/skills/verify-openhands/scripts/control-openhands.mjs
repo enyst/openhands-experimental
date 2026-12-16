@@ -865,7 +865,7 @@ async function cmdLaunch({ flags }) {
   const warnings = [];
   if (ignoredEnv.length)
     warnings.push(
-      `Ignored ${ignoredEnv.join(", ")} from your shell: runs are isolated. Use --sdk-version/--sdk-ref/--sdk-path, --automation-version/--automation-ref/--automation-path, --vscode or --mars-web.`,
+      `Ignored ${ignoredEnv.join(", ")} from your shell: runs are isolated. Use --sdk-version/--sdk-ref/--sdk-path, --automation-version/--automation-ref/--automation-path or --vscode.`,
     );
 
   // 4. Ports. The editor port is reserved only when this checkout's launcher

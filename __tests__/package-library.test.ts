@@ -154,9 +154,7 @@ describe("package library metadata", () => {
     expect(packageJson.scripts["dev:static"]).toBe(
       "node --env-file-if-exists=.env scripts/dev-static.mjs",
     );
-    expect(packageJson.scripts["dev:minimal"]).toBe(
-      "node --env-file-if-exists=.env scripts/dev-safe.mjs",
-    );
+    expect(packageJson.scripts["dev:minimal"]).toBeUndefined();
     expect(packageJson.scripts["dev:docker"]).toBeUndefined();
     expect(packageJson.scripts["dev:docker:dynamic"]).toBeUndefined();
     expect(packageJson.scripts["dev:dangerously-dockerless"]).toBeUndefined();
