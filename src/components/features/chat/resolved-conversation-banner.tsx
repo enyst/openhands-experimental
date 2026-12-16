@@ -22,26 +22,12 @@ import {
   projectsQueryRoot,
   useProjectsEnabled,
 } from "#/hooks/query/use-projects";
+import { conversationDetailFilter } from "#/hooks/mutation/use-resolve-project-conversation";
 
 /** Agent Server tags a project's member with the project's id. */
 const PROJECT_TAG_KEY = "project";
 
 const COMPOSER_INPUT_SELECTOR = "[contenteditable='true']";
-
-/**
- * Matches this conversation's cached detail whichever id form keyed it: the
- * route uses the plain hex id, the server's `id` has dashes.
- */
-const conversationDetailFilter = (id: string) => {
-  const key = id.replace(/-/g, "").toLowerCase();
-  return {
-    queryKey: ["user", "conversation"],
-    predicate: (query: { queryKey: readonly unknown[] }) =>
-      String(query.queryKey[2] ?? "")
-        .replace(/-/g, "")
-        .toLowerCase() === key,
-  };
-};
 
 function latestUserMessageId(events: OHEvent[]): string | null {
   for (let i = events.length - 1; i >= 0; i -= 1) {

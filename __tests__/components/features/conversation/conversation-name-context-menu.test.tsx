@@ -267,3 +267,31 @@ describe("ConversationNameContextMenu Turn into project", () => {
     expect(screen.queryByTestId("turn-into-project-button")).toBeNull();
   });
 });
+
+describe("ConversationNameContextMenu Resolve", () => {
+  it.each([
+    [false, "PROJECTS$RESOLVE"],
+    [true, "PROJECTS$REOPEN"],
+  ])("resolved=%s offers %s and runs it", async (resolved, label) => {
+    const run = vi.fn();
+    renderWithProviders(
+      <ConversationNameContextMenu
+        onClose={vi.fn()}
+        resolve={{ resolved, run }}
+      />,
+    );
+
+    const item = screen.getByTestId("resolve-conversation-button");
+    expect(item).toHaveTextContent(label);
+    await userEvent.click(item);
+
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no resolve item without a command", () => {
+    renderWithProviders(
+      <ConversationNameContextMenu onClose={vi.fn()} onRename={vi.fn()} />,
+    );
+    expect(screen.queryByTestId("resolve-conversation-button")).toBeNull();
+  });
+});
