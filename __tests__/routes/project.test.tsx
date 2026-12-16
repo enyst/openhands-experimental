@@ -11,6 +11,16 @@ import AgentServerConversationService from "#/api/conversation-service/agent-ser
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
 import { I18nKey } from "#/i18n/declaration";
 import * as pullRequests from "#/api/git-service/pull-request-status.api";
+import type { MemberSignIn } from "#/api/member-sign-in";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
+
+// The real `useIsReadMember` reads the sign-in the app's root asked for; the
+// tests answer whether the active backend is this host's own agent-server.
+const onMemberHost = vi.hoisted(() => ({ value: false }));
+vi.mock("#/api/member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/api/member-sign-in")>()),
+  isMemberHostBackend: () => onMemberHost.value,
+}));
 
 const PROJECT_ID = "aa000000000040008000000000000001";
 const COORDINATOR_ID = "cc000000000040008000000000000001";
@@ -51,13 +61,13 @@ const setProjectsFeature = (enabled: boolean) =>
       ReturnType<typeof experimentalFeaturesService.listExperimentalFeatures>
     >);
 
-function renderPage() {
+function renderPage(signIn?: MemberSignIn) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  if (signIn) queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, signIn);
   return render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/projects/${PROJECT_ID}`]}>
         <Routes>
           <Route path="/projects/:projectId" element={<ProjectPage />} />
@@ -70,6 +80,7 @@ function renderPage() {
 describe("ProjectPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    onMemberHost.value = false;
     vi.spyOn(ProjectsService, "getProject").mockResolvedValue({
       id: PROJECT_ID,
       name: "Insider 0.2",
@@ -495,5 +506,16 @@ describe("ProjectPage", () => {
     expect(screen.getByTestId("edit-project-name")).toHaveAttribute("readonly");
     expect(screen.queryByTestId("edit-project-save")).toBeNull();
     expect(screen.queryByTestId("edit-project-archive")).toBeNull();
+  });
+
+  it("shows a read member (Guest included) the board without Resolve or Reopen", async () => {
+    setProjectsFeature(true);
+    onMemberHost.value = true;
+    renderPage("reader");
+
+    expect(await screen.findAllByTestId("project-card-state")).not.toHaveLength(
+      0,
+    );
+    expect(screen.queryByTestId("project-card-resolve")).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import {
   useProject,
   useProjectsEnabled,
 } from "#/hooks/query/use-projects";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { I18nKey } from "#/i18n/declaration";
 import { getConversationResolution } from "#/utils/conversation-tag-flags";
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
@@ -39,7 +40,8 @@ export interface ResolveConversationCommand {
  * Resolve or Reopen for a project worker, from the conversation itself. The
  * project's routes do the work; the server owns the tags. Undefined when the
  * conversation is in no project, is the project's coordinator (which never
- * resolves), or its project is archived.
+ * resolves), its project is archived, or the user is a read member (Guest
+ * included), who cannot change it.
  */
 export function useResolveProjectConversation(
   conversation: Pick<AppConversation, "id" | "tags"> | null | undefined,
@@ -48,6 +50,7 @@ export function useResolveProjectConversation(
   const queryClient = useQueryClient();
   const { backend } = useActiveBackend();
   const projectsEnabled = useProjectsEnabled();
+  const isReadMember = useIsReadMember();
   const projectId = conversation?.tags?.project;
   const { data: project } = useProject(projectId);
   const resolved = getConversationResolution(conversation?.tags) !== null;
@@ -67,7 +70,13 @@ export function useResolveProjectConversation(
   });
 
   // Turning Projects off disables the query but keeps its cached project.
-  if (!projectsEnabled || !conversation || !projectId || !project) {
+  if (
+    !projectsEnabled ||
+    isReadMember ||
+    !conversation ||
+    !projectId ||
+    !project
+  ) {
     return undefined;
   }
   if (isArchivedProject(project)) return undefined;
