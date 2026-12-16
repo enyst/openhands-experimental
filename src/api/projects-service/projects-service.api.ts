@@ -7,8 +7,8 @@
  * the project's id in plain hex. The whole API answers 404 while the
  * `projects` experimental feature is off, and on servers without Projects.
  */
-import { HttpClient } from "@openhands/typescript-client";
 import {
+  AgentServerClient,
   ProjectsClient,
   ServerClient,
   projectIdKey,
@@ -25,10 +25,7 @@ import {
   type UpdateProjectRequest,
 } from "@openhands/typescript-client/clients";
 
-import {
-  getAgentServerClientOptions,
-  getAgentServerHttpClientOptions,
-} from "../agent-server-client-options";
+import { getAgentServerClientOptions } from "../agent-server-client-options";
 import { artifactMediaType } from "#/utils/project-artifact-kind";
 
 export { projectIdKey };
@@ -134,6 +131,9 @@ export type CreateProjectInput = Omit<CreateProjectRequest, "coordinator"> & {
 
 const client = () => new ProjectsClient(getAgentServerClientOptions());
 
+const projectPath = (projectId: string) =>
+  `/api/projects/${encodeURIComponent(projectIdKey(projectId))}`;
+
 class ProjectsService {
   static async listProjects(): Promise<Project[]> {
     return client().listProjects();
@@ -177,11 +177,14 @@ class ProjectsService {
     projectId: string,
     { withConversations }: { withConversations: boolean },
   ): Promise<void> {
-    const http = new HttpClient(getAgentServerHttpClientOptions());
-    await http.delete(
-      `/api/projects/${encodeURIComponent(projectIdKey(projectId))}`,
-      withConversations ? { params: { with_conversations: true } } : undefined,
-    );
+    const server = new AgentServerClient(getAgentServerClientOptions());
+    try {
+      await server.delete(projectPath(projectId), {
+        params: withConversations ? { with_conversations: true } : undefined,
+      });
+    } finally {
+      server.close();
+    }
   }
 
   /**
@@ -190,11 +193,12 @@ class ProjectsService {
    * TODO: use `ProjectsClient.archiveProject` after an SDK release with it.
    */
   static async archiveProject(projectId: string): Promise<Project> {
-    const http = new HttpClient(getAgentServerHttpClientOptions());
-    const response = await http.post<Project>(
-      `/api/projects/${encodeURIComponent(projectIdKey(projectId))}/archive`,
-    );
-    return response.data;
+    const server = new AgentServerClient(getAgentServerClientOptions());
+    try {
+      return await server.post<Project>(`${projectPath(projectId)}/archive`);
+    } finally {
+      server.close();
+    }
   }
 
   /**
@@ -202,11 +206,12 @@ class ProjectsService {
    * TODO: use `ProjectsClient.getUsage` after an SDK release with it.
    */
   static async getUsage(projectId: string): Promise<ProjectUsage> {
-    const http = new HttpClient(getAgentServerHttpClientOptions());
-    const response = await http.get<ProjectUsage>(
-      `/api/projects/${encodeURIComponent(projectIdKey(projectId))}/usage`,
-    );
-    return response.data;
+    const server = new AgentServerClient(getAgentServerClientOptions());
+    try {
+      return await server.get<ProjectUsage>(`${projectPath(projectId)}/usage`);
+    } finally {
+      server.close();
+    }
   }
 
   static async listConversations(

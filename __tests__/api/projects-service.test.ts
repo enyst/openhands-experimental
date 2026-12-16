@@ -1,3 +1,4 @@
+import { HttpError } from "@openhands/typescript-client";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -55,6 +56,64 @@ describe("ProjectsService", () => {
       ]);
     },
   );
+
+  it.each([true, false])(
+    "sends conversation deletion consent only when given (consent=%s)",
+    async (withConversations) => {
+      const requests: Array<[string, string | null]> = [];
+      server.use(
+        http.delete(`${HOST}/api/projects/abcd`, ({ request }) => {
+          requests.push([
+            new URL(request.url).search,
+            request.headers.get("X-Session-API-Key"),
+          ]);
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+
+      await ProjectsService.deleteProject("AB-CD", { withConversations });
+      expect(requests).toEqual([
+        [withConversations ? "?with_conversations=true" : "", backend.apiKey],
+      ]);
+    },
+  );
+
+  it("propagates a server refusal to delete without consent", async () => {
+    server.use(
+      http.delete(`${HOST}/api/projects/p1`, () =>
+        HttpResponse.json({ detail: "Consent required" }, { status: 422 }),
+      ),
+    );
+    await expect(
+      ProjectsService.deleteProject("p1", { withConversations: false }),
+    ).rejects.toMatchObject({ status: 422 });
+  });
+
+  it("archives the project with the active backend and returns the updated project", async () => {
+    const archived = { id: "abcd", archived_at: "2026-12-15T00:00:00Z" };
+    let key: string | null = null;
+    server.use(
+      http.post(`${HOST}/api/projects/abcd/archive`, ({ request }) => {
+        key = request.headers.get("X-Session-API-Key");
+        return HttpResponse.json(archived);
+      }),
+    );
+    await expect(ProjectsService.archiveProject("AB-CD")).resolves.toEqual(
+      archived,
+    );
+    expect(key).toBe(backend.apiKey);
+  });
+
+  it("preserves the SDK HTTP error for a backend without project usage", async () => {
+    server.use(
+      http.get(`${HOST}/api/projects/p1/usage`, () =>
+        HttpResponse.json({ detail: "Not Found" }, { status: 404 }),
+      ),
+    );
+    const usage = ProjectsService.getUsage("p1");
+    await expect(usage).rejects.toBeInstanceOf(HttpError);
+    await expect(usage).rejects.toMatchObject({ status: 404 });
+  });
 
   it("reads the project's usage with the session key", async () => {
     const usage = {
