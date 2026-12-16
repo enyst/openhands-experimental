@@ -28,14 +28,16 @@ import ProviderConnectionsService, {
 } from "#/api/provider-connections-service/provider-connections-service.api";
 import type { SdkSectionSaveControl } from "#/components/features/settings/sdk-settings/sdk-section-page";
 import { I18nKey } from "#/i18n/declaration";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
+import type { MemberSignIn } from "#/api/member-sign-in";
 
 vi.mock("#/hooks/query/use-llm-profiles");
-const readMember = vi.hoisted(() => ({ value: false }));
-vi.mock("#/hooks/query/use-member-sign-in", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("#/hooks/query/use-member-sign-in")
-  >()),
-  useIsReadMember: () => readMember.value,
+// The real `useIsReadMember` reads the sign-in the app's root asked for; the
+// tests answer whether the active backend is this host's own agent-server.
+const onMemberHost = vi.hoisted(() => ({ value: false }));
+vi.mock("#/api/member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/api/member-sign-in")>()),
+  isMemberHostBackend: () => onMemberHost.value,
 }));
 // The profile manager gates mutate controls on this hook; default to a user
 // who can manage so the manager renders its full (editable) surface.
@@ -57,17 +59,16 @@ function buildSettings(overrides: Partial<Settings> = {}): Settings {
 
 function renderLlmSettingsScreen(
   props: Parameters<typeof LlmSettingsScreen>[0] = {},
+  signIn?: MemberSignIn,
 ) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  if (signIn) queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, signIn);
   return render(<LlmSettingsScreen {...props} />, {
     wrapper: ({ children }) => (
       <MemoryRouter>
-        <QueryClientProvider
-          client={
-            new QueryClient({
-              defaultOptions: { queries: { retry: false } },
-            })
-          }
-        >
+        <QueryClientProvider client={queryClient}>
           {children}
         </QueryClientProvider>
       </MemoryRouter>
@@ -200,43 +201,47 @@ describe("LlmSettingsScreen", () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each([
-    [false, true],
-    [true, false],
-  ])("read member %s: Extra Headers shown %s", async (isReader, shown) => {
-    readMember.value = isReader;
-    const schema = structuredClone(
-      MOCK_DEFAULT_USER_SETTINGS.agent_settings_schema!,
-    );
-    const llmSection = schema.sections.find(
-      (section) => section.key === "llm",
-    )!;
-    const temperatureField = llmSection.fields.find(
-      (field) => field.key === "llm.temperature",
-    )!;
-    llmSection.fields.push({
-      ...temperatureField,
-      key: "llm.extra_headers",
-      label: "Extra Headers",
-      value_type: "object",
-      default: null,
-    });
-    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
-      buildSettings({ agent_settings_schema: schema }),
-    );
+  it.each<[MemberSignIn, boolean, boolean]>([
+    ["reader", true, false],
+    ["writer", true, true],
+    ["reader", false, true],
+  ])(
+    "member %s on the host's backend %s: Extra Headers shown %s",
+    async (signIn, hostBackend, shown) => {
+      onMemberHost.value = hostBackend;
+      const schema = structuredClone(
+        MOCK_DEFAULT_USER_SETTINGS.agent_settings_schema!,
+      );
+      const llmSection = schema.sections.find(
+        (section) => section.key === "llm",
+      )!;
+      const temperatureField = llmSection.fields.find(
+        (field) => field.key === "llm.temperature",
+      )!;
+      llmSection.fields.push({
+        ...temperatureField,
+        key: "llm.extra_headers",
+        label: "Extra Headers",
+        value_type: "object",
+        default: null,
+      });
+      vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+        buildSettings({ agent_settings_schema: schema }),
+      );
 
-    renderLlmSettingsScreen();
+      renderLlmSettingsScreen({}, signIn);
 
-    await screen.findByTestId("llm-settings-screen");
-    fireEvent.click(screen.getByTestId("sdk-section-all-toggle"));
-    expect(
-      screen.getByTestId("sdk-settings-llm.temperature"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("sdk-settings-llm.extra_headers") !== null,
-    ).toBe(shown);
-    readMember.value = false;
-  });
+      await screen.findByTestId("llm-settings-screen");
+      fireEvent.click(screen.getByTestId("sdk-section-all-toggle"));
+      expect(
+        screen.getByTestId("sdk-settings-llm.temperature"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("sdk-settings-llm.extra_headers") !== null,
+      ).toBe(shown);
+      onMemberHost.value = false;
+    },
+  );
 
   it("shows the API key as set on the global settings page when a key exists", async () => {
     vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
