@@ -19,6 +19,7 @@ import { TranscriptExportModal } from "./transcript-export-modal";
 import { ProjectBadge } from "./project-badge";
 import { useTurnIntoProjectCommand } from "#/hooks/mutation/use-turn-into-project";
 import { useResolveProjectConversation } from "#/hooks/mutation/use-resolve-project-conversation";
+import { ResolveConversationButton } from "./resolve-conversation-button";
 
 export function ConversationName() {
   const { t } = useTranslation("openhands");
@@ -226,6 +227,10 @@ export function ConversationName() {
           </div>
         )}
 
+        {titleMode !== "edit" && resolveCommand && (
+          <ResolveConversationButton command={resolveCommand} />
+        )}
+
         {titleMode !== "edit" && (
           <div className="relative flex items-center shrink-0">
             <EllipsisButton
@@ -243,15 +248,6 @@ export function ConversationName() {
                     run: () => {
                       setContextMenuOpen(false);
                       turnIntoProject.run();
-                    },
-                  }
-                }
-                resolve={
-                  resolveCommand && {
-                    resolved: resolveCommand.resolved,
-                    run: () => {
-                      setContextMenuOpen(false);
-                      resolveCommand.run();
                     },
                   }
                 }

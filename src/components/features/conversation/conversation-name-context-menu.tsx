@@ -1,12 +1,5 @@
 import React from "react";
-import {
-  CircleCheck,
-  ExternalLink,
-  FolderKanban,
-  Gauge,
-  RotateCcw,
-  Share2,
-} from "lucide-react";
+import { ExternalLink, FolderKanban, Gauge, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
@@ -41,8 +34,6 @@ interface ConversationNameContextMenuProps {
   onRename?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   /** Turn into project (or Open project); set only while Projects is on. */
   turnIntoProject?: TurnIntoProjectCommand;
-  /** Resolve or Reopen; set only for a worker in a project. */
-  resolve?: { resolved: boolean; run: () => void };
   onDelete?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onStop?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onDisplayCost?: (event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -108,7 +99,6 @@ export function ConversationNameContextMenu({
   onClose,
   onRename,
   turnIntoProject,
-  resolve,
   onDelete,
   onStop,
   onDisplayCost,
@@ -225,31 +215,6 @@ export function ConversationNameContextMenu({
             text={t(I18nKey.BUTTON$RENAME)}
           />
         </ContextMenuListItem>
-      )}
-
-      {resolve && (
-        <>
-          <Divider testId="separator-resolve" inset="menu" />
-          <ContextMenuListItem
-            testId="resolve-conversation-button"
-            onClick={resolve.run}
-          >
-            <ConversationNameContextMenuIconText
-              icon={
-                resolve.resolved ? (
-                  <RotateCcw className="h-4 w-4" aria-hidden />
-                ) : (
-                  <CircleCheck className="h-4 w-4" aria-hidden />
-                )
-              }
-              text={t(
-                resolve.resolved
-                  ? I18nKey.PROJECTS$REOPEN
-                  : I18nKey.PROJECTS$RESOLVE,
-              )}
-            />
-          </ContextMenuListItem>
-        </>
       )}
 
       {turnIntoProject && (

@@ -118,6 +118,19 @@ describe("useResolveProjectConversation", () => {
     expect(result.current).toBeUndefined();
   });
 
+  it("goes away when Projects is turned off after the project loaded", async () => {
+    const { result, rerender } = renderCommand({
+      id: WORKER_ID,
+      tags: { project: PROJECT_ID },
+    });
+    await waitFor(() => expect(result.current).toBeDefined());
+
+    projectsFlag.enabled = false;
+    rerender();
+
+    expect(result.current).toBeUndefined();
+  });
+
   it.each([
     ["outside a project", { id: WORKER_ID, tags: {} }, true],
     [

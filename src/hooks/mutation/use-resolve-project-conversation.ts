@@ -6,7 +6,11 @@ import ProjectsService, {
 } from "#/api/projects-service/projects-service.api";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { useActiveBackend } from "#/contexts/active-backend-context";
-import { projectsQueryRoot, useProject } from "#/hooks/query/use-projects";
+import {
+  projectsQueryRoot,
+  useProject,
+  useProjectsEnabled,
+} from "#/hooks/query/use-projects";
 import { I18nKey } from "#/i18n/declaration";
 import { getConversationResolution } from "#/utils/conversation-tag-flags";
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
@@ -27,6 +31,7 @@ export const conversationDetailFilter = (id: string) => {
 export interface ResolveConversationCommand {
   /** Whether the conversation is resolved now, so the command reopens it. */
   resolved: boolean;
+  isPending: boolean;
   run: () => void;
 }
 
@@ -42,8 +47,8 @@ export function useResolveProjectConversation(
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
   const { backend } = useActiveBackend();
+  const projectsEnabled = useProjectsEnabled();
   const projectId = conversation?.tags?.project;
-  // Disabled while Projects is off, so `project` is undefined then.
   const { data: project } = useProject(projectId);
   const resolved = getConversationResolution(conversation?.tags) !== null;
 
@@ -61,7 +66,10 @@ export function useResolveProjectConversation(
       displayApiErrorToast(error, t(I18nKey.PROJECTS$UPDATE_FAILED)),
   });
 
-  if (!conversation || !projectId || !project) return undefined;
+  // Turning Projects off disables the query but keeps its cached project.
+  if (!projectsEnabled || !conversation || !projectId || !project) {
+    return undefined;
+  }
   if (isArchivedProject(project)) return undefined;
   const coordinatorId = project.coordinator_conversation_id;
   if (
@@ -72,6 +80,7 @@ export function useResolveProjectConversation(
   }
   return {
     resolved,
+    isPending: mutation.isPending,
     run: () => mutation.mutate({ id: conversation.id, pid: projectId }),
   };
 }
