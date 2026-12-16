@@ -21,6 +21,7 @@ import {
   useProjectsEnabled,
 } from "#/hooks/query/use-projects";
 import { useNavigation } from "#/context/navigation-context";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import {
   conversationStateLabel,
   needsUser,
@@ -64,6 +65,8 @@ export default function ProjectPage() {
   const { t } = useTranslation("openhands");
   const { projectId } = useParams();
   const enabled = useProjectsEnabled();
+  // A read member (Guest included) sees the board but cannot change it.
+  const isReadMember = useIsReadMember();
   const { data: project, error, isFetching, refetch } = useProject(projectId);
   const {
     data: board,
@@ -205,7 +208,7 @@ export default function ProjectPage() {
             <ProjectBoard
               projectId={projectId}
               conversations={conversations}
-              readOnly={isArchivedProject(project)}
+              readOnly={isArchivedProject(project) || isReadMember}
             />
           ) : !boardError ? (
             <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>

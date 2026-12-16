@@ -19,12 +19,20 @@ import { I18nKey } from "#/i18n/declaration";
 import * as toastHandlers from "#/utils/custom-toast-handlers";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 import type { MessageEvent } from "#/types/agent-server/core";
+import type { MemberSignIn } from "#/api/member-sign-in";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 
 const projectsFlag = vi.hoisted(() => ({ enabled: true }));
 
 vi.mock("#/hooks/query/use-projects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("#/hooks/query/use-projects")>()),
   useProjectsEnabled: () => projectsFlag.enabled,
+}));
+
+const onMemberHost = vi.hoisted(() => ({ value: false }));
+vi.mock("#/api/member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/api/member-sign-in")>()),
+  isMemberHostBackend: () => onMemberHost.value,
 }));
 
 const CONVERSATION_ID = "test-conversation-id";
@@ -51,10 +59,12 @@ const localBackendId = (makeDefaultLocalBackend() ?? NO_BACKEND).id;
 function renderBanner(
   tags: Record<string, string>,
   backendId = localBackendId,
+  signIn?: MemberSignIn,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
+  if (signIn) queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, signIn);
   // Only a project's members can be resolved; tests opt out with project: "".
   const withProject = { project: "abc", ...tags };
   if (!withProject.project)
@@ -107,6 +117,17 @@ describe("ResolvedConversationBanner", () => {
     localStorage.clear();
     __resetActiveStoreForTests();
     projectsFlag.enabled = true;
+    onMemberHost.value = false;
+  });
+
+  it("shows a read member (Guest included) that it is resolved, without Reopen", () => {
+    onMemberHost.value = true;
+    renderBanner({ resolved: "user" }, localBackendId, "reader");
+
+    expect(
+      screen.getByTestId("resolved-conversation-banner"),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("resolved-conversation-reopen")).toBeNull();
   });
 
   it("stays hidden while Projects is off", () => {
