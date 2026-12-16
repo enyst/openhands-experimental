@@ -1,0 +1,634 @@
+# Guest backend pointed at a capture server (http://localhost:18990), 33 requests
+# grep -ciE 'authorization|cookie|session|x-oh|token' -> 0
+OPTIONS /api/llm/models/verified
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/llm/models/verified
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/llm/models
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/llm/models
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/profiles
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/agent-profiles
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/agent-profiles
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/profiles
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/automation/sdk-version
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: x-openhands-client,x-openhands-client-version
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/automation/sdk-version
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Accept: application/json, text/plain, */*
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  X-OpenHands-Client: agent_canvas
+  X-OpenHands-Client-Version: 1.50.0
+  sec-ch-ua-mobile: ?0
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/meta-profiles
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/meta-profiles
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/automation/health
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: x-openhands-client,x-openhands-client-version
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/automation/health
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Accept: application/json, text/plain, */*
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  X-OpenHands-Client: agent_canvas
+  X-OpenHands-Client-Version: 1.50.0
+  sec-ch-ua-mobile: ?0
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/settings/agent-schema
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings/agent-schema
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+OPTIONS /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  Accept: */*
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: content-type
+  Origin: http://127.0.0.1:18800
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /api/settings
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
+GET /server_info
+  Host: localhost:18990
+  Connection: keep-alive
+  sec-ch-ua-platform: "Linux"
+  User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+  sec-ch-ua: "Not.A/Brand";v="24", "Chromium";v="158"
+  Content-Type: application/json
+  sec-ch-ua-mobile: ?0
+  Accept: */*
+  Origin: http://127.0.0.1:18800
+  Sec-Fetch-Site: cross-site
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Dest: empty
+  Referer: http://127.0.0.1:18800/
+  Accept-Encoding: gzip, deflate, br, zstd
+  Accept-Language: en-US,en;q=0.9
