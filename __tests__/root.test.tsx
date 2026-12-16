@@ -47,6 +47,14 @@ const rootMocks = vi.hoisted(() => ({
   getSettingsFailuresRemaining: 0,
 }));
 
+const llmConfigured = vi.hoisted(() => ({
+  value: { isConfigured: false, isLoading: false },
+}));
+
+vi.mock("#/hooks/use-llm-configured", () => ({
+  useLlmConfigured: () => llmConfigured.value,
+}));
+
 vi.mock("#/api/settings-service/settings-service.api", () => ({
   default: {
     getSettings: vi.fn(async () => {
@@ -252,6 +260,7 @@ describe("App root agent-server availability guard", () => {
       isSuccess: true,
     };
     rootMocks.showTelemetryBanner = false;
+    llmConfigured.value = { isConfigured: false, isLoading: false };
     rootMocks.getSettingsBehavior = "resolve";
     rootMocks.getSettingsFailuresRemaining = 0;
 
@@ -932,6 +941,49 @@ describe("App root agent-server availability guard", () => {
     expect(screen.queryByTestId("app-outlet")).not.toBeInTheDocument();
   });
 
+  it("opens a saved keyless local backend without the public-mode flag or member sign-in", async () => {
+    // A standalone page (no flag, no baked key, no member sign-in on this
+    // host) with a saved backend that takes no key goes straight in after a
+    // reload, as it did before keyless pages counted as public mode.
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+    delete (window as unknown as Record<string, unknown>)
+      .__AGENT_CANVAS_SESSION_API_KEY__;
+    window.localStorage.clear();
+    window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
+    window.localStorage.setItem(
+      "openhands-backends",
+      JSON.stringify([
+        {
+          id: "plain-local",
+          name: "Local server",
+          host: "http://127.0.0.1:8000",
+          apiKey: "",
+          kind: "local",
+        },
+      ]),
+    );
+    window.localStorage.setItem(
+      "openhands-active-backend",
+      JSON.stringify({ backendId: "plain-local", orgId: null }),
+    );
+    __resetActiveStoreForTests();
+    server.use(
+      http.get("*/auth/me", () => new HttpResponse(null, { status: 404 })),
+      http.get("*/server_info", () =>
+        HttpResponse.json({ uptime: 0, idle_time: 0, version: "1.63.1" }),
+      ),
+    );
+
+    await renderApp(["/"]);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByTestId("api-key-entry-screen"),
+    ).not.toBeInTheDocument();
+  });
+
   describe("member sign-in (Canvas host with members on)", () => {
     function publicModeWithoutKey() {
       vi.stubEnv("VITE_AUTH_REQUIRED", "true");
@@ -1182,6 +1234,88 @@ describe("App root agent-server availability guard", () => {
       expect(
         screen.queryByTestId("member-refused-screen"),
       ).not.toBeInTheDocument();
+    });
+
+    it("gives Guest the reader view on a host whose pages carry no public-mode flag", async () => {
+      // The Linode serves the plain build: no VITE_AUTH_REQUIRED, no
+      // --auth-required. The page must still ask the host who is in.
+      publicModeWithoutKey();
+      vi.stubEnv("VITE_AUTH_REQUIRED", "");
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: {
+              id: "guest",
+              display_name: "Guest",
+              role: "read",
+              is_guest: true,
+            },
+          }),
+        ),
+      );
+
+      await renderApp(["/"]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
+      });
+      expect(
+        screen.queryByTestId("first-run-onboarding-screen"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("skips onboarding for a write member once a member set up an agent", async () => {
+      publicModeWithoutKey();
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      llmConfigured.value = { isConfigured: true, isLoading: false };
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: { id: "m1", display_name: "Rosa", role: "write" },
+          }),
+        ),
+      );
+
+      await renderApp(["/"]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
+      });
+      expect(
+        window.localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY),
+      ).not.toBeNull();
+    });
+
+    it("lets the first writer finish onboarding after their own setup makes the server ready", async () => {
+      publicModeWithoutKey();
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: { id: "m1", display_name: "Rosa", role: "write" },
+          }),
+        ),
+      );
+
+      const { rerender } = await renderApp(["/"]);
+      await waitFor(() => {
+        expect(
+          screen.getByTestId("first-run-onboarding-screen"),
+        ).toBeInTheDocument();
+      });
+
+      // The wizard's LLM step saved a key: the server is ready now.
+      llmConfigured.value = { isConfigured: true, isLoading: false };
+      rerender(<RouterStub initialEntries={["/"]} />);
+      await act(() => vi.dynamicImportSettled());
+
+      expect(
+        screen.getByTestId("first-run-onboarding-screen"),
+      ).toBeInTheDocument();
+      expect(
+        window.localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY),
+      ).toBeNull();
     });
 
     it("keeps the API key screen on a host without member sign-in", async () => {

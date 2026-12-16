@@ -26,6 +26,7 @@ import {
   getLockedCloudAuthMode,
   getLockedCloudHost,
   isAuthRequiredAndMissing,
+  isPublicModeFlagSet,
   isSameCloudHost,
 } from "#/api/agent-server-config";
 import {
@@ -62,6 +63,7 @@ import { AgentServerUIRoot } from "#/components/providers";
 import { TelemetryConsentBanner } from "#/components/features/analytics/telemetry-consent-banner";
 import { buildAgentCanvasPath } from "#/utils/base-path";
 import { useOnboardingCompletion } from "#/components/features/onboarding/use-onboarding-completion";
+import { useLlmConfigured } from "#/hooks/use-llm-configured";
 import {
   NavigationProvider,
   useCurrentPathGetter,
@@ -268,9 +270,11 @@ function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
 
 function LocalFirstRunOnboardingSequence({
   backend,
+  onMemberHost,
   onClose,
 }: {
   backend: Backend;
+  onMemberHost: boolean;
   onClose: () => void;
 }) {
   const settings = useSettings();
@@ -286,6 +290,23 @@ function LocalFirstRunOnboardingSequence({
     setHasAnsweredTelemetry(false);
   }, [backend.id]);
 
+  // Members share one server: once one member set up an agent that can run,
+  // setup is done for every member, so only the very first setup shows
+  // onboarding. Decided once, on entry: a writer who starts the wizard
+  // finishes it, even after its own LLM step makes the server ready.
+  const llm = useLlmConfigured();
+  const [setUpByAMember, setSetUpByAMember] = React.useState<boolean | null>(
+    onMemberHost ? null : false,
+  );
+  React.useEffect(() => {
+    if (setUpByAMember === null && !llm.isLoading) {
+      setSetUpByAMember(llm.isConfigured);
+    }
+  }, [setUpByAMember, llm.isLoading, llm.isConfigured]);
+  React.useEffect(() => {
+    if (setUpByAMember) onClose();
+  }, [setUpByAMember, onClose]);
+
   // An unreachable backend outranks every settings-derived signal. During an
   // outage SettingsService.getSettings() resolves DEFAULT_SETTINGS instead of
   // rejecting, so `settings.isSuccess` (and a null stored consent) does not
@@ -297,6 +318,8 @@ function LocalFirstRunOnboardingSequence({
   if (backendUnreachable) {
     return <FirstRunOnboardingScreen onClose={onClose} />;
   }
+
+  if (setUpByAMember !== false) return <AgentServerBootstrapLoading />;
 
   const needsTelemetryChoice =
     settings.isSuccess &&
@@ -325,9 +348,11 @@ function LocalFirstRunOnboardingSequence({
 
 function FirstRunOnboardingSequence({
   backend,
+  onMemberHost,
   onClose,
 }: {
   backend: Backend;
+  onMemberHost: boolean;
   onClose: () => void;
 }) {
   if (
@@ -339,7 +364,11 @@ function FirstRunOnboardingSequence({
   }
 
   return (
-    <LocalFirstRunOnboardingSequence backend={backend} onClose={onClose} />
+    <LocalFirstRunOnboardingSequence
+      backend={backend}
+      onMemberHost={onMemberHost}
+      onClose={onClose}
+    />
   );
 }
 
@@ -386,8 +415,12 @@ export default function App() {
   // be mistaken for an unkeyed local backend: the same-origin `/mars/sessions/*`
   // proxy is authenticated by the bridge cookie, not by a per-backend key.
   const isActiveMarsSession = Boolean(active.backend.marsSessionId);
+  // The key screen is for flagged public mode only: a keyless page on a host
+  // without member sign-in and without the flag (a saved backend that takes
+  // no key) goes straight in.
   const keyMissing =
     bakedKeyMissing &&
+    isPublicModeFlagSet() &&
     !hasRegisteredKey &&
     !isActiveCloudBackend &&
     !isActiveMarsSession;
@@ -396,8 +429,12 @@ export default function App() {
   // short-lived token on every request it forwards to the agent-server, so
   // the key screen is only for hosts without member sign-in. Asked even when
   // a key was saved before members were turned on: a member's page drops it.
+  // A page locked to a Cloud host signs in there, not here.
   const memberSignInApplies =
-    bakedKeyMissing && !isActiveCloudBackend && !isActiveMarsSession;
+    bakedKeyMissing &&
+    getLockedCloudHost() === null &&
+    !isActiveCloudBackend &&
+    !isActiveMarsSession;
   const memberSignIn = useMemberSignIn(memberSignInApplies);
   const waitingForMemberSignIn =
     memberSignInApplies && memberSignIn.isPending && !memberSignIn.isError;
@@ -565,6 +602,7 @@ export default function App() {
     return (
       <FirstRunOnboardingSequence
         backend={active.backend}
+        onMemberHost={onMemberHostBackend}
         onClose={markCompleted}
       />
     );
