@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -16,11 +15,8 @@ const DEFAULT_PROXY_BASE_URL = "https://llm-proxy.app.all-hands.dev";
 const DEFAULT_PROXY_MODEL = "openhands/claude-haiku-4-5-20251001";
 const DEFAULT_OPENAI_MODEL = "openai/gpt-5.4-mini";
 const DEFAULT_ANTHROPIC_MODEL = "anthropic/claude-haiku-4-5-20251001";
-const DEFAULT_BACKEND_URL = "http://127.0.0.1:18100";
 const DEFAULT_FRONTEND_PORT = "3101";
 const PLAYWRIGHT_CONFIG = "playwright.live.config.ts";
-
-let generatedSessionApiKey = false;
 
 function hasValue(name) {
   return Boolean(process.env[name]?.trim());
@@ -98,14 +94,6 @@ function redactUrlForLog(value) {
   }
 }
 
-function ensureSessionApiKey() {
-  if (hasValue("LIVE_E2E_SESSION_API_KEY")) {
-    return;
-  }
-  process.env.LIVE_E2E_SESSION_API_KEY = randomBytes(32).toString("hex");
-  generatedSessionApiKey = true;
-}
-
 function printUsage() {
   console.log(`
 Run the live Agent Server end-to-end test locally.
@@ -126,8 +114,6 @@ Required:
 Optional:
   - LIVE_E2E_LLM_BASE_URL
   - LIVE_E2E_LLM_MODEL
-  - LIVE_E2E_SESSION_API_KEY (generated per run when unset)
-  - LIVE_E2E_BACKEND_URL
   - LIVE_E2E_FRONTEND_PORT
 
 The npm script loads .env automatically through Node's --env-file-if-exists flag.
@@ -141,22 +127,6 @@ function printConfiguration(apiKeySource) {
   console.log(`- LIVE_E2E_LLM_BASE_URL: ${redactUrlForLog(llmBaseUrl)}`);
   console.log(`- LIVE_E2E_LLM_MODEL: ${resolvedLLMModel(apiKeySource)}`);
   console.log(
-    `- LIVE_E2E_SESSION_API_KEY: ${
-      hasValue("LIVE_E2E_SESSION_API_KEY")
-        ? generatedSessionApiKey
-          ? "(generated for this run)"
-          : "(configured)"
-        : "(missing)"
-    }`,
-  );
-  console.log(
-    `- LIVE_E2E_BACKEND_URL: ${
-      hasValue("LIVE_E2E_BACKEND_URL")
-        ? redactUrlForLog(process.env.LIVE_E2E_BACKEND_URL.trim())
-        : `(default: ${DEFAULT_BACKEND_URL})`
-    }`,
-  );
-  console.log(
     `- LIVE_E2E_FRONTEND_PORT: ${
       hasValue("LIVE_E2E_FRONTEND_PORT")
         ? redactUrlForLog(process.env.LIVE_E2E_FRONTEND_PORT.trim())
@@ -166,7 +136,6 @@ function printConfiguration(apiKeySource) {
 }
 
 function validateEnvironment() {
-  ensureSessionApiKey();
   const apiKeySource = firstConfiguredEnvVar(REQUIRED_LLM_API_KEY_ENV_VARS);
   const errors = [];
 
@@ -189,7 +158,7 @@ function validateEnvironment() {
   if (!commandExists("uvx")) {
     errors.push(
       [
-        "Missing `uvx`, which `npm run dev:minimal` uses to start the real Agent Server.",
+        "Missing `uvx`, which `npm run dev` uses to start the real Agent Server.",
         "Install uv with: `curl -LsSf https://astral.sh/uv/install.sh | sh`.",
       ].join(" "),
     );

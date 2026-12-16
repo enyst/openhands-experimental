@@ -1,6 +1,7 @@
 import { test, type APIRequestContext } from "@playwright/test";
 
 import {
+  agentHeaders,
   BACKEND_URL,
   clickButtonByTestId,
   configureLiveAgentServer,
@@ -18,8 +19,7 @@ import {
   guardAgainstPostHogRequests,
   hasLiveLLMConfig,
   missingLiveLLMConfigMessage,
-  routeBackendSessionApiKey,
-  sessionApiKey,
+  signInBrowser,
   waitForAgentReply,
   waitForCriticResultDisplay,
   waitForCriticResultEvent,
@@ -38,9 +38,7 @@ test.describe("live Agent Server terminal conversation", () => {
     const response = await request.delete(
       `${BACKEND_URL}/api/conversations/${encodeURIComponent(conversationId)}`,
       {
-        headers: {
-          "X-Session-API-Key": sessionApiKey,
-        },
+        headers: agentHeaders(),
       },
     );
     if (response.ok() || response.status() === 404) {
@@ -99,7 +97,7 @@ test.describe("live Agent Server terminal conversation", () => {
     await configureLiveAgentServer(request);
     const conversationId = await createLiveConversation(request);
     createdConversationIds.add(conversationId);
-    await routeBackendSessionApiKey(page);
+    await signInBrowser(page);
     const postHogGuard = await guardAgainstPostHogRequests(page);
 
     await page.goto(`/conversations/${conversationId}`, {
@@ -151,7 +149,7 @@ test.describe("live Agent Server terminal conversation", () => {
       enableCritic: true,
     });
     createdConversationIds.add(conversationId);
-    await routeBackendSessionApiKey(page);
+    await signInBrowser(page);
     const postHogGuard = await guardAgainstPostHogRequests(page);
 
     await page.goto(`/conversations/${conversationId}`, {

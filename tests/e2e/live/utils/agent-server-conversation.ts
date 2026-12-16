@@ -5,10 +5,12 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { openMemberStore } from "../../../../auth/store.mjs";
 import { CANVAS_UI_CLIENT_TOOL } from "../../../../src/api/canvas-ui-client-tool";
 
+// Every call goes through the front, as a browser's or an agent's would.
 export const BACKEND_URL =
-  process.env.LIVE_E2E_BACKEND_URL ?? "http://127.0.0.1:18100";
+  process.env.LIVE_E2E_FRONTEND_URL ?? "http://127.0.0.1:3101";
 export const EXPECTED_BASH_OUTPUT_TOKEN = "LIVE_AGENT_CANVAS_E2E_BASH_OK";
 export const EXPECTED_BASH_COMMAND = `printf '${EXPECTED_BASH_OUTPUT_TOKEN}\\n'`;
 export const EXPECTED_REPLY_TOKEN = "LIVE_AGENT_CANVAS_E2E_OK";
@@ -48,16 +50,25 @@ const DEFAULT_AGENT_TOOLS = [
   { name: "file_editor", params: {} },
   { name: "task_tracker", params: {} },
 ];
-export const sessionApiKey = firstNonEmpty(
-  process.env.LIVE_E2E_SESSION_API_KEY,
-  process.env.LOCAL_BACKEND_API_KEY,
-);
+// People sign in, agents use keys: the suite is an agent with a write key,
+// made in the launcher's members database once the stack is up.
+let agentKey: string | undefined;
 
-if (!sessionApiKey) {
-  throw new Error("LIVE_E2E_SESSION_API_KEY must be set for live E2E.");
+export function agentHeaders() {
+  if (!agentKey) {
+    const dir = process.env.LIVE_E2E_STATE_DIR;
+    if (!dir) throw new Error("LIVE_E2E_STATE_DIR must be set for live E2E.");
+    const store = openMemberStore({ dir });
+    try {
+      agentKey = store.createAgent({ name: "live-e2e", role: "write" }).secret;
+    } finally {
+      store.close();
+    }
+  }
+  return { Authorization: `Bearer ${agentKey}` };
 }
 
-const LIVE_LLM_PROFILE_NAME = `live-e2e-${sessionApiKey.slice(0, 8)}`;
+const LIVE_LLM_PROFILE_NAME = `live-e2e-${randomUUID().slice(0, 8)}`;
 export const hasLiveLLMConfig = Boolean(llmApiKey);
 export const missingLiveLLMConfigMessage =
   "Set LIVE_E2E_LLM_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, or LLM_API_KEY to run live E2E.";
@@ -66,23 +77,19 @@ interface ConfigureLiveAgentServerOptions {
   enableCritic?: boolean;
 }
 
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-export async function routeBackendSessionApiKey(page: Page) {
-  const backendOrigin = new URL(BACKEND_URL).origin;
-  await page.route(
-    new RegExp(`^${escapeRegExp(backendOrigin)}(?:/|$)`),
-    async (route) => {
-      await route.continue({
-        headers: {
-          ...route.request().headers(),
-          "X-Session-API-Key": sessionApiKey,
-        },
-      });
+/** Give the browser a session of the suite's agent; no page carries the key. */
+export async function signInBrowser(page: Page) {
+  const response = await page.request.post(`${BACKEND_URL}/auth/key-session`, {
+    headers: {
+      ...agentHeaders(),
+      "X-OH-Auth": "1",
+      Origin: new URL(BACKEND_URL).origin,
     },
-  );
+  });
+  expect(
+    response.status(),
+    "POST /auth/key-session should sign the browser in",
+  ).toBe(204);
 }
 
 export function getLiveArtifactMask(page: Page): Locator[] {
@@ -93,7 +100,7 @@ export function getLiveArtifactMask(page: Page): Locator[] {
     page.locator('[data-testid*="token" i]'),
     page.locator('[data-testid*="api-key" i]'),
     page.getByText(
-      /(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|LIVE_E2E_LLM_API_KEY|LLM_API_KEY|LOCAL_BACKEND_API_KEY|SESSION_API_KEY|X-Session-API-Key)\s*[:=]\s*\S+/i,
+      /(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|LIVE_E2E_LLM_API_KEY|LLM_API_KEY|Authorization)\s*[:=]\s*\S+/i,
     ),
     page.getByText(
       /(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|(?:api[_ -]?key|secret|password|token)\s*[:=]\s*\S+)/i,
@@ -112,9 +119,7 @@ export async function configureLiveAgentServer(
   await ensureLiveLlmProfile(request);
 
   const settingsResponse = await request.patch(`${BACKEND_URL}/api/settings`, {
-    headers: {
-      "X-Session-API-Key": sessionApiKey,
-    },
+    headers: agentHeaders(),
     data: {
       agent_settings_diff: {
         llm: buildLiveLlmSettings(),
@@ -140,9 +145,7 @@ export async function configureLiveAgentServer(
 
 async function ensureLiveLlmProfile(request: APIRequestContext) {
   const profileUrl = `${BACKEND_URL}/api/profiles/${encodeURIComponent(LIVE_LLM_PROFILE_NAME)}`;
-  const headers = {
-    "X-Session-API-Key": sessionApiKey,
-  };
+  const headers = agentHeaders();
 
   await deleteLiveLlmProfile(request);
 
@@ -174,9 +177,7 @@ export async function deleteLiveLlmProfile(request: APIRequestContext) {
   await request.delete(
     `${BACKEND_URL}/api/profiles/${encodeURIComponent(LIVE_LLM_PROFILE_NAME)}`,
     {
-      headers: {
-        "X-Session-API-Key": sessionApiKey,
-      },
+      headers: agentHeaders(),
     },
   );
 }
@@ -224,9 +225,7 @@ export async function createLiveConversation(
 
   const conversationId = randomUUID();
   const response = await request.post(`${BACKEND_URL}/api/conversations`, {
-    headers: {
-      "X-Session-API-Key": sessionApiKey,
-    },
+    headers: agentHeaders(),
     data: {
       conversation_id: conversationId,
       workspace: {
@@ -622,9 +621,7 @@ export async function waitForSuccessfulBashObservation(
         const response = await request.get(
           `${BACKEND_URL}/api/conversations/${encodeURIComponent(conversationId)}/events/search`,
           {
-            headers: {
-              "X-Session-API-Key": sessionApiKey,
-            },
+            headers: agentHeaders(),
             params: {
               limit: "100",
               sort_order: "TIMESTAMP_DESC",
@@ -654,9 +651,7 @@ export async function waitForCriticResultEvent(
         const response = await request.get(
           `${BACKEND_URL}/api/conversations/${encodeURIComponent(conversationId)}/events/search`,
           {
-            headers: {
-              "X-Session-API-Key": sessionApiKey,
-            },
+            headers: agentHeaders(),
             params: {
               limit: "100",
               sort_order: "TIMESTAMP_DESC",

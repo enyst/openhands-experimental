@@ -1,21 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
-import { randomBytes } from "node:crypto";
+import { resolve } from "node:path";
 
-const configuredLiveE2ESessionApiKey =
-  process.env.LIVE_E2E_SESSION_API_KEY?.trim();
-const liveE2ESessionApiKey =
-  configuredLiveE2ESessionApiKey || randomBytes(32).toString("hex");
-process.env.LIVE_E2E_SESSION_API_KEY = liveE2ESessionApiKey;
 const liveE2EFrontendPort = process.env.LIVE_E2E_FRONTEND_PORT ?? "3101";
-const liveE2EBackendURL =
-  process.env.LIVE_E2E_BACKEND_URL ?? "http://127.0.0.1:18100";
-let liveE2EBackendPort: string;
-try {
-  liveE2EBackendPort = new URL(liveE2EBackendURL).port || "18100";
-} catch {
-  throw new Error("Invalid LIVE_E2E_BACKEND_URL. Expected an absolute URL.");
-}
-const liveE2EFrontendURL = `http://localhost:${liveE2EFrontendPort}/`;
+// Away from a normal dev stack (8000 / 18000), so a run never reuses one.
+const liveE2EBackendPort = "18100";
+// The launcher keeps its members database here; the suite makes its agent
+// key in it (tests/e2e/live/utils).
+const liveE2EStateDir = resolve(".tmp/live-e2e-state");
+process.env.LIVE_E2E_STATE_DIR = liveE2EStateDir;
+// The front's own origin on loopback, which its Origin check expects.
+const liveE2EFrontendURL = `http://127.0.0.1:${liveE2EFrontendPort}/`;
+process.env.LIVE_E2E_FRONTEND_URL = liveE2EFrontendURL.slice(0, -1);
 const liveE2EVideoMode =
   process.env.LIVE_E2E_RECORD_VIDEO === "on" ? "on" : "retain-on-failure";
 // tmux binds <TMUX_TMPDIR>/tmux-<uid>/openhands-<32 hex>. Under this
@@ -63,22 +58,20 @@ export default defineConfig({
     command:
       "node -e \"const fs=require('node:fs'); for (const p of ['.tmp/live-e2e-state','node_modules/.vite']) fs.rmSync(p,{recursive:true,force:true});\" && " +
       [
-        "OH_CANVAS_SAFE_STATE_DIR=.tmp/live-e2e-state",
+        envAssignment("OH_CANVAS_SAFE_STATE_DIR", liveE2EStateDir),
         envAssignment("TMUX_TMPDIR", liveE2ETmuxTmpDir),
-        envAssignment("LOCAL_BACKEND_API_KEY", liveE2ESessionApiKey),
         envAssignment("OH_CANVAS_SAFE_BACKEND_PORT", liveE2EBackendPort),
         "VITE_DO_NOT_TRACK=1",
         "VITE_ENABLE_BROWSER_TOOLS=false",
-        envAssignment("VITE_FRONTEND_PORT", liveE2EFrontendPort),
-        "npm run dev:minimal",
+        `npm run dev -- --port ${liveE2EFrontendPort}`,
       ].join(" "),
     url: liveE2EFrontendURL,
     timeout: 120_000,
     reuseExistingServer: false,
     // Playwright's default teardown SIGKILLs the shell's process group, but
-    // dev-safe.mjs spawns the Agent Server detached, so it survives holding
+    // the launcher spawns the Agent Server detached, so it survives holding
     // the webServer's stdout and Playwright waits on it until the CI job
-    // times out. SIGTERM lets dev-safe.mjs stop its services first.
+    // times out. SIGTERM lets the launcher stop its services first.
     gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
   },
 });
