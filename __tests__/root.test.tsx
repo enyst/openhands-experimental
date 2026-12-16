@@ -941,6 +941,49 @@ describe("App root agent-server availability guard", () => {
     expect(screen.queryByTestId("app-outlet")).not.toBeInTheDocument();
   });
 
+  it("opens a saved keyless local backend without the public-mode flag or member sign-in", async () => {
+    // A standalone page (no flag, no baked key, no member sign-in on this
+    // host) with a saved backend that takes no key goes straight in after a
+    // reload, as it did before keyless pages counted as public mode.
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+    delete (window as unknown as Record<string, unknown>)
+      .__AGENT_CANVAS_SESSION_API_KEY__;
+    window.localStorage.clear();
+    window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
+    window.localStorage.setItem(
+      "openhands-backends",
+      JSON.stringify([
+        {
+          id: "plain-local",
+          name: "Local server",
+          host: "http://127.0.0.1:8000",
+          apiKey: "",
+          kind: "local",
+        },
+      ]),
+    );
+    window.localStorage.setItem(
+      "openhands-active-backend",
+      JSON.stringify({ backendId: "plain-local", orgId: null }),
+    );
+    __resetActiveStoreForTests();
+    server.use(
+      http.get("*/auth/me", () => new HttpResponse(null, { status: 404 })),
+      http.get("*/server_info", () =>
+        HttpResponse.json({ uptime: 0, idle_time: 0, version: "1.63.1" }),
+      ),
+    );
+
+    await renderApp(["/"]);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByTestId("api-key-entry-screen"),
+    ).not.toBeInTheDocument();
+  });
+
   describe("member sign-in (Canvas host with members on)", () => {
     function publicModeWithoutKey() {
       vi.stubEnv("VITE_AUTH_REQUIRED", "true");

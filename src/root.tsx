@@ -26,6 +26,7 @@ import {
   getLockedCloudAuthMode,
   getLockedCloudHost,
   isAuthRequiredAndMissing,
+  isPublicModeFlagSet,
   isSameCloudHost,
 } from "#/api/agent-server-config";
 import {
@@ -414,8 +415,12 @@ export default function App() {
   // be mistaken for an unkeyed local backend: the same-origin `/mars/sessions/*`
   // proxy is authenticated by the bridge cookie, not by a per-backend key.
   const isActiveMarsSession = Boolean(active.backend.marsSessionId);
+  // The key screen is for flagged public mode only: a keyless page on a host
+  // without member sign-in and without the flag (a saved backend that takes
+  // no key) goes straight in.
   const keyMissing =
     bakedKeyMissing &&
+    isPublicModeFlagSet() &&
     !hasRegisteredKey &&
     !isActiveCloudBackend &&
     !isActiveMarsSession;
