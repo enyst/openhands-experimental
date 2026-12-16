@@ -53,6 +53,7 @@ import { useProjectView } from "#/hooks/query/use-conversation-project";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { useProjectsNavStore } from "#/stores/projects-nav-store";
+import { useProjectBackPath } from "#/hooks/use-project-back-path";
 import {
   SidebarProjectsNavItem,
   SidebarProjectsSection,
@@ -110,9 +111,7 @@ export function SidebarRailBody({
   const { t } = useTranslation("openhands");
   const projectsEnabled = useProjectsEnabled();
   const inProject = useProjectView() !== undefined;
-  const pathOutsideProject = useProjectsNavStore(
-    (state) => state.pathOutsideProject,
-  );
+  const backPath = useProjectBackPath();
   const rememberPathOutsideProject = useProjectsNavStore(
     (state) => state.rememberPathOutsideProject,
   );
@@ -247,7 +246,7 @@ export function SidebarRailBody({
           // A project has the sidebar to itself: the app's navigation gives
           // way to one row that leads back to where the user came from.
           <SidebarNavLink
-            to={pathOutsideProject}
+            to={backPath}
             end
             forceInactive
             label={t(I18nKey.PROJECTS$BACK)}

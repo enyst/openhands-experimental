@@ -28,7 +28,7 @@ import {
 import { formControlButtonClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
 import { asideFreeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
-import { useProjectsNavStore } from "#/stores/projects-nav-store";
+import { useProjectBackPath } from "#/hooks/use-project-back-path";
 import { BrandButton } from "#/components/features/settings/brand-button";
 
 function ProjectLoadError({
@@ -72,9 +72,7 @@ export default function ProjectPage() {
     refetch: refetchBoard,
   } = useProjectConversations(projectId);
   const { navigate } = useNavigation();
-  const pathOutsideProject = useProjectsNavStore(
-    (state) => state.pathOutsideProject,
-  );
+  const backPath = useProjectBackPath();
   const [isEditing, setIsEditing] = React.useState(false);
 
   const coordinator = board?.coordinator ?? null;
@@ -219,9 +217,7 @@ export default function ProjectPage() {
             project={project}
             onClose={() => setIsEditing(false)}
             onEnded={(ending) =>
-              ending === "delete"
-                ? navigate(pathOutsideProject)
-                : setIsEditing(false)
+              ending === "delete" ? navigate(backPath) : setIsEditing(false)
             }
           />
         ) : null}
@@ -234,7 +230,7 @@ export default function ProjectPage() {
       <main className={asideFreeMainScrollClassName}>
         <div className="mx-auto flex w-full min-w-0 max-w-260 flex-col gap-6">
           <NavigationLink
-            to={pathOutsideProject}
+            to={backPath}
             end
             className="inline-flex w-fit items-center gap-1 text-sm text-muted hover:text-foreground"
           >
