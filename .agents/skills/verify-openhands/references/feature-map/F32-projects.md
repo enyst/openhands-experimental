@@ -196,14 +196,16 @@ Preconditions:
   it is the newest conversation). Then `control-openhands login --role read`
   and `browser goto /conversations/<CID>` (a page load, so no page outside the
   project is remembered): `browser count 'testid=read-only-member-banner'` is
-  `1` and `browser eval "document.querySelector('[data-testid=sidebar-projects-back]').getAttribute('href')"`
-  is `/conversations`. `browser click 'testid=sidebar-projects-back'`: `browser
-  eval location.pathname` is `/conversations` (not `/conversations/<CID>`
-  again), `testid=project-sidebar` count `0`, Home with the `Read access`
-  note. `browser goto /projects/<project id>`: the page's Back link
-  (`[data-testid=project-page] a` reading **All projects**) has `href`
-  `/conversations` too. `login --role write` and the same
-  page load: Back's `href` is `/` and a click stays on `/` (Home).
+  `1` and `browser attr 'testid=sidebar-projects-back' href` is
+  `/conversations`. `browser click 'testid=sidebar-projects-back'
+  --expect-url '/conversations$'`: `testid=project-sidebar` count `0`, Home
+  with the `Read access` note (not `/conversations/<CID>` again). `browser goto
+  /projects/<project id>`: `browser attr 'testid=project-page >>
+  role=link[name="Back"][exact]' href` is `/conversations` too. As the writer
+  with no Home pin (`login --role write`), `browser goto /conversations/<CID>`
+  again: `browser attr 'testid=sidebar-projects-back' href` is `/`, and
+  `browser click 'testid=sidebar-projects-back' --expect-url '/$'` stays on
+  Home (`browser eval location.pathname` is `/`).
 
 - **Project tab (`F32.project-tab`).** In a worker click
   `testid=right-panel-toggle`; `browser snapshot 'testid=tabs-pane-header'`
