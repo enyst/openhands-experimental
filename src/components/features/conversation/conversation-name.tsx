@@ -18,6 +18,8 @@ import { ConfirmStopModal } from "../conversation-panel/confirm-stop-modal";
 import { TranscriptExportModal } from "./transcript-export-modal";
 import { ProjectBadge } from "./project-badge";
 import { useTurnIntoProjectCommand } from "#/hooks/mutation/use-turn-into-project";
+import { useResolveProjectConversation } from "#/hooks/mutation/use-resolve-project-conversation";
+import { ResolveConversationButton } from "./resolve-conversation-button";
 
 export function ConversationName() {
   const { t } = useTranslation("openhands");
@@ -30,6 +32,7 @@ export function ConversationName() {
   );
   const { mutate: updateConversation } = useUpdateConversation();
   const turnIntoProject = useTurnIntoProjectCommand(conversation);
+  const resolveCommand = useResolveProjectConversation(conversation);
 
   const [titleMode, setTitleMode] = React.useState<"view" | "edit">("view");
   const [contextMenuOpen, setContextMenuOpen] = React.useState(false);
@@ -222,6 +225,10 @@ export function ConversationName() {
               pending={titlePending}
             />
           </div>
+        )}
+
+        {titleMode !== "edit" && resolveCommand && (
+          <ResolveConversationButton command={resolveCommand} />
         )}
 
         {titleMode !== "edit" && (

@@ -15,6 +15,9 @@ import { renderWithProviders } from "test-utils";
 import { ConversationName } from "#/components/features/conversation/conversation-name";
 import { ConversationNameContextMenu } from "#/components/features/conversation/conversation-name-context-menu";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import ProjectsService, {
+  type Project,
+} from "#/api/projects-service/projects-service.api";
 import type { Backend } from "#/api/backend-registry/types";
 import type { Conversation } from "#/api/open-hands.types";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
@@ -56,6 +59,16 @@ const {
     data: {},
   })),
   useActiveBackendMock: vi.fn(),
+}));
+
+const projectsFlag = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock("#/hooks/query/use-experimental-features", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("#/hooks/query/use-experimental-features")
+  >()),
+  useIsExperimentalFeatureEnabled: (key: string) =>
+    key === "projects" && projectsFlag.enabled,
 }));
 
 vi.mock("#/hooks/query/use-active-conversation", () => ({
@@ -779,5 +792,67 @@ describe("ConversationName public sharing", () => {
 
     expect(screen.getByText("Share Publicly")).toBeInTheDocument();
     expect(screen.queryByText("Share with Org users")).not.toBeInTheDocument();
+  });
+});
+
+describe("ConversationName Resolve beside the title", () => {
+  const worker = (tags: Record<string, string>) => ({
+    data: { id: "bbbb-2222", title: "Fix login", tags },
+  });
+  let setResolved: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    projectsFlag.enabled = true;
+    useActiveBackendMock.mockReturnValue({
+      backend: localBackend,
+      orgId: null,
+    });
+    vi.spyOn(ProjectsService, "getProject").mockResolvedValue({
+      id: "proj1",
+      name: "OpenHands Auth",
+      coordinator_conversation_id: "aaaa-1111",
+      archived_at: null,
+    } as unknown as Project);
+    setResolved = vi
+      .spyOn(ProjectsService, "setConversationResolved")
+      .mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    projectsFlag.enabled = false;
+    useActiveConversationMock.mockReset();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    [{ project: "proj1" }, "PROJECTS$RESOLVE", true],
+    [{ project: "proj1", resolved: "user" }, "PROJECTS$REOPEN", false],
+  ])(
+    "with tags %o shows %s with the menu closed and runs it",
+    async (tags, label, resolve) => {
+      useActiveConversationMock.mockReturnValue(
+        worker(tags) as unknown as ReturnType<typeof useActiveConversationMock>,
+      );
+      renderConversationNameWithRouter();
+
+      const button = await screen.findByTestId("resolve-conversation-button");
+      expect(button).toHaveTextContent(label);
+      expect(screen.queryByTestId("conversation-name-context-menu")).toBeNull();
+      await userEvent.click(button);
+
+      await waitFor(() =>
+        expect(setResolved).toHaveBeenCalledWith("proj1", "bbbb-2222", resolve),
+      );
+    },
+  );
+
+  it("is not in the header outside a project", async () => {
+    useActiveConversationMock.mockReturnValue(
+      worker({}) as unknown as ReturnType<typeof useActiveConversationMock>,
+    );
+    renderConversationNameWithRouter();
+
+    expect(await screen.findByTestId("conversation-name")).toBeInTheDocument();
+    expect(screen.queryByTestId("resolve-conversation-button")).toBeNull();
   });
 });

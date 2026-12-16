@@ -29,6 +29,7 @@ Source: `src/routes/project.tsx`, `src/routes/project-tab.tsx`, `src/hooks/query
 - `F32.badge`: a member conversation's header shows the project's name as a link to its project page.
 - `F32.memory`: the project page's **Memory · N** lists `MEMORY.md` and the topic files the project's conversations wrote (`update_project_memory`), with their age; clicking one shows its text below the list. With none it says `Nothing remembered yet. The project's conversations write here what later ones should know.`
 - `F32.sidebar`: on a project's page and in its conversations the sidebar shows **Back** (to the last page you were on outside the project, Home if none), `PROJECT` and the project's name (a link to the project page, plain text on the page itself), the Coordinator pinned on top, then the board's groups with each conversation's state, age and saved-file count (`1 file`). Resolved starts folded unless the open conversation is in it; the open conversation reads `You are here`. Outside a project the normal conversation list and the Projects section return. The phone drawer shows the same list.
+- `F32.reader-back`: a read member or Guest who opens a project conversation or page straight from a link (no page outside the project seen yet) and clicks **Back** leaves the project for Home at `/`, with the `Read access` note, as a writer does.
 - `F32.project-tab`: a member conversation's right panel has a **Project** tab first. **Files · N** groups the project's files into From agents and From you, each with its source and age; clicking one previews it in place, **Attach** adds it to the composer, and **Upload file** adds a file to the project (download and delete stay on the project page). **PRs** lists the pull requests the project's conversations opened, or `No pull requests yet. When a conversation in this project opens one, it shows here.` At phone width the tab is on the `/conversations/<id>/panel` page.
 - `F32.headers`: in the coordinator, the server's `[Update from …]`, `[Sent by …]`, `[Reply in …]`, `[Message from the user in …]` and `[Paused by the user: …]` header lines render as one compact line with a working mention; the user's own bracketed text is untouched.
 
@@ -185,6 +186,20 @@ Preconditions:
   coordinator's mention (`testid=project-message-header >> testid=conversation-mention`,
   a client-side navigation) leaves the Resolved group folded
   (`aria-expanded=false`) and no row reads `You are here` until a reload.
+
+- **Reader's Back (`F32.reader-back`).** Needs a project with its
+  coordinator. As the harness (`control-openhands login --role write`),
+  `projects` on and `control-openhands api POST /api/projects --write --data
+  '{"name":"Back test","coordinator":{"working_dir":"/tmp/backtest","title":"Coordinator"}}'`
+  (keep `coordinator_conversation_id` as `CID`, written with dashes in URLs).
+  Then `control-openhands login --role read` and `browser goto
+  /conversations/<CID>` (a page load, so no page outside the project is
+  remembered): `browser count 'testid=read-only-member-banner'` is `1` and
+  `browser attr 'testid=sidebar-projects-back' href` is `/`. `browser click
+  'testid=sidebar-projects-back' --expect-url '/$'`: `testid=project-sidebar`
+  count `0`, Home with the `Read access` note (not `/conversations/<CID>`
+  again). `browser goto /projects/<project id>`: `browser attr
+  'testid=project-page >> role=link[name="Back"][exact]' href` is `/` too.
 
 - **Project tab (`F32.project-tab`).** In a worker click
   `testid=right-panel-toggle`; `browser snapshot 'testid=tabs-pane-header'`
