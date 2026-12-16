@@ -73,6 +73,8 @@ export interface QueuedMessage {
   id: string;
   message: {
     role: "user";
+    thinking_blocks?: unknown[] | null;
+    tool_calls?: unknown[] | null;
     content: Array<{
       type: string;
       text?: string;

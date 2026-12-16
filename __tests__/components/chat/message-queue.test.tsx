@@ -266,6 +266,9 @@ describe("<QueuedMessages />", () => {
     const user = userEvent.setup();
     const text = "  review this\n\nFiles uploaded: /workspace/report.txt  ";
     const item = queued("q1", text);
+    // The server serializes empty thinking blocks even for ordinary user input.
+    item.message.thinking_blocks = [];
+    item.message.tool_calls = null;
     const urls = ["data:image/png;base64,AQID", "data:image/jpeg;base64,BAYI"];
     item.message.content.push({ type: "image", image_urls: urls });
     useQueuedMessagesStore.getState().setQueue(CONV, [item]);

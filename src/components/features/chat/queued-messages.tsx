@@ -34,11 +34,19 @@ const queuedText = (queued: QueuedMessage) =>
 // The composer sends a text block (including uploaded file paths), followed
 // by embedded images. Other clients may enqueue content it cannot round-trip.
 function composerDraft(queued: QueuedMessage) {
-  const { role, content, ...metadata } = queued.message;
+  const {
+    role,
+    content,
+    thinking_blocks: thinking,
+    tool_calls: calls,
+    ...metadata
+  } = queued.message;
   const [text, ...parts] = content;
   if (
     queued.sender != null ||
     role !== "user" ||
+    thinking?.length ||
+    calls?.length ||
     Object.values(metadata).some((v) => v != null) ||
     text?.type !== "text" ||
     !text.text?.trim() ||
