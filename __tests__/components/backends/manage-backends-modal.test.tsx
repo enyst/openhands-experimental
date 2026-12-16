@@ -456,8 +456,8 @@ describe("ManageBackendsModal", () => {
     ["reader", false],
     ["writer", true],
   ] as const)(
-    "offers Edit on this host's own backend to a %s: %s",
-    async (memberSignIn, canEdit) => {
+    "offers Edit and Remove on this host's own backend to a %s: %s",
+    async (memberSignIn, canChange) => {
       renderWithProviders(
         <TestSeed
           onMount={(ctx) => {
@@ -481,11 +481,17 @@ describe("ManageBackendsModal", () => {
         memberSignIn,
       );
 
-      // A reader's own keyed backend stays theirs to edit.
+      // A reader's own keyed backend stays theirs to change.
       await screen.findByTestId("manage-backends-edit-Elsewhere");
       expect(
+        screen.getByTestId("manage-backends-remove-Elsewhere"),
+      ).toBeTruthy();
+      expect(
         screen.queryByTestId("manage-backends-edit-Liberty Labs") !== null,
-      ).toBe(canEdit);
+      ).toBe(canChange);
+      expect(
+        screen.queryByTestId("manage-backends-remove-Liberty Labs") !== null,
+      ).toBe(canChange);
     },
   );
 

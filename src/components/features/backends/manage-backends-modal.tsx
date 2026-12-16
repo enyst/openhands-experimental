@@ -108,9 +108,9 @@ export function ManageBackendsModal({
   );
   const [showAddForm, setShowAddForm] = React.useState(false);
   // Readers (Guest included) can't change this host, so its own backend
-  // gets no Edit. The edit only ever saved to their browser's storage.
+  // gets no Edit or Remove. Both only ever changed their browser's storage.
   const { data: memberSignIn } = useMemberSignIn();
-  const canEditBackend = (backend: Backend) =>
+  const canChangeBackend = (backend: Backend) =>
     memberSignIn !== "reader" || !isMemberHostBackend(backend);
   // The operator's `backends.add` policy hides this window's add button too,
   // including on the recovery screen: the list panel keeps its heading and
@@ -235,12 +235,12 @@ export function ManageBackendsModal({
                           )}
                           onSelect={() => handleSelectBackend(backend)}
                           onEdit={
-                            canEditBackend(backend)
+                            canChangeBackend(backend)
                               ? () => setEditingBackend(backend)
                               : undefined
                           }
                           onRemove={
-                            canRemoveBackend
+                            canRemoveBackend && canChangeBackend(backend)
                               ? () =>
                                   setPendingRemoval({
                                     id: backend.id,
