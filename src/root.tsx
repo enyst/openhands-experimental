@@ -62,7 +62,7 @@ import { AgentServerUIRoot } from "#/components/providers";
 import { TelemetryConsentBanner } from "#/components/features/analytics/telemetry-consent-banner";
 import { buildAgentCanvasPath } from "#/utils/base-path";
 import { useOnboardingCompletion } from "#/components/features/onboarding/use-onboarding-completion";
-import { hasUsableLlm } from "#/components/features/onboarding/has-usable-llm";
+import { useLlmConfigured } from "#/hooks/use-llm-configured";
 import {
   NavigationProvider,
   useCurrentPathGetter,
@@ -289,10 +289,19 @@ function LocalFirstRunOnboardingSequence({
     setHasAnsweredTelemetry(false);
   }, [backend.id]);
 
-  // Members share one server: once one member set up its LLM, setup is
-  // done for every member, so only the very first setup shows onboarding.
-  const setUpByAMember =
-    onMemberHost && settings.isSuccess && hasUsableLlm(settings.data);
+  // Members share one server: once one member set up an agent that can run,
+  // setup is done for every member, so only the very first setup shows
+  // onboarding. Decided once, on entry: a writer who starts the wizard
+  // finishes it, even after its own LLM step makes the server ready.
+  const llm = useLlmConfigured();
+  const [setUpByAMember, setSetUpByAMember] = React.useState<boolean | null>(
+    onMemberHost ? null : false,
+  );
+  React.useEffect(() => {
+    if (setUpByAMember === null && !llm.isLoading) {
+      setSetUpByAMember(llm.isConfigured);
+    }
+  }, [setUpByAMember, llm.isLoading, llm.isConfigured]);
   React.useEffect(() => {
     if (setUpByAMember) onClose();
   }, [setUpByAMember, onClose]);
@@ -309,7 +318,7 @@ function LocalFirstRunOnboardingSequence({
     return <FirstRunOnboardingScreen onClose={onClose} />;
   }
 
-  if (setUpByAMember) return <AgentServerBootstrapLoading />;
+  if (setUpByAMember !== false) return <AgentServerBootstrapLoading />;
 
   const needsTelemetryChoice =
     settings.isSuccess &&
@@ -415,8 +424,12 @@ export default function App() {
   // short-lived token on every request it forwards to the agent-server, so
   // the key screen is only for hosts without member sign-in. Asked even when
   // a key was saved before members were turned on: a member's page drops it.
+  // A page locked to a Cloud host signs in there, not here.
   const memberSignInApplies =
-    bakedKeyMissing && !isActiveCloudBackend && !isActiveMarsSession;
+    bakedKeyMissing &&
+    getLockedCloudHost() === null &&
+    !isActiveCloudBackend &&
+    !isActiveMarsSession;
   const memberSignIn = useMemberSignIn(memberSignInApplies);
   const waitingForMemberSignIn =
     memberSignInApplies && memberSignIn.isPending && !memberSignIn.isError;

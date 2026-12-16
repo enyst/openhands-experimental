@@ -47,6 +47,14 @@ const rootMocks = vi.hoisted(() => ({
   getSettingsFailuresRemaining: 0,
 }));
 
+const llmConfigured = vi.hoisted(() => ({
+  value: { isConfigured: false, isLoading: false },
+}));
+
+vi.mock("#/hooks/use-llm-configured", () => ({
+  useLlmConfigured: () => llmConfigured.value,
+}));
+
 vi.mock("#/api/settings-service/settings-service.api", () => ({
   default: {
     getSettings: vi.fn(async () => {
@@ -252,6 +260,7 @@ describe("App root agent-server availability guard", () => {
       isSuccess: true,
     };
     rootMocks.showTelemetryBanner = false;
+    llmConfigured.value = { isConfigured: false, isLoading: false };
     rootMocks.getSettingsBehavior = "resolve";
     rootMocks.getSettingsFailuresRemaining = 0;
 
@@ -1213,14 +1222,10 @@ describe("App root agent-server availability guard", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("skips onboarding for a write member once a member set up the LLM", async () => {
+    it("skips onboarding for a write member once a member set up an agent", async () => {
       publicModeWithoutKey();
       window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
-      rootMocks.settings.data = {
-        user_consents_to_analytics: false,
-        llm_api_key_set: true,
-        agent_settings: { llm: { model: "openai/gpt-5.5" } },
-      } as typeof rootMocks.settings.data;
+      llmConfigured.value = { isConfigured: true, isLoading: false };
       server.use(
         http.get("*/auth/me", () =>
           HttpResponse.json({
@@ -1237,6 +1242,37 @@ describe("App root agent-server availability guard", () => {
       expect(
         window.localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY),
       ).not.toBeNull();
+    });
+
+    it("lets the first writer finish onboarding after their own setup makes the server ready", async () => {
+      publicModeWithoutKey();
+      window.localStorage.removeItem(ONBOARDING_COMPLETED_STORAGE_KEY);
+      server.use(
+        http.get("*/auth/me", () =>
+          HttpResponse.json({
+            member: { id: "m1", display_name: "Rosa", role: "write" },
+          }),
+        ),
+      );
+
+      const { rerender } = await renderApp(["/"]);
+      await waitFor(() => {
+        expect(
+          screen.getByTestId("first-run-onboarding-screen"),
+        ).toBeInTheDocument();
+      });
+
+      // The wizard's LLM step saved a key: the server is ready now.
+      llmConfigured.value = { isConfigured: true, isLoading: false };
+      rerender(<RouterStub initialEntries={["/"]} />);
+      await act(() => vi.dynamicImportSettled());
+
+      expect(
+        screen.getByTestId("first-run-onboarding-screen"),
+      ).toBeInTheDocument();
+      expect(
+        window.localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY),
+      ).toBeNull();
     });
 
     it("keeps the API key screen on a host without member sign-in", async () => {
