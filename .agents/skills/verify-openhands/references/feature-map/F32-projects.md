@@ -202,7 +202,8 @@ Preconditions:
   with the `Read access` note (not `/conversations/<CID>` again). `browser goto
   /projects/<project id>`: `browser attr 'testid=project-page >>
   role=link[name="Back"][exact]' href` is `/conversations` too. As the writer
-  with no Home pin (`login --role write`), `browser goto /conversations/<CID>`
+  with no Home pin (`login --role write`, then `onboard --skip`, since a fresh
+  run's writer gets first-run onboarding over the page), `browser goto /conversations/<CID>`
   again: `browser attr 'testid=sidebar-projects-back' href` is `/`, and
   `browser click 'testid=sidebar-projects-back' --expect-url '/$'` stays on
   Home (`browser eval location.pathname` is `/`).
