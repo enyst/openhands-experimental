@@ -25,9 +25,9 @@ export function ProjectBadge({
       to={projectPath(projectId)}
       data-testid="conversation-project-badge"
       title={t(I18nKey.PROJECTS$OPEN_PROJECT, { name })}
-      className="inline-flex max-w-48 shrink-0 items-center gap-1.5 rounded-md border border-control bg-base-secondary px-1.5 py-0.5 text-2xs font-medium leading-4 text-muted hover:text-foreground"
+      className="inline-flex min-w-7 max-w-48 items-center gap-1.5 rounded-md border border-control bg-base-secondary px-1.5 py-0.5 text-2xs font-medium leading-4 text-muted hover:text-foreground"
     >
-      <FolderKanban size={13} aria-hidden="true" />
+      <FolderKanban size={13} className="shrink-0" aria-hidden="true" />
       <span className="truncate">{name}</span>
     </NavigationLink>
   );

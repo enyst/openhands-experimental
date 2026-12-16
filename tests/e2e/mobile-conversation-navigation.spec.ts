@@ -108,6 +108,50 @@ test("mobile conversation menu has a comfortable touch target", async ({
   expect(topBarBounds!.height).toBeGreaterThanOrEqual(48);
 });
 
+test("project worker actions can be tapped on a phone", async ({ page }) => {
+  const arranged = await page.evaluate(async () => {
+    const response = await fetch("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Project with a long name for mobile" }),
+    });
+    const project = await response.json();
+    const updated = await fetch("/api/conversations/2", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tags: { project: project.id } }),
+    });
+    return response.ok && updated.ok;
+  });
+  expect(arranged).toBe(true);
+  const menu = page.getByTestId("sidebar-mobile-menu-toggle");
+  const drawer = page.getByTestId("sidebar-mobile-drawer");
+  await menu.tap();
+  await drawer.getByRole("link", { name: "Back", exact: true }).tap();
+  await expect(drawer).toBeHidden();
+  await menu.tap();
+  await drawer
+    .getByTestId("conversation-card")
+    .filter({ hasText: "Repo Testing" })
+    .tap();
+  await expect(page).toHaveURL((url) => url.pathname === "/conversations/2");
+
+  const header = page.getByTestId("chat-pane-header");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    // The test checks touch actionability. The project fixture has no worker
+    // mutation behind this conversation, so don't submit it here.
+    await header.getByRole("button", { name: "Resolve" }).tap({
+      trial: true,
+      timeout: 5000,
+    });
+    const gitActions = header.getByTestId("conversation-git-actions-toggle");
+    await gitActions.tap();
+    await expect(gitActions).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("swiping right from the chat's left third opens the navigation drawer", async ({
   page,
   browserName,
