@@ -133,15 +133,6 @@ Agent Server's F04 start). A server bug that a `Server:` family shows to
 users gets a known-bug block here, citing the software-agent-sdk issue; one
 that no Canvas path reaches stays in the server map only.
 
-A route whose destination depends on who is looking (a reader's `/` opens
-their latest conversation, a writer's is Home) changes every feature that
-links there. When an entry adds or changes such a redirect, `grep` the map
-for recipes that lead to that route (a Back link, a default path, a redirect
-after delete) and give each one a recipe for the role the redirect affects.
-Recipes otherwise run as the harness's write agent, so a reader-only break
-stays invisible (a project's Back reloaded the same conversation for
-readers, `F32.reader-back`).
-
 Then exactly four H2 sections, in this order:
 
 1. `## Sub-features`: one bullet per ID: `` - `F14.create`: add a dummy secret; it persists after reload. ``
