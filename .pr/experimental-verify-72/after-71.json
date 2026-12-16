@@ -1,0 +1,76 @@
+{
+  "canvas_main": "a524e34ae07d3b5eb8a6947e45b3ee5102364639cbad0222f658600d37a0e43c",
+  "server_sdk": "0455423e3603270bff2a0165aa6aef272148d0c7388ca860c701100b9b02597d",
+  "checks": [
+    {
+      "feature": "F32.resolve",
+      "entry": "Writer desktop worker header, resolved banner and project board",
+      "result": "pass",
+      "viewport": "1440x1000",
+      "revision": "6e15760dde35aa9ac1a4f0a2dbd9d78e33af7b9d66d625d7da005ed9003eb7b4",
+      "buildId": "6a10790c9738bc55",
+      "expected": "Resolve makes the worker resolved; Reopen clears the tag",
+      "actual": "Writer header, banner, board and REST read after mutations agree"
+    },
+    {
+      "feature": "F32.resolve",
+      "entry": "Writer phone worker header, resolved banner and project board",
+      "result": "pass",
+      "viewport": "390x844",
+      "revision": "6e15760dde35aa9ac1a4f0a2dbd9d78e33af7b9d66d625d7da005ed9003eb7b4",
+      "buildId": "6a10790c9738bc55",
+      "expected": "Resolve makes the worker resolved; Reopen clears the tag",
+      "actual": "Writer header, banner, board and REST read after mutations agree"
+    },
+    {
+      "feature": "F32.resolve",
+      "entry": "Writer narrow worker header, resolved banner and project board",
+      "result": "pass",
+      "viewport": "320x700",
+      "revision": "6e15760dde35aa9ac1a4f0a2dbd9d78e33af7b9d66d625d7da005ed9003eb7b4",
+      "buildId": "6a10790c9738bc55",
+      "expected": "Resolve makes the worker resolved; Reopen clears the tag",
+      "actual": "Writer header, banner, board and REST read after mutations agree"
+    },
+    {
+      "feature": "F32.resolve",
+      "entry": "reader desktop post-71 worker and board",
+      "result": "pass",
+      "viewport": "1440x1000",
+      "revision": "6e15760dde35aa9ac1a4f0a2dbd9d78e33af7b9d66d625d7da005ed9003eb7b4",
+      "buildId": "6a10790c9738bc55",
+      "expected": "No Resolve/Reopen affordances; resolved notice and navigation remain",
+      "actual": "Both worker states and both board cards visible, no write controls, board link opens the resolved notice"
+    },
+    {
+      "feature": "F32.resolve",
+      "entry": "reader phone post-71 worker and board",
+      "result": "pass",
+      "viewport": "390x844",
+      "revision": "6e15760dde35aa9ac1a4f0a2dbd9d78e33af7b9d66d625d7da005ed9003eb7b4",
+      "buildId": "6a10790c9738bc55",
+      "expected": "No Resolve/Reopen affordances; resolved notice and navigation remain",
+      "actual": "Both worker states and both board cards visible, no write controls, board link opens the resolved notice"
+    },
+    {
+      "feature": "F32.resolve",
+      "entry": "guest desktop post-71 worker and board",
+      "result": "pass",
+      "viewport": "1440x1000",
+      "revision": "6e15760dde35aa9ac1a4f0a2dbd9d78e33af7b9d66d625d7da005ed9003eb7b4",
+      "buildId": "6a10790c9738bc55",
+      "expected": "No Resolve/Reopen affordances; resolved notice and navigation remain",
+      "actual": "Both worker states and both board cards visible, no write controls, board link opens the resolved notice"
+    },
+    {
+      "feature": "F32.resolve",
+      "entry": "guest phone post-71 worker and board",
+      "result": "pass",
+      "viewport": "390x844",
+      "revision": "6e15760dde35aa9ac1a4f0a2dbd9d78e33af7b9d66d625d7da005ed9003eb7b4",
+      "buildId": "6a10790c9738bc55",
+      "expected": "No Resolve/Reopen affordances; resolved notice and navigation remain",
+      "actual": "Both worker states and both board cards visible, no write controls, board link opens the resolved notice"
+    }
+  ]
+}
