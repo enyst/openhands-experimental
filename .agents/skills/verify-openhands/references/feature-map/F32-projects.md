@@ -188,7 +188,10 @@ Preconditions:
   (`aria-expanded=false`) and no row reads `You are here` until a reload.
 
 - **Reader's Back (`F32.reader-back`).** Needs a project with its
-  coordinator. As the harness (`control-openhands login --role write`),
+  coordinator and no Home pin for the active backend and organization (a
+  reused browser may have one: unpin it on `/customize` or `/automations`, or
+  use a fresh run; a pin sends `/` to the pinned page although Back's `href`
+  is `/`). As the harness (`control-openhands login --role write`),
   `projects` on and `control-openhands api POST /api/projects --write --data
   '{"name":"Back test","coordinator":{"working_dir":"/tmp/backtest","title":"Coordinator"}}'`
   (keep `coordinator_conversation_id` as `CID`, written with dashes in URLs).
