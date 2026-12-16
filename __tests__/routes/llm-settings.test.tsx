@@ -30,6 +30,13 @@ import type { SdkSectionSaveControl } from "#/components/features/settings/sdk-s
 import { I18nKey } from "#/i18n/declaration";
 
 vi.mock("#/hooks/query/use-llm-profiles");
+const readMember = vi.hoisted(() => ({ value: false }));
+vi.mock("#/hooks/query/use-member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("#/hooks/query/use-member-sign-in")
+  >()),
+  useIsReadMember: () => readMember.value,
+}));
 // The profile manager gates mutate controls on this hook; default to a user
 // who can manage so the manager renders its full (editable) surface.
 vi.mock("#/hooks/use-can-manage-org-profiles", () => ({
@@ -191,6 +198,44 @@ describe("LlmSettingsScreen", () => {
     expect(
       screen.queryByTestId("sdk-settings-llm.stream"),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])("read member %s: Extra Headers shown %s", async (isReader, shown) => {
+    readMember.value = isReader;
+    const schema = structuredClone(
+      MOCK_DEFAULT_USER_SETTINGS.agent_settings_schema!,
+    );
+    const llmSection = schema.sections.find(
+      (section) => section.key === "llm",
+    )!;
+    const temperatureField = llmSection.fields.find(
+      (field) => field.key === "llm.temperature",
+    )!;
+    llmSection.fields.push({
+      ...temperatureField,
+      key: "llm.extra_headers",
+      label: "Extra Headers",
+      value_type: "object",
+      default: null,
+    });
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      buildSettings({ agent_settings_schema: schema }),
+    );
+
+    renderLlmSettingsScreen();
+
+    await screen.findByTestId("llm-settings-screen");
+    fireEvent.click(screen.getByTestId("sdk-section-all-toggle"));
+    expect(
+      screen.getByTestId("sdk-settings-llm.temperature"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("sdk-settings-llm.extra_headers") !== null,
+    ).toBe(shown);
+    readMember.value = false;
   });
 
   it("shows the API key as set on the global settings page when a key exists", async () => {
