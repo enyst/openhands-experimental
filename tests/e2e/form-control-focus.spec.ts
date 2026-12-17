@@ -382,9 +382,8 @@ for (const theme of [
     });
     await page.getByRole("link", { name: "Agent", exact: true }).click();
     await page.getByTestId("add-agent-profile").click();
-    await page.getByTestId("agent-type-selector").click();
     await page
-      .getByRole("option", { name: "ACP (external subprocess)", exact: true })
+      .getByRole("radio", { name: "ACP (external subprocess)", exact: true })
       .click();
     const command = page.getByTestId("agent-command-input");
     await expect(command).toBeVisible();
