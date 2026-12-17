@@ -10,6 +10,24 @@
 
 import { readCookie, withoutCookie } from "./cookies.mjs";
 
+// Audit metadata only. The gate below still decides access independently.
+// Never derive identity from a URL, a forwarded header or a provider response.
+const readerScopes = new WeakMap();
+export function readerAuditScope(req) {
+  return readerScopes.get(req) ?? { scope: "reader" };
+}
+function noteReader(req, principal) {
+  readerScopes.set(
+    req,
+    principal.isGuest
+      ? { scope: "guest" }
+      : {
+          scope: principal.kind === "agent" ? "agent" : "member",
+          memberId: principal.id,
+        },
+  );
+}
+
 const AGENT_SERVER_AUDIENCE = "agent-server";
 // A cached token is reused while it has at least this long left.
 const TOKEN_REUSE_MARGIN_MS = 60 * 1000;
@@ -150,7 +168,10 @@ export function createGates({
       // Agents are not browsers: no Origin rule for a key.
       const cacheId = agent.sessionId ?? agent.subject;
       req.headers.authorization = `Bearer ${forwardTokenFor(agent, cacheId)}`;
-      if (agent.role !== "write") readers.add(req);
+      if (agent.role !== "write") {
+        readers.add(req);
+        noteReader(req, agent);
+      }
       return { principal: agent, method, changes, refused: false, secret };
     }
     if (!resolved) return null;
@@ -161,7 +182,10 @@ export function createGates({
     }
     if (!config.audiences.includes(AGENT_SERVER_AUDIENCE)) return null;
     req.headers.authorization = `Bearer ${forwardTokenFor(principal, resolved.session.id)}`;
-    if (principal.role !== "write") readers.add(req);
+    if (principal.role !== "write") {
+      readers.add(req);
+      noteReader(req, principal);
+    }
     return { principal, method, changes, refused: false, secret };
   }
 

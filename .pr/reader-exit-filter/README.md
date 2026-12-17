@@ -1,3 +1,5 @@
+**Historical evidence.** The run below predates optional fallback. The earlier outage 503 and path-based log examples have been superseded. Current checks in `__tests__/scripts/front.test.ts` use a local synthetic server and mock decisions for fallback, positive holds, Guest reads, final event delivery, model capacity and bounded diagnostics. See the deployment runbook for current outcomes.
+
 # Live run, 2026-12-17 (control-openhands, F33.reader-exit-filter)
 
 Run: `control-openhands launch --new --sdk-path <enyst/openhands-agent-server main cdfd65e>`, sign-in stand-in with its own keyring, `trust`, agent keys `write` and `read`.

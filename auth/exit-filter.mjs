@@ -20,11 +20,13 @@
  * model, including answers it then holds back. The front sends it only to
  * Workers AI over HTTPS (or a stand-in model on this machine).
  *
- * Fails closed: when the model cannot answer, the reader gets nothing.
+ * A missing model verdict leaves the already authorized answer unchanged.
  * With no token in the keyring the filter is off, and the host says so at
  * start.
  */
 
+import { randomUUID } from "node:crypto";
+import { readerAuditScope } from "./gate.mjs";
 import { WebSocket, WebSocketServer } from "ws";
 
 export const EXIT_FILTER_SECRETS = {
@@ -41,8 +43,10 @@ const CHUNK_CHARS = 80_000;
 const MAX_CHECKED_BYTES = 2_000_000;
 // Socket events waiting for a check, per reader socket; past it the socket closes.
 const MAX_QUEUED_BYTES = 4_000_000;
-// Model calls in flight across the front; more wait their turn.
+const MAX_QUEUED_EVENTS = 4096;
+// Saturation means unavailable. Never enqueue more responses behind the model.
 const MAX_CONCURRENT_CALLS = 8;
+const AUDIT_FIELDS = ["items", "kind", "message", "output", "error", "llm"];
 
 const QUESTIONS = {
   leak: {
@@ -59,24 +63,40 @@ const QUESTIONS = {
   },
 };
 
-const REFUSALS = {
-  held: {
-    code: "held_back",
-    message:
-      "This answer was held back from read access because it may carry a secret. A write member can see it.",
-  },
-  unavailable: {
-    code: "check_unavailable",
-    message:
-      "Read access is paused: the check on what readers get is not answering. Try again shortly.",
-  },
+const HELD = {
+  code: "held_back",
+  message:
+    "This answer was held back from read access because it may carry a secret. A write member can see it.",
 };
 
-// A socket's close reason must stay under 123 bytes.
-const SOCKET_REASONS = {
-  held: "Held back from read access",
-  unavailable: "Read access is paused",
-};
+// Only fixed categories can enter the audit stream.
+class ModelError extends Error {}
+function validScore(p) {
+  return Number.isFinite(p) && p >= 0 && p <= 1;
+}
+
+async function readScore(response) {
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new ModelError(
+      [429, 503, 529].includes(response.status) ? "backpressure" : "provider",
+    );
+  }
+  // The single decision is small. Never buffer an unbounded provider body.
+  if (!response.body) throw new ModelError("malformed");
+  const parts = [];
+  let bytes = 0;
+  for await (const part of response.body) {
+    bytes += part.length;
+    if (bytes > 16_384) throw new ModelError("malformed");
+    parts.push(part);
+  }
+  const body = JSON.parse(Buffer.concat(parts).toString("utf8"));
+  const score = (body?.result ?? body)?.answers?.leak?.noul;
+  if (body?.success === false || !validScore(score))
+    throw new ModelError("malformed");
+  return score;
+}
 
 /**
  * Whether reader answers may be sent to `url`: Workers AI over HTTPS, or a
@@ -102,6 +122,7 @@ export function decisionModel({ url, token, fetchImpl = globalThis.fetch }) {
   return async (state) => {
     const response = await fetchImpl(url, {
       method: "POST",
+      redirect: "error",
       headers: {
         authorization: `Bearer ${token}`,
         "content-type": "application/json",
@@ -109,12 +130,7 @@ export function decisionModel({ url, token, fetchImpl = globalThis.fetch }) {
       body: JSON.stringify({ state, questions: QUESTIONS }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error(`exit filter model: ${response.status}`);
-    const body = await response.json();
-    // Workers AI wraps a model's answer in `result`.
-    const p = (body.result ?? body).answers?.leak?.noul;
-    if (typeof p !== "number") throw new Error("exit filter model: no answer");
-    return p;
+    return readScore(response);
   };
 }
 
@@ -154,37 +170,104 @@ export function chunks(value) {
 /**
  * @param {object} options
  * @param {(state: unknown) => Promise<number>} options.ask
- * @param {(action: string, details: object) => void} options.record
+ * @param {(action: string, details: Record<string, unknown>) => void} options.record
  */
 export function createExitFilter({ ask, record }) {
   let inFlight = 0;
-  const queue = [];
-  /** `ask`, at most MAX_CONCURRENT_CALLS at a time. */
-  async function limitedAsk(state) {
-    if (inFlight >= MAX_CONCURRENT_CALLS) {
-      await new Promise((resolve) => queue.push(resolve));
+  const counts = { allow: 0, held: 0, unavailable: 0 };
+  let windowStart = performance.now();
+
+  // Per-outcome limits keep an outage from crowding out a positive verdict.
+  function audit(outcome, context, value, size, start, score, error) {
+    const now = performance.now();
+    if (now - windowStart >= 60_000) {
+      counts.allow = counts.held = counts.unavailable = 0;
+      windowStart = now;
     }
-    inFlight += 1;
-    try {
-      return await ask(state);
-    } finally {
-      inFlight -= 1;
-      queue.shift()?.();
-    }
+    const index = counts[outcome]++;
+    const every = outcome === "allow" ? 100 : 1;
+    if (index % every || index >= 10 * every) return;
+    const fields = AUDIT_FIELDS.filter((key) =>
+      Array.isArray(value)
+        ? value.some((item) => item != null && Object.hasOwn(item, key))
+        : value != null && Object.hasOwn(value, key),
+    );
+    record("exit_filter." + outcome, {
+      ...context,
+      outcome,
+      latencyMs: Math.round(now - start),
+      size: size < 1024 ? "small" : size < 65536 ? "medium" : "large",
+      fields,
+      ...(error ? { error } : {}),
+      ...(validScore(score)
+        ? { score, verdict: score >= THRESHOLD ? "secret" : "clear" }
+        : {}),
+    });
   }
 
-  /** "pass" when the value may go to a reader, else "held" or "unavailable". */
-  async function check(value, where) {
-    let p;
-    try {
-      p = Math.max(...(await Promise.all(chunks(value).map(limitedAsk))));
-    } catch {
-      record("exit_filter.unavailable", { where });
-      return "unavailable";
+  async function decide(value, context, size) {
+    const start = performance.now();
+    let error;
+    let score;
+    if (inFlight >= MAX_CONCURRENT_CALLS) {
+      error = "backpressure";
+    } else {
+      // Workers share a bounded page. Wait for all its verdicts so one failed
+      // chunk cannot erase a positive verdict on another.
+      const pieces = chunks(value);
+      let next = 0;
+      async function worker() {
+        inFlight++;
+        try {
+          while (next < pieces.length) {
+            const piece = pieces[next++];
+            try {
+              const p = await ask(piece);
+              if (!validScore(p)) throw new ModelError("malformed");
+              score = Math.max(score ?? 0, p);
+            } catch (e) {
+              error ??=
+                e instanceof ModelError
+                  ? e.message
+                  : e?.name === "TimeoutError" || e?.name === "AbortError"
+                    ? "timeout"
+                    : e instanceof SyntaxError
+                      ? "malformed"
+                      : "provider";
+            }
+          }
+        } finally {
+          inFlight--;
+        }
+      }
+      await Promise.all(
+        Array.from(
+          { length: Math.min(pieces.length, MAX_CONCURRENT_CALLS - inFlight) },
+          worker,
+        ),
+      );
     }
-    if (p < THRESHOLD) return "pass";
-    record("exit_filter.held", { where, p: Math.round(p * 100) / 100 });
-    return "held";
+    const outcome =
+      score >= THRESHOLD ? "held" : error ? "unavailable" : "allow";
+    audit(
+      outcome,
+      context,
+      value,
+      size,
+      start,
+      outcome === "unavailable" ? undefined : score,
+      error,
+    );
+    return outcome;
+  }
+
+  // Diagnostic callers cannot provide arbitrary audit fields or paths.
+  function check(value, _where) {
+    return decide(
+      value,
+      { transport: "http", requestId: randomUUID(), scope: "reader" },
+      Buffer.byteLength(JSON.stringify(value)),
+    );
   }
 
   /**
@@ -213,18 +296,33 @@ export function createExitFilter({ ask, record }) {
       if (size <= MAX_CHECKED_BYTES) parts.push(chunk);
     });
     proxyRes.on("end", async () => {
-      const where = `${req.method} ${String(req.url).split("?")[0]}`;
+      const context = {
+        ...readerAuditScope(req),
+        requestId: randomUUID(),
+        transport: "http",
+      };
       const body = Buffer.concat(parts);
       const encoded =
         (proxyRes.headers["content-encoding"] ?? "identity") !== "identity";
-      const outcome =
-        size > MAX_CHECKED_BYTES || encoded
-          ? "held"
-          : await check(parseOrText(body), where);
+      let outcome;
+      if (size > MAX_CHECKED_BYTES || encoded) {
+        outcome = "held";
+        audit(
+          outcome,
+          context,
+          null,
+          size,
+          performance.now(),
+          undefined,
+          encoded ? "encoded" : "oversize",
+        );
+      } else {
+        outcome = await decide(parseOrText(body), context, size);
+      }
       if (res.destroyed) return;
-      if (outcome !== "pass") {
+      if (outcome === "held") {
         res.writeHead(503, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: REFUSALS[outcome] }));
+        res.end(JSON.stringify({ error: HELD }));
         return;
       }
       const headers = {
@@ -248,6 +346,7 @@ export function createExitFilter({ ask, record }) {
    */
   const server = new WebSocketServer({
     noServer: true,
+    maxPayload: MAX_QUEUED_BYTES,
     perMessageDeflate: false,
   });
   function relaySocket(req, socket, head, upstreamUrl, { agent } = {}) {
@@ -261,14 +360,20 @@ export function createExitFilter({ ask, record }) {
       "sec-websocket-extensions",
     ])
       delete headers[name];
-    const where = `WS ${String(req.url).split("?")[0]}`;
+    const context = {
+      ...readerAuditScope(req),
+      requestId: randomUUID(),
+      transport: "socket",
+    };
     server.handleUpgrade(req, socket, head, (client) => {
       const upstream = new WebSocket(upstreamUrl, {
         headers,
         agent,
+        maxPayload: MAX_QUEUED_BYTES,
         perMessageDeflate: false,
       });
       const early = [];
+      let earlyBytes = 0;
       let waiting = [];
       let queuedBytes = 0;
       let checking = false;
@@ -285,39 +390,73 @@ export function createExitFilter({ ask, record }) {
         while (waiting.length && client.readyState === WebSocket.OPEN) {
           const batch = waiting;
           waiting = [];
-          queuedBytes -= batch.reduce((n, e) => n + e.data.length, 0);
-          const outcome = await check(
+          const size = batch.reduce((n, e) => n + e.data.length, 0);
+          const outcome = await decide(
             batch.map((e) => e.value),
-            where,
+            context,
+            size,
           );
-          if (outcome !== "pass") {
-            end(1008, SOCKET_REASONS[outcome]);
-            break;
+          if (client.readyState !== WebSocket.OPEN) break;
+          if (outcome === "held") {
+            end(1008, "Held back from read access");
+            return;
           }
-          for (const e of batch) client.send(e.data);
+          // Let the downstream drain before accepting another batch.
+          for (const event of batch) {
+            if (client.readyState !== WebSocket.OPEN) return;
+            const failed = await new Promise((resolve) =>
+              client.send(event.data, { binary: event.isBinary }, resolve),
+            );
+            if (failed) {
+              end(1011, "Delivery failed");
+              return;
+            }
+          }
+          queuedBytes -= size;
         }
         checking = false;
         if (upstreamClosed) end(...upstreamClosed);
+        else if (upstream.readyState === WebSocket.OPEN) upstream.resume();
       }
       client.on("message", (data, isBinary) => {
-        if (upstream.readyState === WebSocket.OPEN)
+        if (upstream.readyState === WebSocket.CONNECTING) {
+          earlyBytes += data.length;
+          if (
+            earlyBytes > MAX_QUEUED_BYTES ||
+            early.length >= MAX_QUEUED_EVENTS
+          ) {
+            end(1008, "Reader queue limit");
+            return;
+          }
+          early.push([data, isBinary]);
+        } else if (upstream.readyState === WebSocket.OPEN) {
+          if (upstream.bufferedAmount + data.length > MAX_QUEUED_BYTES) {
+            end(1008, "Reader queue limit");
+            return;
+          }
           upstream.send(data, { binary: isBinary });
-        else early.push([data, isBinary]);
+        }
       });
       upstream.on("open", () => {
         for (const [data, isBinary] of early.splice(0))
           upstream.send(data, { binary: isBinary });
       });
-      upstream.on("message", (data) => {
+      upstream.on("message", (data, isBinary) => {
+        if (client.readyState !== WebSocket.OPEN) return;
         const value = parseOrText(data);
         if (value?.kind === "StreamingDeltaEvent") return;
-        const text = data.toString("utf8");
-        queuedBytes += text.length;
-        if (queuedBytes > MAX_QUEUED_BYTES) {
-          end(1008, SOCKET_REASONS.unavailable);
+        // Apply transport backpressure while checking. Already decoded frames
+        // still count against the byte limit, including the in-flight batch.
+        upstream.pause();
+        queuedBytes += data.length;
+        if (
+          queuedBytes > MAX_QUEUED_BYTES ||
+          waiting.length >= MAX_QUEUED_EVENTS
+        ) {
+          end(1008, "Reader queue limit");
           return;
         }
-        waiting.push({ data: text, value });
+        waiting.push({ data, isBinary, value });
         drain();
       });
       upstream.on("close", (code, reason) => {
@@ -327,7 +466,13 @@ export function createExitFilter({ ask, record }) {
         upstreamClosed = [passOn, reason.toString()];
         if (!checking) drain();
       });
-      upstream.on("error", () => end(1011, "Agent server unavailable"));
+      upstream.on("error", (error) => {
+        if (error.code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH") {
+          end(1008, "Reader queue limit");
+        } else {
+          end(1011, "Agent server unavailable");
+        }
+      });
       client.on("close", () => upstream.terminate());
     });
   }

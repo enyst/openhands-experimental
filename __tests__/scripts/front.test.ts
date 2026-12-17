@@ -19,7 +19,7 @@ import {
   startFront,
 } from "../../front/server.mjs";
 import { WebSocket, WebSocketServer } from "ws";
-import { createExitFilter } from "../../auth/exit-filter.mjs";
+import { createExitFilter, decisionModel } from "../../auth/exit-filter.mjs";
 import { openMemberStore } from "../../auth/store.mjs";
 import {
   agentServerTrust,
@@ -523,18 +523,34 @@ describe("the exit filter on what goes back to readers", () => {
   const clean = { llm: { api_key: "**********" } };
   let asked: unknown[] = [];
   let modelDown = false;
+  let malformed = false;
   let modelDelayMs = 0;
   // A stand-in for the decision model: a value with "sk-live" is a secret.
   const ask = async (state: unknown) => {
     asked.push(state);
     await new Promise((resolve) => setTimeout(resolve, modelDelayMs));
     if (modelDown) throw new Error("529");
+    if (malformed) return NaN;
     return JSON.stringify(state).includes("sk-live") ? 0.97 : 0.02;
   };
+  const details: Record<string, unknown>[] = [];
   const audit: string[] = [];
   const agentServer = createServer((req, res) => {
     if (req.url === "/api/conversations/count" && !req.headers.authorization) {
       res.writeHead(401).end();
+      return;
+    }
+    if (req.url === "/api/large") {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end("x".repeat(2_000_001));
+      return;
+    }
+    if (req.url?.startsWith("/api/partial")) {
+      res.writeHead(206, {
+        "Content-Type": "application/json",
+        "X-Fixture": "unchanged",
+      });
+      res.end(' { "items": [ "fixture note" ] } ');
       return;
     }
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -602,7 +618,10 @@ describe("the exit filter on what goes back to readers", () => {
         },
         exitFilter: createExitFilter({
           ask,
-          record: (action: string) => audit.push(action),
+          record: (action: string, entry: Record<string, unknown>) => {
+            audit.push(action);
+            details.push(entry);
+          },
         }),
       },
     );
@@ -644,6 +663,51 @@ describe("the exit filter on what goes back to readers", () => {
     expect(asked).toEqual([clean]);
   });
 
+  it("returns Guest's masked answer during an outage and logs no network identity", async () => {
+    const session = await fetch(origin + "/auth/guest", {
+      method: "POST",
+      headers: { Origin: origin, "X-OH-Auth": "1" },
+      redirect: "manual",
+    });
+    const cookie = session.headers.getSetCookie()[0].split(";")[0];
+    modelDown = true;
+    try {
+      const response = await fetch(origin + "/api/clean", {
+        headers: { Cookie: cookie },
+      });
+      expect([response.status, await response.json()]).toEqual([200, clean]);
+      const entry = details.at(-1);
+      expect(entry).toMatchObject({
+        scope: "guest",
+        outcome: "unavailable",
+        fields: ["llm"],
+      });
+      expect(entry).not.toHaveProperty("memberId");
+      expect(JSON.stringify(entry)).not.toContain("127.0.0.1");
+    } finally {
+      modelDown = false;
+    }
+  });
+
+  it("keeps the deterministic size limit during a model outage", async () => {
+    modelDown = true;
+    asked = [];
+    try {
+      const response = await get("/api/large", readKey);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({
+        error: { code: "held_back" },
+      });
+      expect(asked).toHaveLength(0);
+      expect(details.at(-1)).toMatchObject({
+        outcome: "held",
+        error: "oversize",
+      });
+    } finally {
+      modelDown = false;
+    }
+  });
+
   it("sends a reader the last events before the agent-server's normal close", async () => {
     modelDelayMs = 100;
     const ws = new WebSocket(
@@ -667,16 +731,78 @@ describe("the exit filter on what goes back to readers", () => {
     expect(asked).toEqual([]);
   });
 
-  it("holds every reader answer back while the model cannot answer", async () => {
+  it("preserves the permitted upstream status, headers and exact bytes on outage", async () => {
     modelDown = true;
     audit.length = 0;
-    const response = await get("/api/clean", readKey);
-    modelDown = false;
-    expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({
-      error: { code: "check_unavailable" },
-    });
-    expect(audit).toEqual(["exit_filter.unavailable"]);
+    try {
+      const response = await get(
+        "/api/partial/private-label?foo=private-query",
+        readKey,
+      );
+      expect(response.status).toBe(206);
+      expect(response.headers.get("x-fixture")).toBe("unchanged");
+      expect(await response.text()).toBe(' { "items": [ "fixture note" ] } ');
+      expect(audit).toEqual(["exit_filter.unavailable"]);
+      expect(details.at(-1)).toMatchObject({
+        outcome: "unavailable",
+        transport: "http",
+        scope: "agent",
+        memberId: expect.any(String),
+        requestId: expect.any(String),
+        latencyMs: expect.any(Number),
+        fields: ["items"],
+      });
+      expect(JSON.stringify(details)).not.toMatch(
+        /private-label|private-query|fixture note|sk-live|529/,
+      );
+    } finally {
+      modelDown = false;
+    }
+  });
+
+  it("passes the original projected answer when no score can be read", async () => {
+    malformed = true;
+    try {
+      const response = await get("/api/clean", readKey);
+      expect([response.status, await response.json()]).toEqual([200, clean]);
+      expect(details.at(-1)).toMatchObject({
+        outcome: "unavailable",
+        error: "malformed",
+      });
+    } finally {
+      malformed = false;
+    }
+  });
+
+  it("delivers queued final events in order through an outage and ordinary close", async () => {
+    modelDown = true;
+    modelDelayMs = 40;
+    const start = details.length;
+    try {
+      const ws = new WebSocket(
+        origin.replace("http", "ws") + "/sockets/finished",
+        { headers: { Authorization: "Bearer " + readKey, Origin: origin } },
+      );
+      const got: string[] = [];
+      ws.on("message", (data) => got.push(JSON.parse(String(data)).text));
+      const code = await new Promise<number>((resolve) =>
+        ws.on("close", resolve),
+      );
+      expect([code, got]).toEqual([1000, ["one", "two"]]);
+      const logged = details.slice(start);
+      expect(logged.length).toBeGreaterThan(0);
+      expect(
+        logged.every(
+          (row) =>
+            row.outcome === "unavailable" &&
+            row.transport === "socket" &&
+            row.requestId === logged[0].requestId,
+        ),
+      ).toBe(true);
+    } finally {
+      modelDown = false;
+      modelDelayMs = 0;
+    }
   });
 
   it("checks a reader's socket events, drops token streaming, and closes at a secret", async () => {
@@ -695,6 +821,118 @@ describe("the exit filter on what goes back to readers", () => {
     );
     expect(got).toEqual(["MessageEvent"]);
     expect(code).toBe(1008);
-    expect(audit).toEqual(["exit_filter.held"]);
+    expect(audit.filter((action) => action !== "exit_filter.allow")).toEqual([
+      "exit_filter.held",
+    ]);
+    expect(details.at(-1)).toMatchObject({
+      outcome: "held",
+      verdict: "secret",
+      score: 0.97,
+    });
+    expect(JSON.stringify(details)).not.toContain("sk-live");
+  });
+});
+
+describe("bounded reader decision diagnostics", () => {
+  it.each([
+    [
+      "timeout",
+      async () => {
+        throw new DOMException("private-error", "TimeoutError");
+      },
+    ],
+    [
+      "malformed",
+      async () => Response.json({ answers: { leak: { noul: 1.5 } } }),
+    ],
+    ["malformed", async () => new Response("private-body")],
+    [
+      "malformed",
+      async () =>
+        Response.json({
+          answers: { leak: { noul: 0.9 } },
+          padding: "x".repeat(17000),
+        }),
+    ],
+    ["backpressure", async () => new Response("private-body", { status: 429 })],
+  ] as const)(
+    "treats %s as unavailable without provider data",
+    async (error, fetchImpl) => {
+      const entries: object[] = [];
+      const ask = decisionModel({
+        url: "http://localhost/mock",
+        token: "private-token",
+        fetchImpl,
+      });
+      const filter = createExitFilter({
+        ask,
+        record: (_action: string, entry: object) => entries.push(entry),
+      });
+      expect(
+        await filter.check({ items: ["private-text"] }, "private-path"),
+      ).toBe("unavailable");
+      expect(entries[0]).toMatchObject({
+        outcome: "unavailable",
+        error,
+        fields: ["items"],
+      });
+      expect(JSON.stringify(entries)).not.toContain("private");
+    },
+  );
+  it("holds a positive chunk even if another chunk has no verdict", async () => {
+    const entries: object[] = [];
+    const filter = createExitFilter({
+      ask: async (state) => {
+        if (String(state).startsWith("A")) throw new Error("private");
+        return 0.75;
+      },
+      record: (_action: string, entry: object) => entries.push(entry),
+    });
+    expect(
+      await filter.check("A".repeat(2000) + "B".repeat(80000), "http"),
+    ).toBe("held");
+    expect(entries[0]).toMatchObject({
+      outcome: "held",
+      score: 0.75,
+      verdict: "secret",
+    });
+  });
+  it("does not retain more work when all eight model calls are occupied", async () => {
+    let finish!: (score: number) => void;
+    const pending = new Promise<number>((resolve) => {
+      finish = resolve;
+    });
+    let calls = 0;
+    const entries: object[] = [];
+    const filter = createExitFilter({
+      ask: async () => {
+        calls++;
+        return pending;
+      },
+      record: (_action: string, entry: object) => entries.push(entry),
+    });
+    const busy = Array.from({ length: 8 }, () => filter.check("item", "http"));
+    const extra = filter.check("other", "http");
+    finish(0.01);
+    expect(await extra).toBe("unavailable");
+    await Promise.all(busy);
+    expect(calls).toBe(8);
+    expect(entries[0]).toMatchObject({ error: "backpressure" });
+  });
+  it("samples passes and limits repeated failures and flags independently", async () => {
+    const entries: Record<string, unknown>[] = [];
+    const filter = createExitFilter({
+      ask: async (state) => Number(state),
+      record: (_action: string, entry: Record<string, unknown>) =>
+        entries.push(entry),
+    });
+    for (const score of [0.01, 0.99, NaN])
+      for (let i = 0; i < 300; i++) await filter.check(score, "http");
+    for (const outcome of ["allow", "held", "unavailable"]) {
+      const logged = entries.filter((e) => e.outcome === outcome);
+      expect(logged.length).toBeGreaterThan(0);
+      expect(logged.length).toBeLessThanOrEqual(10);
+    }
+    expect(JSON.stringify(entries).length).toBeLessThan(10000);
   });
 });
