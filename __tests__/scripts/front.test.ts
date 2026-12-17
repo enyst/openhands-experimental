@@ -521,6 +521,16 @@ describe("front/server.mjs with its upstreams", () => {
 describe("the exit filter on what goes back to readers", () => {
   const leaky = { llm: { api_key: "sk-live-0123456789abcdef" } };
   const clean = { llm: { api_key: "**********" } };
+  const page = {
+    total: 3,
+    next_page_id: "next-fixture",
+    summary: { label: "reading list", complete: false },
+    items: Array.from({ length: 3 }, (_, i) => ({
+      title: "chapter " + i,
+      text: "a".repeat(41000),
+    })),
+    tags: ["fiction", "reference"],
+  };
   let asked: unknown[] = [];
   let modelDown = false;
   let malformed = false;
@@ -538,6 +548,11 @@ describe("the exit filter on what goes back to readers", () => {
   const agentServer = createServer((req, res) => {
     if (req.url === "/api/conversations/count" && !req.headers.authorization) {
       res.writeHead(401).end();
+      return;
+    }
+    if (req.url === "/api/page") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(page));
       return;
     }
     if (req.url === "/api/large") {
@@ -645,6 +660,26 @@ describe("the exit filter on what goes back to readers", () => {
     expect(await held.json()).toMatchObject({ error: { code: "held_back" } });
     expect([passed.status, await passed.json()]).toEqual([200, clean]);
     expect(asked).toEqual([leaky, clean]);
+  });
+
+  it("checks every field of a large reader page and returns the original document", async () => {
+    asked = [];
+    const response = await get("/api/page", readKey);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(JSON.stringify(page));
+    const { items, ...metadata } = page;
+    expect(asked).toContainEqual(metadata);
+    const batches = asked.filter(
+      (piece): piece is { items: unknown[] } =>
+        typeof piece === "object" &&
+        piece !== null &&
+        "items" in piece &&
+        Array.isArray(piece.items),
+    );
+    expect(batches.flatMap((piece) => piece.items)).toEqual(items);
+    expect(asked.every((piece) => JSON.stringify(piece).length <= 80000)).toBe(
+      true,
+    );
   });
 
   it("lets Guest's ordinary reads through, checked", async () => {
@@ -879,6 +914,54 @@ describe("bounded reader decision diagnostics", () => {
       expect(JSON.stringify(entries)).not.toContain("private");
     },
   );
+  it.each(["allow", "held", "unavailable"] as const)(
+    "accounts for the page metadata verdict on %s",
+    async (outcome) => {
+      const entries: object[] = [];
+      const filter = createExitFilter({
+        ask: async (state) => {
+          if (
+            typeof state === "object" &&
+            state !== null &&
+            "summary" in state
+          ) {
+            if (outcome === "unavailable") throw new Error("mock outage");
+            if (outcome === "held") return 0.8;
+          }
+          return 0.01;
+        },
+        record: (_action: string, entry: object) => entries.push(entry),
+      });
+      const page = {
+        items: [{ text: "a".repeat(60000) }, { text: "b".repeat(30000) }],
+        summary: "fixture metadata",
+      };
+      expect(await filter.check(page, "http")).toBe(outcome);
+      expect(entries[0]).toMatchObject({ outcome });
+      if (outcome === "unavailable")
+        expect(entries[0]).not.toHaveProperty("verdict");
+      expect(JSON.stringify(entries)).not.toContain("fixture metadata");
+    },
+  );
+  it("covers a long summary on an empty page in bounded overlapping pieces", async () => {
+    const parts: string[] = [];
+    const filter = createExitFilter({
+      ask: async (state) => {
+        parts.push(String(state));
+        return 0.01;
+      },
+      record: () => {},
+    });
+    const summary =
+      "first paragraph " + "context ".repeat(12000) + "final paragraph";
+    expect(await filter.check({ items: [], summary }, "http")).toBe("allow");
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((piece) => piece.length <= 80000)).toBe(true);
+    expect(parts[0].includes('"items":[]')).toBe(true);
+    expect(parts[0].includes("first paragraph")).toBe(true);
+    expect(parts.at(-1)?.includes("final paragraph")).toBe(true);
+  });
+
   it("holds a positive chunk even if another chunk has no verdict", async () => {
     const entries: object[] = [];
     const filter = createExitFilter({

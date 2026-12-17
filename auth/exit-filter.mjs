@@ -134,31 +134,52 @@ export function decisionModel({ url, token, fetchImpl = globalThis.fetch }) {
   };
 }
 
-/** Pieces the model can take whole; an event page splits between events. */
+/** Cover the full page without copying its metadata into every batch. */
 export function chunks(value) {
   const text = typeof value === "string" ? value : JSON.stringify(value);
   if (text.length <= CHUNK_CHARS) return [value];
-  const items = Array.isArray(value) ? value : value?.items;
-  if (Array.isArray(items)) {
-    const out = [];
-    let batch = [];
-    let size = 0;
-    for (const item of items) {
-      const n = JSON.stringify(item).length;
-      if (batch.length && size + n > CHUNK_CHARS) {
-        out.push(batch);
-        batch = [];
-        size = 0;
-      }
-      if (n > CHUNK_CHARS) out.push(...chunks(JSON.stringify(item)));
-      else {
-        batch.push(item);
-        size += n;
-      }
+  if (Array.isArray(value)) return itemChunks(value, false);
+  if (Array.isArray(value?.items)) {
+    if (!value.items.length) return textChunks(text);
+    const { items, ...metadata } = value;
+    const pieces = itemChunks(items, true);
+    if (Object.keys(metadata).length) {
+      const envelope = JSON.stringify(metadata);
+      if (envelope.length <= CHUNK_CHARS) pieces.push(metadata);
+      else pieces.push(...textChunks(envelope));
     }
-    if (batch.length) out.push(batch);
-    return out;
+    return pieces;
   }
+  return textChunks(text);
+}
+
+function itemChunks(items, page) {
+  const out = [];
+  // Include the wrapper, brackets and separators in the model input limit.
+  const overhead = page ? '{"items":[]}'.length : 2;
+  let batch = [];
+  let size = overhead;
+  function flush() {
+    if (!batch.length) return;
+    out.push(page ? { items: batch } : batch);
+    batch = [];
+    size = overhead;
+  }
+  for (const item of items) {
+    const text = JSON.stringify(item);
+    if (size + text.length + (batch.length ? 1 : 0) > CHUNK_CHARS) flush();
+    if (overhead + text.length > CHUNK_CHARS) {
+      out.push(...textChunks(page ? `{"items":[${text}]}` : text));
+    } else {
+      size += text.length + (batch.length ? 1 : 0);
+      batch.push(item);
+    }
+  }
+  flush();
+  return out;
+}
+
+function textChunks(text) {
   // Overlapping slices, so a secret on a boundary is seen whole.
   const out = [];
   for (let i = 0; i < text.length; i += CHUNK_CHARS - 512) {
@@ -214,7 +235,15 @@ export function createExitFilter({ ask, record }) {
     } else {
       // Workers share a bounded page. Wait for all its verdicts so one failed
       // chunk cannot erase a positive verdict on another.
-      const pieces = chunks(value);
+      let pieces;
+      try {
+        pieces = chunks(value);
+      } catch {
+        // The deterministic gates have already run. A failed projection
+        // must not be reported as a completed, clear model decision.
+        pieces = [];
+      }
+      if (!pieces.length) error = "incomplete";
       let next = 0;
       async function worker() {
         inFlight++;
