@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { createCanvasAuth, resolveAuthConfig } from "../../auth/index.mjs";
 import { createMemoryStore } from "../../scripts/mars-secret-store.mjs";
 
-test("F33.guest loads the challenge on demand and retries with a fresh widget", async ({
+test("F33.guest loads the challenge on demand and resets its widget before retry", async ({
   page,
 }, testInfo) => {
   const server = createServer();
@@ -33,7 +33,8 @@ test("F33.guest loads the challenge on demand and retries with a fresh widget", 
       if (attempts === 1) return new Response(null, { status: 503 });
       return Response.json({
         success:
-          JSON.parse(String(init?.body)).response === "guest-public-fixture-2",
+          new URLSearchParams(String(init?.body)).get("response") ===
+          "guest-public-fixture-2",
         hostname: "127.0.0.1",
         action: "guest",
       });
@@ -53,15 +54,27 @@ test("F33.guest loads the challenge on demand and retries with a fresh widget", 
         contentType: "application/javascript",
         body: `
         let count = 0;
+        let challenge;
         window.turnstile = {
           render(box, options) {
             const button = document.createElement('button');
+            button.hidden = true;
             button.textContent = 'Complete test challenge';
-            button.onclick = () => options.callback([options.action, options.sitekey, ++count].join('-'));
+            button.onclick = () => {
+              button.disabled = true;
+              options.callback([options.action, options.sitekey, ++count].join('-'));
+            };
             box.appendChild(button);
-            return button;
+            challenge = button;
+            return "guest-widget";
           },
-          remove(button) { button.remove(); }
+          execute() { challenge.hidden = false; },
+          reset(id) {
+            if (id !== "guest-widget") throw new Error("Wrong widget");
+            challenge.hidden = true;
+            challenge.disabled = false;
+          },
+          remove() { challenge.remove(); }
         };`,
       });
     });
@@ -84,6 +97,8 @@ test("F33.guest loads the challenge on demand and retries with a fresh widget", 
     await solve.click();
     await expect(page.getByText("Sign-in failed. Try again.")).toBeVisible();
     await expect(guest).toBeEnabled();
+    await expect(solve).toBeHidden();
+    await expect(page.getByText("Complete test challenge")).toHaveCount(1);
     await page.screenshot({ path: testInfo.outputPath("retry.png") });
     await guest.click();
     await solve.click();

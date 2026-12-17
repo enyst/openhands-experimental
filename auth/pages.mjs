@@ -199,43 +199,63 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
     });
   }
 
+  var guestWidget;
   var pendingGuest;
+
+  function challengeFailed() {
+    if (pendingGuest && pendingGuest.reject) pendingGuest.reject(new Error(errorBox.dataset.fallback));
+  }
+
   async function signInGuest(button) {
     button.disabled = true;
     errorBox.hidden = true;
     var box = document.querySelector("[data-sitekey]");
     var body = { return_to: returnTo };
-    var attempt = new AbortController();
+    var attempt = {};
     pendingGuest = attempt;
-    var widget;
     try {
       if (box) {
         var api = await loadTurnstile();
-        if (attempt.signal.aborted) return;
-        body.turnstile_token = await new Promise(function (resolve, reject) {
-          function retry() { reject(new Error(errorBox.dataset.fallback)); }
-          attempt.signal.addEventListener("abort", retry, { once: true });
-          widget = api.render(box, {
-            sitekey: box.dataset.sitekey,
-            action: "guest",
-            callback: resolve,
-            retry: "never",
-            "error-callback": retry,
-            "expired-callback": retry,
-            "timeout-callback": retry,
-          });
+        if (pendingGuest !== attempt) return;
+        body["cf-turnstile-response"] = await new Promise(function (resolve, reject) {
+          attempt.resolve = resolve;
+          attempt.reject = reject;
+          if (guestWidget === undefined) {
+            guestWidget = api.render(box, {
+              sitekey: box.dataset.sitekey,
+              action: "guest",
+              execution: "execute",
+              appearance: "execute",
+              callback: function (token) {
+                if (pendingGuest && pendingGuest.resolve) pendingGuest.resolve(token);
+              },
+              retry: "never",
+              "error-callback": challengeFailed,
+              "expired-callback": challengeFailed,
+              "timeout-callback": challengeFailed,
+            });
+          }
+          api.execute(box);
         });
       }
-      if (attempt.signal.aborted) return;
+      if (pendingGuest !== attempt) return;
       buttons.forEach(function (b) { b.disabled = true; });
       var data = await post("/auth/guest", body);
       location.assign(data.return_to);
     } catch (error) {
-      if (attempt.signal.aborted) return;
-      fail(box && !body.turnstile_token ? new Error(errorBox.dataset.fallback) : error);
-    } finally {
-      if (pendingGuest === attempt) pendingGuest = null;
-      if (widget !== undefined) api.remove(widget);
+      if (pendingGuest !== attempt) return;
+      pendingGuest = null;
+      // A failed submission may already have spent the proof. Reset before
+      // enabling retry, and wait for another Guest click to execute again.
+      if (guestWidget !== undefined) {
+        try {
+          api.reset(guestWidget);
+        } catch {
+          box.replaceChildren();
+          guestWidget = undefined;
+        }
+      }
+      fail(box && !body["cf-turnstile-response"] ? new Error(errorBox.dataset.fallback) : error);
     }
   }
 
@@ -271,7 +291,13 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
         return;
       }
       buttons.forEach(function (b) { b.disabled = true; });
-      if (pendingGuest) pendingGuest.abort();
+      challengeFailed();
+      pendingGuest = null;
+      if (guestWidget !== undefined) {
+        var id = guestWidget;
+        guestWidget = undefined;
+        try { window.turnstile.remove(id); } catch {}
+      }
       post("/auth/" + button.dataset.provider + "/begin", { invite: invite, return_to: returnTo })
         .then(function (data) { location.assign(data.authorize_url); }, fail);
     });

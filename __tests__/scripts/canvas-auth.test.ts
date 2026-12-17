@@ -1186,28 +1186,33 @@ describe("guest", () => {
     await turnGuestOn(writer);
     for (const token of [
       undefined,
+      "",
       "a".repeat(2049),
       "wrong-host",
       "wrong-action",
       "expired",
     ]) {
       expect(
-        (await guest.post("/auth/guest", { turnstile_token: token })).status,
+        (await guest.post("/auth/guest", { "cf-turnstile-response": token }))
+          .status,
       ).toBe(403);
       expect(guest.cookie).toBeNull();
     }
     expect(verify).toHaveBeenCalledTimes(3);
-    expect(JSON.parse(verify.mock.calls[0][0].body)).toEqual({
+    expect(Object.fromEntries(verify.mock.calls[0][0].body)).toEqual({
       secret: "fixture-secret",
       response: "wrong-host",
     });
-    const proof = { turnstile_token: "accepted" };
+    const proof = { "cf-turnstile-response": "accepted" };
     expect((await guest.post("/auth/guest", proof)).status).toBe(200);
     const other = browser(host);
     expect((await other.post("/auth/guest", proof)).status).toBe(403);
     expect(
-      (await other.post("/auth/guest", { turnstile_token: "unavailable" }))
-        .status,
+      (
+        await other.post("/auth/guest", {
+          "cf-turnstile-response": "unavailable",
+        })
+      ).status,
     ).toBe(503);
     expect(other.cookie).toBeNull();
     expect((await (await guest.get("/auth/me")).json()).member).toMatchObject({
@@ -1237,7 +1242,7 @@ describe("guest", () => {
       await guest.post("/auth/guest", {});
     }
     const limited = await guest.post("/auth/guest", {
-      turnstile_token: "fixture",
+      "cf-turnstile-response": "fixture",
     });
     expect(limited.status).toBe(429);
     expect(verify).not.toHaveBeenCalled();
@@ -1250,7 +1255,8 @@ describe("guest", () => {
     await turnGuestOn(await signedInWriter(host));
     const guest = browser(host);
     expect(
-      (await guest.post("/auth/guest", { turnstile_token: "fixture" })).status,
+      (await guest.post("/auth/guest", { "cf-turnstile-response": "fixture" }))
+        .status,
     ).toBe(503);
     expect(guest.cookie).toBeNull();
   });

@@ -26,8 +26,7 @@ export function guestVerifier({ keyring, fetchImpl, publicOrigin }) {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.timeout(3000),
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ secret, response: token }),
+          body: new URLSearchParams({ secret, response: token }),
         },
       );
       if (!response.ok) return "unavailable";

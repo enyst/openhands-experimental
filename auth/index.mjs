@@ -837,10 +837,11 @@ export function createCanvasAuth({
     }
     const body = await readJson(req);
     if (verifyGuest) {
-      const result = await verifyGuest(body.turnstile_token);
+      const token = body["cf-turnstile-response"];
+      const result = await verifyGuest(token);
       if (result === "unavailable")
         throw new HttpError(503, "unavailable", copy.failed);
-      if (result !== "verified" || !store.claimGuestProof(body.turnstile_token))
+      if (result !== "verified" || !store.claimGuestProof(token))
         throw new HttpError(403, "invalid", copy.failed);
     }
     const session = store.createSession(GUEST_ID, {
