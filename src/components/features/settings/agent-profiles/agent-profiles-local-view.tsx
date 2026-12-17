@@ -455,13 +455,46 @@ export function AgentProfilesLocalView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
+      <header
+        data-testid="agent-profile-editor-actions"
+        className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 bg-background py-2"
+      >
         <BackNavButton
           testId="back-to-agent-profiles"
           onClick={handleBackToList}
         >
           {t(I18nKey.BUTTON$BACK)}
         </BackNavButton>
+        <div className="flex items-center gap-3">
+          <p
+            data-testid="agent-profile-save-status"
+            role="status"
+            className="text-xs text-tertiary-alt"
+          >
+            {t(
+              hasUnsavedChanges
+                ? I18nKey.SETTINGS$AGENT_PROFILE_UNSAVED_CHANGES
+                : I18nKey.SETTINGS$AGENT_PROFILE_NO_CHANGES,
+            )}
+          </p>
+          <BrandButton
+            testId="save-agent-profile-btn"
+            type="button"
+            variant="primary"
+            onClick={handleSave}
+            isDisabled={
+              !isNameValid ||
+              isSaving ||
+              !saveControl?.isValid ||
+              !hasUnsavedChanges
+            }
+            aria-busy={isSaving}
+          >
+            {isSaving ? t(I18nKey.SETTINGS$SAVING) : t(I18nKey.BUTTON$SAVE)}
+          </BrandButton>
+        </div>
+      </header>
+      <div className="flex flex-col gap-2">
         <Typography.H2 testId="agent-profile-editor-title">
           {editorTitle}
         </Typography.H2>
@@ -517,21 +550,6 @@ export function AgentProfilesLocalView() {
           onClick={handleBackToList}
         >
           {t(I18nKey.BUTTON$CANCEL)}
-        </BrandButton>
-        <BrandButton
-          testId="save-agent-profile-btn"
-          type="button"
-          variant="primary"
-          onClick={handleSave}
-          isDisabled={
-            !isNameValid ||
-            isSaving ||
-            !saveControl?.isValid ||
-            !hasUnsavedChanges
-          }
-          aria-busy={isSaving}
-        >
-          {isSaving ? t(I18nKey.SETTINGS$SAVING) : t(I18nKey.BUTTON$SAVE)}
         </BrandButton>
       </div>
     </div>

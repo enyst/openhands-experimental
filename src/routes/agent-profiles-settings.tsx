@@ -1,3 +1,4 @@
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { AgentProfilesLocalView } from "#/components/features/settings/agent-profiles";
 
 export const handle = { hideTitle: false };
@@ -11,5 +12,7 @@ export const handle = { hideTitle: false };
  * name is historical ("LocalView"); it is backend-agnostic.
  */
 export default function AgentProfilesSettingsRoute() {
-  return <AgentProfilesLocalView />;
+  // Close a previously opened editor when this host becomes read-only.
+  const readOnly = useIsReadMember();
+  return <AgentProfilesLocalView key={readOnly ? "read" : "edit"} />;
 }

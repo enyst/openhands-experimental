@@ -1146,46 +1146,67 @@ export function AgentSettingsScreen({
 
   const isSaving = acpCredentialForm.isSaving;
 
+  const handleAgentTypeChange = (newType: AgentType) => {
+    if (newType === agentType) return;
+    setAgentType(newType);
+    if (newType === "acp" && !commandText) {
+      const preferred = acpProviders[0];
+      if (preferred) {
+        setCommandText(formatCommand(preferred.default_command));
+        setAcpModel(getAcpPreferredDefaultModel(preferred.key) ?? "");
+        setIsCustomAcpModel(false);
+        if (secretsMode === "custom") addProviderSecrets(preferred.key);
+      }
+    } else if (
+      newType === "acp" &&
+      agentType !== "acp" &&
+      secretsMode === "custom"
+    ) {
+      addProviderSecrets(selectedPreset);
+    } else if (newType === "openhands") {
+      setIsCustomAcpModel(false);
+    }
+  };
+
+  const agentTypeOptions: { key: AgentType; label: string }[] = [
+    { key: "openhands", label: t(I18nKey.SETTINGS$AGENT_TYPE_OPENHANDS) },
+    { key: "acp", label: t(I18nKey.SETTINGS$AGENT_TYPE_ACP) },
+  ];
+
   return (
     <div
       data-testid="agent-settings-screen"
       className="flex flex-col gap-6 pb-8 max-w-2xl"
     >
-      <SettingsDropdownInput
-        testId="agent-type-selector"
-        name="agent-type"
-        label={t(I18nKey.SETTINGS$NAV_AGENT)}
-        items={[
-          {
-            key: "openhands",
-            label: t(I18nKey.SETTINGS$AGENT_TYPE_OPENHANDS),
-          },
-          { key: "acp", label: t(I18nKey.SETTINGS$AGENT_TYPE_ACP) },
-        ]}
-        selectedKey={agentType}
-        onSelectionChange={(key) => {
-          if (!key) return;
-          const newType = key as AgentType;
-          setAgentType(newType);
-          if (newType === "acp" && !commandText) {
-            const preferred = acpProviders[0];
-            if (preferred) {
-              setCommandText(formatCommand(preferred.default_command));
-              setAcpModel(getAcpPreferredDefaultModel(preferred.key) ?? "");
-              setIsCustomAcpModel(false);
-              if (secretsMode === "custom") addProviderSecrets(preferred.key);
-            }
-          } else if (
-            newType === "acp" &&
-            agentType !== "acp" &&
-            secretsMode === "custom"
-          ) {
-            addProviderSecrets(selectedPreset);
-          } else if (newType === "openhands") {
-            setIsCustomAcpModel(false);
-          }
-        }}
-      />
+      <fieldset
+        className="flex flex-col gap-2.5"
+        data-testid="agent-type-selector"
+      >
+        <legend className="text-sm">{t(I18nKey.SETTINGS$NAV_AGENT)}</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {agentTypeOptions.map((option) => (
+            <label
+              key={option.key}
+              className={cn(
+                "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors cursor-pointer",
+                agentType === option.key
+                  ? "border-contrast bg-interactive-hover text-contrast"
+                  : "border-border bg-surface text-muted hover:border-contrast/40 hover:text-contrast",
+              )}
+            >
+              <input
+                type="radio"
+                name="agent-type"
+                value={option.key}
+                data-testid={`agent-type-selector-option-${option.key}`}
+                checked={agentType === option.key}
+                onChange={() => handleAgentTypeChange(option.key)}
+              />
+              {option.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       {isAcp ? null : llmPicker}
 
