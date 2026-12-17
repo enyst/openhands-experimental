@@ -92,7 +92,6 @@ import {
   resolveWindowsCommand,
   signalProcessTree,
 } from "./dev-process-utils.mjs";
-import { fileLog, stripAnsi } from "./logger.mjs";
 import {
   bindHostArgs,
   DEFAULT_BIND_HOST,
@@ -105,13 +104,14 @@ import {
   frontEnv,
   localSignInLink,
 } from "../front/launch.mjs";
+import { loadSharedDefaults } from "./shared-defaults.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(__dirname, "..");
 
 // ── Centralized config (single source of truth for versions, ports, etc.) ───
-const SHARED_DEFAULTS = JSON.parse(
-  readFileSync(join(projectRoot, "config", "defaults.json"), "utf-8"),
+const SHARED_DEFAULTS = loadSharedDefaults(
+  join(projectRoot, "config", "defaults.json"),
 );
 
 const DEFAULT_AUTOMATION_REPO = "https://github.com/OpenHands/automation";

@@ -20,14 +20,12 @@ import { fileURLToPath } from "node:url";
 // Docker entrypoint can run it as a CLI. Re-exported below for back-compat
 // (dev-with-automation.mjs and tests still import it from here).
 import { buildRuntimeServicesInfo } from "./runtime-services-info.mjs";
+import { loadSharedDefaults } from "./shared-defaults.mjs";
 
 // ── Centralized config (single source of truth for versions, ports, etc.) ───
 const __dev_safe_dirname = path.dirname(fileURLToPath(import.meta.url));
-const SHARED_DEFAULTS = JSON.parse(
-  readFileSync(
-    path.join(__dev_safe_dirname, "..", "config", "defaults.json"),
-    "utf-8",
-  ),
+const SHARED_DEFAULTS = loadSharedDefaults(
+  path.join(__dev_safe_dirname, "..", "config", "defaults.json"),
 );
 
 const DEFAULT_BACKEND_PORT = SHARED_DEFAULTS.ports.agentServer;
