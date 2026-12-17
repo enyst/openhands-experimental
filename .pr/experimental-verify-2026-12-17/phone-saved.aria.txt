@@ -1,0 +1,8 @@
+http://127.0.0.1:18800/settings/conversation-limits
+- text: Max Iterations Optional
+- spinbutton "Max Iterations Optional": "450"
+- paragraph: Maximum number of iterations the conversation will run before stopping.
+- text: Default budget per conversation (USD) Optional
+- spinbutton "Default budget per conversation (USD) Optional": "1.25"
+- paragraph: Default maximum LLM cost, in USD, for new conversations. Each new conversation stops once its cost reaches it. Changing it does not affect existing conversations. Leave empty for no limit.
+- button "Save Changes" [disabled]
