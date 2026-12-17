@@ -22,6 +22,12 @@ const severities = async (source: string, filePath: string) => {
 
 describe("Canvas arbitrary-value guard adoption", () => {
   it.each([
+    "src/components/features/conversation/conversation-name-context-menu.tsx",
+    "src/components/features/conversation-panel/local-new-conversation-menu.tsx",
+    "src/components/features/conversation/conversation-git-actions-menu.tsx",
+    "src/components/features/conversation/conversation-overview-context-menu.tsx",
+    "src/components/features/conversation/conversation-tabs/conversation-tabs-context-menu.tsx",
+    "src/components/features/conversation/conversation-overview-toggle.tsx",
     "src/components/shared/modals/modal-backdrop.tsx",
     "src/components/features/backends/environment-switch-overlay.tsx",
     "src/components/features/backends/manage-backends-modal.tsx",
@@ -59,6 +65,8 @@ describe("Canvas arbitrary-value guard adoption", () => {
     "src/components/features/chat/change-agent-button.tsx",
     "src/components/features/chat/chat-message.tsx",
     "src/components/features/chat/components/chat-input-container.tsx",
+    "src/components/features/chat/components/chat-input-actions.tsx",
+    "src/components/features/chat/components/chat-input-model.tsx",
     "src/components/features/chat/plan-preview.tsx",
     "src/components/features/conversation/conversation-main/conversation-main.tsx",
     "src/components/features/chat/drag-over.tsx",
