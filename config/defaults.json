@@ -11,7 +11,7 @@
     "ref": "ebf556e5036606f14e8842f1ab93095e3116f331b143581010c5ddb2ddc28201"
   },
   "compatibility": {
-    "minimumAgentServer": "1.63.1"
+    "minimumAgentServer": "1.64.0"
   },
   "python": {
     "_comment": "Interpreter request the npm and desktop launchers pass to uvx as --python for agent-server and automation. Without it uvx downloads the newest CPython when it finds no suitable interpreter, which breaks every autumn until the SDK's compiled dependencies (lmnr-claude-code-proxy, fastuuid) publish wheels for the new release (OpenHands/OpenHands#18654). Raise the upper bound once they do. UV_PYTHON in the environment replaces it.",
