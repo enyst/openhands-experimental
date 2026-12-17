@@ -27,6 +27,7 @@ interface ConversationPanelRowProps {
   isInMobileDrawer: boolean;
   inPinnedSection: boolean;
   allowEditTags: boolean;
+  allowShareWithOrg: boolean;
   showHoverMetadata: boolean;
   showRepoBranchMetadata: boolean;
   showLlmProfiles: boolean;
@@ -45,6 +46,7 @@ interface ConversationPanelRowProps {
   ) => TurnIntoProjectCommand | undefined;
   handleConversationTitleChange: (id: string, title: string) => void;
   handleTogglePin: (conversation: AppConversation) => void;
+  handleToggleShared: (id: string, isShared: boolean) => void;
   setOpenContextMenuId: (id: string | null) => void;
 }
 
@@ -63,6 +65,7 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
   isInMobileDrawer,
   inPinnedSection,
   allowEditTags,
+  allowShareWithOrg,
   showHoverMetadata,
   showRepoBranchMetadata,
   showLlmProfiles,
@@ -79,6 +82,7 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
   turnIntoProjectCommand,
   handleConversationTitleChange,
   handleTogglePin,
+  handleToggleShared,
   setOpenContextMenuId,
 }: ConversationPanelRowProps) {
   const runtimeMissing = isMissingSandboxStatus(conversation.sandbox_status);
@@ -209,6 +213,12 @@ export const ConversationPanelRow = React.memo(function ConversationPanelRow({
           isPinned={isPinned}
           onTogglePin={() => handleTogglePin(conversation)}
           alwaysShowPinIcon={isPinned && !inPinnedSection}
+          isShared={!!conversation.public}
+          onToggleShared={
+            allowShareWithOrg
+              ? (isShared) => handleToggleShared(conversation.id, isShared)
+              : undefined
+          }
         />
       </NavigationLink>
     </Tooltip>

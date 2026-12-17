@@ -32,6 +32,7 @@ import { Provider } from "#/types/settings";
 import type { LocalWorkspace } from "#/types/workspace";
 import { useUpdateConversation } from "#/hooks/mutation/use-update-conversation";
 import { useUpdateConversationTags } from "#/hooks/mutation/use-update-conversation-tags";
+import { useUpdateConversationPublicFlag } from "#/hooks/mutation/use-update-conversation-public-flag";
 import { EditConversationTagsModal } from "./edit-conversation-tags-modal";
 import {
   displayErrorToast,
@@ -55,6 +56,7 @@ import { ConversationPanelNewThreadPicker } from "./conversation-panel-new-threa
 import { ConversationGroupFolderList } from "./conversation-group-folder-list";
 import { ConversationPanelPinnedSection } from "./conversation-panel-pinned-section";
 import { SharedConversationList } from "./shared-conversation-list";
+import { SharedConversationLayoutsMenu } from "./shared-conversation-layouts-menu";
 import { SegmentedToggle } from "#/components/features/files-tab/segmented-toggle";
 import { ConversationSubConversationGroup } from "./conversation-sub-conversation-group";
 import {
@@ -118,14 +120,11 @@ export function ConversationPanel({
   const isSharedConversationDiscoveryEnabled = useSharedConversationDiscovery();
   // Members share conversations with a cloud team workspace only: a personal
   // one's org id is the user id, and it has no other members to list for.
+  const isTeamOrg =
+    activeBackend.kind === "cloud" && !!orgId && !!userId && orgId !== userId;
   // An Org Admin can also hide the list from the org's members.
   const canShowSharedList =
-    !compact &&
-    activeBackend.kind === "cloud" &&
-    !!orgId &&
-    !!userId &&
-    orgId !== userId &&
-    isSharedConversationDiscoveryEnabled;
+    !compact && isTeamOrg && isSharedConversationDiscoveryEnabled;
   const [listScope, setListScope] = React.useState<"private" | "shared">(
     "private",
   );
@@ -1046,6 +1045,7 @@ export function ConversationPanel({
   const { mutate: pauseConversation } = useUnifiedPauseConversation();
   const { mutate: updateConversation } = useUpdateConversation();
   const { mutate: updateConversationTags } = useUpdateConversationTags();
+  const { mutate: updatePublicFlag } = useUpdateConversationPublicFlag();
 
   // The next page of conversations is loaded only via the explicit "Load
   // more" link rendered at the end of the list — there is no scroll-driven
@@ -1196,6 +1196,13 @@ export function ConversationPanel({
       unpinConversation(activeBackend.id, conversation.id);
     },
     [activeBackend.id, unpinConversation, updateConversationTagFlags],
+  );
+
+  const handleToggleShared = React.useCallback(
+    (conversationId: string, isShared: boolean) => {
+      updatePublicFlag({ conversationId, isPublic: isShared });
+    },
+    [updatePublicFlag],
   );
 
   const handleStopConversation = React.useCallback((conversationId: string) => {
@@ -1448,6 +1455,7 @@ export function ConversationPanel({
           isInMobileDrawer={isInMobileDrawer}
           inPinnedSection={!!options?.inPinnedSection}
           allowEditTags={activeBackend.kind === "local"}
+          allowShareWithOrg={isTeamOrg}
           showHoverMetadata={showHoverMetadata}
           showRepoBranchMetadata={showRepoBranchMetadata}
           showLlmProfiles={showLlmProfiles}
@@ -1470,6 +1478,7 @@ export function ConversationPanel({
           turnIntoProjectCommand={turnIntoProjectCommand}
           handleConversationTitleChange={handleConversationTitleChange}
           handleTogglePin={handleTogglePin}
+          handleToggleShared={handleToggleShared}
           setOpenContextMenuId={setOpenContextMenuId}
         />
       );
@@ -1493,8 +1502,10 @@ export function ConversationPanel({
       turnIntoProjectCommand,
       handleStopConversation,
       handleTogglePin,
+      handleToggleShared,
       handleUnarchiveProject,
       isRowArchived,
+      isTeamOrg,
       onClose,
       openContextMenuId,
       pinnedIds,
@@ -1600,8 +1611,16 @@ export function ConversationPanel({
               <ConversationPanelNewThreadPicker
                 backendKind={activeBackend.kind}
               />
-              {/* Its filters and "Delete all" act on the private list only. */}
-              {!showSharedList && (
+              {/* The View settings apply to whichever list shows. The shared
+                  list's menu offers that list's facets and no "Delete all". */}
+              {showSharedList ? (
+                <SharedConversationLayoutsMenu
+                  menuOpen={filterMenuOpen}
+                  setMenuOpen={setFilterMenuOpen}
+                  menuRef={filterMenuRef}
+                  backendKind={activeBackend.kind}
+                />
+              ) : (
                 <ConversationLayoutsMenu
                   menuOpen={filterMenuOpen}
                   setMenuOpen={setFilterMenuOpen}
@@ -1643,7 +1662,7 @@ export function ConversationPanel({
 
       {/* Sits above the list, not inside the scroll container: a filter that
           scrolls out of view is a filter the user can't see. */}
-      {!compact && !showSharedList && (
+      {!compact && (
         <ConversationActiveTagFilters
           selectedFacets={selectedTagFacets}
           onToggleFacet={toggleTagFacet}
