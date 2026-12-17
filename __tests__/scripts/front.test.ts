@@ -9,7 +9,7 @@ import {
 import { connect as netConnect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { server as mswServer } from "#/mocks/node";
 
 import {
@@ -522,22 +522,36 @@ describe("the exit filter on what goes back to readers", () => {
   const leaky = { llm: { api_key: "sk-live-0123456789abcdef" } };
   const clean = { llm: { api_key: "**********" } };
   const page = {
-    total: 3,
+    total: 12,
     next_page_id: "next-fixture",
     summary: { label: "reading list", complete: false },
-    items: Array.from({ length: 3 }, (_, i) => ({
+    items: Array.from({ length: 12 }, (_, i) => ({
       title: "chapter " + i,
-      text: "a".repeat(41000),
+      text: "a".repeat(10000),
     })),
     tags: ["fiction", "reference"],
+  };
+  const slowPage = {
+    ...page,
+    items: page.items.map(({ title }) => ({
+      title,
+      text: "slow-fixture ".repeat(760),
+    })),
   };
   let asked: unknown[] = [];
   let modelDown = false;
   let malformed = false;
   let modelDelayMs = 0;
   // A stand-in for the decision model: a value with "sk-live" is a secret.
-  const ask = async (state: unknown) => {
+  const ask = async (state: unknown, signal?: AbortSignal) => {
     asked.push(state);
+    if (JSON.stringify(state).includes("slow-fixture")) {
+      return new Promise<number>((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason), {
+          once: true,
+        });
+      });
+    }
     await new Promise((resolve) => setTimeout(resolve, modelDelayMs));
     if (modelDown) throw new Error("529");
     if (malformed) return NaN;
@@ -550,9 +564,9 @@ describe("the exit filter on what goes back to readers", () => {
       res.writeHead(401).end();
       return;
     }
-    if (req.url === "/api/page") {
+    if (req.url === "/api/page" || req.url === "/api/slow-page") {
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(page));
+      res.end(JSON.stringify(req.url === "/api/page" ? page : slowPage));
       return;
     }
     if (req.url === "/api/large") {
@@ -573,6 +587,14 @@ describe("the exit filter on what goes back to readers", () => {
   });
   const events = new WebSocketServer({ server: agentServer });
   events.on("connection", (ws, req) => {
+    if (req.url === "/sockets/slow-page") {
+      ws.send(
+        JSON.stringify({ text: "one", notes: "slow-fixture ".repeat(15000) }),
+      );
+      ws.send(JSON.stringify({ text: "two" }));
+      ws.close(1000);
+      return;
+    }
     if (req.url === "/sockets/finished") {
       // A run that ends: its last events, then a normal close.
       ws.send(JSON.stringify({ kind: "MessageEvent", text: "one" }));
@@ -662,6 +684,20 @@ describe("the exit filter on what goes back to readers", () => {
     expect(asked).toEqual([leaky, clean]);
   });
 
+  it("delivers a permitted multi-piece page when its single check expires", async () => {
+    asked = [];
+    const response = await get("/api/slow-page", readKey);
+    expect(response.status).toBe(200);
+    expect((await response.text()) === JSON.stringify(slowPage)).toBe(true);
+    expect(asked).toHaveLength(8);
+    expect(details.at(-1)).toMatchObject({
+      transport: "http",
+      outcome: "unavailable",
+      error: "timeout",
+    });
+    expect(details.at(-1)).not.toHaveProperty("verdict");
+    expect(JSON.stringify(details.at(-1))).not.toContain("slow-fixture");
+  }, 8000);
   it("checks every field of a large reader page and returns the original document", async () => {
     asked = [];
     const response = await get("/api/page", readKey);
@@ -677,9 +713,9 @@ describe("the exit filter on what goes back to readers", () => {
         Array.isArray(piece.items),
     );
     expect(batches.flatMap((piece) => piece.items)).toEqual(items);
-    expect(asked.every((piece) => JSON.stringify(piece).length <= 80000)).toBe(
-      true,
-    );
+    expect(
+      asked.every((piece) => Buffer.byteLength(JSON.stringify(piece)) <= 16384),
+    ).toBe(true);
   });
 
   it("lets Guest's ordinary reads through, checked", async () => {
@@ -840,6 +876,27 @@ describe("the exit filter on what goes back to readers", () => {
     }
   });
 
+  it("drains the last frames in order after a multi-piece decision expires", async () => {
+    const start = details.length;
+    const ws = new WebSocket(
+      origin.replace("http", "ws") + "/sockets/slow-page",
+      { headers: { Authorization: "Bearer " + readKey, Origin: origin } },
+    );
+    const got: string[] = [];
+    ws.on("message", (data) => got.push(JSON.parse(String(data)).text));
+    const code = await new Promise<number>((resolve) =>
+      ws.on("close", resolve),
+    );
+    expect([code, got]).toEqual([1000, ["one", "two"]]);
+    expect(details.slice(start)).toContainEqual(
+      expect.objectContaining({
+        transport: "socket",
+        outcome: "unavailable",
+        error: "timeout",
+      }),
+    );
+  }, 8000);
+
   it("checks a reader's socket events, drops token streaming, and closes at a secret", async () => {
     audit.length = 0;
     const ws = new WebSocket(
@@ -956,7 +1013,9 @@ describe("bounded reader decision diagnostics", () => {
       "first paragraph " + "context ".repeat(12000) + "final paragraph";
     expect(await filter.check({ items: [], summary }, "http")).toBe("allow");
     expect(parts.length).toBeGreaterThan(1);
-    expect(parts.every((piece) => piece.length <= 80000)).toBe(true);
+    expect(
+      parts.every((piece) => Buffer.byteLength(JSON.stringify(piece)) <= 16384),
+    ).toBe(true);
     expect(parts[0].includes('"items":[]')).toBe(true);
     expect(parts[0].includes("first paragraph")).toBe(true);
     expect(parts.at(-1)?.includes("final paragraph")).toBe(true);
@@ -979,6 +1038,84 @@ describe("bounded reader decision diagnostics", () => {
       score: 0.75,
       verdict: "secret",
     });
+  });
+  it.each([false, true])(
+    "shares a single deadline across waves and preserves a completed hold (%s)",
+    async (positive) => {
+      vi.useFakeTimers();
+      try {
+        const entries: object[] = [];
+        const signals: AbortSignal[] = [];
+        const ask = decisionModel({
+          url: "http://localhost/mock",
+          token: "fixture",
+          fetchImpl: async (_url, init) => {
+            const signal = init!.signal!;
+            signals.push(signal);
+            const call = signals.length;
+            await new Promise<void>((resolve, reject) => {
+              const onAbort = () => {
+                clearTimeout(timer);
+                reject(signal.reason);
+              };
+              const timer = setTimeout(() => {
+                signal.removeEventListener("abort", onAbort);
+                resolve();
+              }, 2000);
+              signal.addEventListener("abort", onAbort, { once: true });
+            });
+            return Response.json({
+              answers: { leak: { noul: positive && call === 1 ? 0.9 : 0.1 } },
+            });
+          },
+        });
+        const filter = createExitFilter({
+          ask,
+          record: (_action: string, entry: object) => entries.push(entry),
+        });
+        const result = filter.check(
+          {
+            items: Array.from({ length: 30 }, () => ({
+              text: "a".repeat(10000),
+            })),
+          },
+          "http",
+        );
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(entries[0]).toMatchObject({
+          outcome: positive ? "held" : "unavailable",
+          error: "timeout",
+        });
+        expect(await result).toBe(positive ? "held" : "unavailable");
+        expect(signals.length).toBeGreaterThan(8);
+        expect(new Set(signals).size).toBe(1);
+        expect(signals[0].aborted).toBe(true);
+        const admitted = signals.length;
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(signals.length).toBe(admitted);
+        const next = filter.check("ordinary", "http");
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(await next).toBe("allow");
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+  it("bounds serialized multilingual state including escaping", async () => {
+    const sizes: number[] = [];
+    const filter = createExitFilter({
+      ask: async (piece) => {
+        sizes.push(Buffer.byteLength(JSON.stringify(piece)));
+        return 0.01;
+      },
+      record: () => {},
+    });
+    expect(
+      await filter.check({ items: [{ text: '春🌱"'.repeat(9000) }] }, "http"),
+    ).toBe("allow");
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(16384);
   });
   it("does not retain more work when all eight model calls are occupied", async () => {
     let finish!: (score: number) => void;

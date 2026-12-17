@@ -37,8 +37,10 @@ export const EXIT_FILTER_SECRETS = {
 // At or above this probability an answer is held back.
 const THRESHOLD = 0.5;
 const TIMEOUT_MS = 3000;
-// About 4 characters a token; the model takes ~32k tokens of state.
-const CHUNK_CHARS = 80_000;
+// Clef-flash documents 24,576 tokens and possible truncation. Limit the
+// serialized state in UTF-8 bytes to leave room for the question and framing.
+// This is a conservative estimate, not a provider tokenizer.
+const MAX_STATE_BYTES = 16_384;
 // A reader's answer larger than this is held back rather than checked.
 const MAX_CHECKED_BYTES = 2_000_000;
 // Socket events waiting for a check, per reader socket; past it the socket closes.
@@ -116,10 +118,10 @@ export function isAllowedModelUrl(url) {
  * that the state carries a secret.
  *
  * @param {{ url: string, token: string, fetchImpl?: typeof fetch }} options
- * @returns {(state: unknown) => Promise<number>}
+ * @returns {(state: unknown, signal?: AbortSignal) => Promise<number>}
  */
 export function decisionModel({ url, token, fetchImpl = globalThis.fetch }) {
-  return async (state) => {
+  return async (state, signal = AbortSignal.timeout(TIMEOUT_MS)) => {
     const response = await fetchImpl(url, {
       method: "POST",
       redirect: "error",
@@ -128,7 +130,7 @@ export function decisionModel({ url, token, fetchImpl = globalThis.fetch }) {
         "content-type": "application/json",
       },
       body: JSON.stringify({ state, questions: QUESTIONS }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     });
     return readScore(response);
   };
@@ -136,8 +138,9 @@ export function decisionModel({ url, token, fetchImpl = globalThis.fetch }) {
 
 /** Cover the full page without copying its metadata into every batch. */
 export function chunks(value) {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  if (text.length <= CHUNK_CHARS) return [value];
+  const serialized = JSON.stringify(value);
+  if (Buffer.byteLength(serialized) <= MAX_STATE_BYTES) return [value];
+  const text = typeof value === "string" ? value : serialized;
   if (Array.isArray(value)) return itemChunks(value, false);
   if (Array.isArray(value?.items)) {
     if (!value.items.length) return textChunks(text);
@@ -145,7 +148,7 @@ export function chunks(value) {
     const pieces = itemChunks(items, true);
     if (Object.keys(metadata).length) {
       const envelope = JSON.stringify(metadata);
-      if (envelope.length <= CHUNK_CHARS) pieces.push(metadata);
+      if (Buffer.byteLength(envelope) <= MAX_STATE_BYTES) pieces.push(metadata);
       else pieces.push(...textChunks(envelope));
     }
     return pieces;
@@ -167,11 +170,12 @@ function itemChunks(items, page) {
   }
   for (const item of items) {
     const text = JSON.stringify(item);
-    if (size + text.length + (batch.length ? 1 : 0) > CHUNK_CHARS) flush();
-    if (overhead + text.length > CHUNK_CHARS) {
+    const bytes = Buffer.byteLength(text);
+    if (size + bytes + (batch.length ? 1 : 0) > MAX_STATE_BYTES) flush();
+    if (overhead + bytes > MAX_STATE_BYTES) {
       out.push(...textChunks(page ? `{"items":[${text}]}` : text));
     } else {
-      size += text.length + (batch.length ? 1 : 0);
+      size += bytes + (batch.length ? 1 : 0);
       batch.push(item);
     }
   }
@@ -179,18 +183,35 @@ function itemChunks(items, page) {
   return out;
 }
 
+function isLowSurrogate(code) {
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
 function textChunks(text) {
-  // Overlapping slices, so a secret on a boundary is seen whole.
+  // Include JSON escaping in the byte budget. Overlap adjacent slices and
+  // keep surrogate pairs intact at both ends.
   const out = [];
-  for (let i = 0; i < text.length; i += CHUNK_CHARS - 512) {
-    out.push(text.slice(i, i + CHUNK_CHARS));
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + MAX_STATE_BYTES - 2, text.length);
+    while (
+      Buffer.byteLength(JSON.stringify(text.slice(start, end))) >
+      MAX_STATE_BYTES
+    ) {
+      end = start + Math.floor((end - start) / 2);
+    }
+    if (isLowSurrogate(text.charCodeAt(end))) end--;
+    out.push(text.slice(start, end));
+    if (end === text.length) break;
+    start = end - 512;
+    if (isLowSurrogate(text.charCodeAt(start))) start--;
   }
   return out;
 }
 
 /**
  * @param {object} options
- * @param {(state: unknown) => Promise<number>} options.ask
+ * @param {(state: unknown, signal: AbortSignal) => Promise<number>} options.ask
  * @param {(action: string, details: Record<string, unknown>) => void} options.record
  */
 export function createExitFilter({ ask, record }) {
@@ -233,8 +254,9 @@ export function createExitFilter({ ask, record }) {
     if (inFlight >= MAX_CONCURRENT_CALLS) {
       error = "backpressure";
     } else {
-      // Workers share a bounded page. Wait for all its verdicts so one failed
-      // chunk cannot erase a positive verdict on another.
+      // One deadline covers preparation, all waves and the provider body.
+      const deadline = start + TIMEOUT_MS;
+      const controller = new AbortController();
       let pieces;
       try {
         pieces = chunks(value);
@@ -245,13 +267,25 @@ export function createExitFilter({ ask, record }) {
       }
       if (!pieces.length) error = "incomplete";
       let next = 0;
+      function expired() {
+        if (controller.signal.aborted) return true;
+        if (performance.now() < deadline) return false;
+        expire();
+        return true;
+      }
+      function expire() {
+        error = "timeout";
+        pieces.length = 0;
+        controller.abort();
+      }
       async function worker() {
         inFlight++;
         try {
-          while (next < pieces.length) {
+          while (next < pieces.length && !expired()) {
             const piece = pieces[next++];
             try {
-              const p = await ask(piece);
+              const p = await ask(piece, controller.signal);
+              if (expired()) return;
               if (!validScore(p)) throw new ModelError("malformed");
               score = Math.max(score ?? 0, p);
             } catch (e) {
@@ -269,12 +303,27 @@ export function createExitFilter({ ask, record }) {
           inFlight--;
         }
       }
-      await Promise.all(
-        Array.from(
+      // A slow transport may settle after abort. Bound the reader's wait
+      // independently and keep each slot charged until its worker settles.
+      let timer;
+      const timeout = new Promise((resolve) => {
+        timer = setTimeout(
+          () => {
+            expire();
+            resolve();
+          },
+          Math.max(0, Math.ceil(deadline - performance.now())),
+        );
+      });
+      try {
+        const workers = Array.from(
           { length: Math.min(pieces.length, MAX_CONCURRENT_CALLS - inFlight) },
           worker,
-        ),
-      );
+        );
+        await Promise.race([Promise.all(workers), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
     }
     const outcome =
       score >= THRESHOLD ? "held" : error ? "unavailable" : "allow";
