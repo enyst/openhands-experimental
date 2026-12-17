@@ -59,12 +59,14 @@ import { readCookie, withoutCookie } from "./cookies.mjs";
 import { SAFE_METHODS, createGates } from "./gate.mjs";
 import {
   PAGE_CSP,
+  TURNSTILE_CSP,
   SIGN_IN_SCRIPT,
   pageCopy,
   pageLanguage,
   renderCallbackError,
   renderSignInPage,
 } from "./pages.mjs";
+import { guestVerifier } from "./turnstile.mjs";
 import { ProviderError, createPkce, resolveProviders } from "./providers.mjs";
 import {
   authStateDir,
@@ -318,6 +320,10 @@ export function createCanvasAuth({
     now,
     log,
   });
+  const siteKey = env.OH_CANVAS_TURNSTILE_SITE_KEY?.trim();
+  const verifyGuest =
+    siteKey &&
+    guestVerifier({ keyring, fetchImpl, publicOrigin: config.publicOrigin });
   const model = openReaderModel({ keyring, fetchImpl, log });
   const configured = Boolean(model);
   let active = store.readerCheckEnabled(configured) && configured;
@@ -830,6 +836,13 @@ export function createCanvasAuth({
       throw new HttpError(429, "rate_limited", copy.rateLimited);
     }
     const body = await readJson(req);
+    if (verifyGuest) {
+      const result = await verifyGuest(body.turnstile_token);
+      if (result === "unavailable")
+        throw new HttpError(503, "unavailable", copy.failed);
+      if (result !== "verified" || !store.claimGuestProof(body.turnstile_token))
+        throw new HttpError(403, "invalid", copy.failed);
+    }
     const session = store.createSession(GUEST_ID, {
       guest: true,
       userAgent: req.headers["user-agent"],
@@ -860,6 +873,7 @@ export function createCanvasAuth({
     }
 
     if (isGet && (p === SIGN_IN_PATH || p === `${SIGN_IN_PATH}/`)) {
+      const guest = store.guestOn();
       sendHtml(
         res,
         200,
@@ -869,8 +883,10 @@ export function createCanvasAuth({
             id: pr.id,
             label: pr.label,
           })),
-          guest: store.guestOn(),
+          guest,
+          siteKey,
         }),
+        guest && siteKey ? { "Content-Security-Policy": TURNSTILE_CSP } : {},
       );
       return;
     }

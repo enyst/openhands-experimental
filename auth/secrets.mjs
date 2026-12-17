@@ -14,6 +14,7 @@
  *   node auth/secrets.mjs set google-client-secret
  *   node auth/secrets.mjs set exit-filter-url     (the model's address, exit-filter.mjs)
  *   node auth/secrets.mjs set exit-filter-token   (its Workers AI token)
+ *   node auth/secrets.mjs set turnstile-secret
  *   node auth/secrets.mjs status
  *
  * Run it as the user the Canvas host runs as, in the same session, so it
@@ -34,6 +35,7 @@ import {
   openOsKeychain,
   openSecretStore,
 } from "../scripts/mars-secret-store.mjs";
+import { TURNSTILE_SECRET } from "./turnstile.mjs";
 import { EXIT_FILTER_SECRETS } from "./exit-filter.mjs";
 import { SIGNING_KEY_ACCOUNT } from "./tokens.mjs";
 
@@ -137,6 +139,7 @@ async function readStdin() {
 
 /** Keyring account for each name `set` takes (the signing key aside). */
 const SET_NAMES = {
+  "turnstile-secret": TURNSTILE_SECRET,
   "github-client-secret": PROVIDER_SECRETS.github,
   "google-client-secret": PROVIDER_SECRETS.google,
   "exit-filter-url": EXIT_FILTER_SECRETS.url,
@@ -179,14 +182,20 @@ async function main(argv) {
         }`,
       );
     }
-    // Optional: without both, readers' answers go out unchecked.
-    for (const name of ["exit-filter-url", "exit-filter-token"]) {
+    // Optional keyring entries.
+    for (const name of [
+      "exit-filter-url",
+      "exit-filter-token",
+      "turnstile-secret",
+    ]) {
       let state = "no keyring";
       try {
         if (keyring)
           state = keyring.read(SET_NAMES[name])?.trim()
             ? "stored"
-            : "entry missing (exit filter off)";
+            : name === "turnstile-secret"
+              ? "entry missing"
+              : "entry missing (exit filter off)";
       } catch {
         state = "keyring refused access";
       }

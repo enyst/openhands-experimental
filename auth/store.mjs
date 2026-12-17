@@ -76,6 +76,12 @@ CREATE TABLE IF NOT EXISTS invites (
   used_by TEXT,
   revoked_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS guest_proofs (
+  digest TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS guest_proofs_expiry ON guest_proofs(expires_at);
+
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
   secret_hash TEXT NOT NULL UNIQUE,
@@ -306,6 +312,18 @@ export function openMemberStore({ dir, file, now = Date.now }) {
     },
 
     getMember: (id) => describe(getMemberRow(id)),
+
+    // Siteverify redemption propagates asynchronously. Claim a verified
+    // proof once across requests and restarts for its full five-minute life.
+    claimGuestProof(token) {
+      const t = now();
+      q("DELETE FROM guest_proofs WHERE expires_at <= ?").run(t);
+      return (
+        q(
+          "INSERT INTO guest_proofs VALUES (?, ?) ON CONFLICT(digest) DO NOTHING",
+        ).run(sha256(token), t + 300_000).changes === 1
+      );
+    },
 
     /** Whether Guest is on: a status lookup only, for public requests. */
     guestOn: () =>

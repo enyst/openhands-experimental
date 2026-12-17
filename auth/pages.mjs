@@ -44,6 +44,11 @@ export const PAGE_CSP =
   "img-src 'self' https: data:; connect-src 'self'; form-action 'none'; " +
   "frame-ancestors 'none'; base-uri 'none'";
 
+export const TURNSTILE_CSP = PAGE_CSP.replace(
+  "script-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com",
+);
+
 const STYLE = `
   body { font-family: ui-sans-serif, system-ui, sans-serif; background: #0b0e14;
          color: #e6e6e6; display: grid; place-items: center; min-height: 100vh; margin: 0; }
@@ -92,11 +97,12 @@ export const escapeHtml = (text) =>
   );
 
 /**
- * @param {{ providers: { id: string, label: string }[], guest: boolean, language?: string, message?: string | null }} options
+ * @param {{ providers: { id: string, label: string }[], guest: boolean, siteKey?: string, language?: string, message?: string | null }} options
  */
 export function renderSignInPage({
   providers,
   guest,
+  siteKey,
   language = "en",
   message = null,
 }) {
@@ -110,6 +116,7 @@ export function renderSignInPage({
   const guestBlock = guest
     ? `<div data-guest>
 <button type="button" data-guest-button>${copy.guest}</button>
+${siteKey ? `<div data-sitekey="${escapeHtml(siteKey)}"></div>` : ""}
 <p class="note">${copy.guestNote}</p>
 </div>`
     : "";
@@ -171,6 +178,67 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
     buttons.forEach(function (b) { b.disabled = false; });
   }
 
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      var timer = setTimeout(unavailable, 10000);
+      function unavailable() {
+        clearTimeout(timer);
+        script.remove();
+        reject(new Error(errorBox.dataset.fallback));
+      }
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.onerror = unavailable;
+      script.onload = function () {
+        clearTimeout(timer);
+        if (window.turnstile) resolve(window.turnstile);
+        else unavailable();
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  var pendingGuest;
+  async function signInGuest(button) {
+    button.disabled = true;
+    errorBox.hidden = true;
+    var box = document.querySelector("[data-sitekey]");
+    var body = { return_to: returnTo };
+    var attempt = new AbortController();
+    pendingGuest = attempt;
+    var widget;
+    try {
+      if (box) {
+        var api = await loadTurnstile();
+        if (attempt.signal.aborted) return;
+        body.turnstile_token = await new Promise(function (resolve, reject) {
+          function retry() { reject(new Error(errorBox.dataset.fallback)); }
+          attempt.signal.addEventListener("abort", retry, { once: true });
+          widget = api.render(box, {
+            sitekey: box.dataset.sitekey,
+            action: "guest",
+            callback: resolve,
+            retry: "never",
+            "error-callback": retry,
+            "expired-callback": retry,
+            "timeout-callback": retry,
+          });
+        });
+      }
+      if (attempt.signal.aborted) return;
+      buttons.forEach(function (b) { b.disabled = true; });
+      var data = await post("/auth/guest", body);
+      location.assign(data.return_to);
+    } catch (error) {
+      if (attempt.signal.aborted) return;
+      fail(box && !body.turnstile_token ? new Error(errorBox.dataset.fallback) : error);
+    } finally {
+      if (pendingGuest === attempt) pendingGuest = null;
+      if (widget !== undefined) api.remove(widget);
+    }
+  }
+
   // Already signed in and no invite to redeem: nothing to do here.
   if (!invite) {
     fetch("/auth/me", { credentials: "same-origin" }).then(function (response) {
@@ -198,13 +266,12 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
 
   buttons.forEach(function (button) {
     button.addEventListener("click", function () {
-      buttons.forEach(function (b) { b.disabled = true; });
       if (button.hasAttribute("data-guest-button")) {
-        post("/auth/guest", { return_to: returnTo }).then(function (data) {
-          location.assign(data.return_to);
-        }, fail);
+        signInGuest(button);
         return;
       }
+      buttons.forEach(function (b) { b.disabled = true; });
+      if (pendingGuest) pendingGuest.abort();
       post("/auth/" + button.dataset.provider + "/begin", { invite: invite, return_to: returnTo })
         .then(function (data) { location.assign(data.authorize_url); }, fail);
     });
