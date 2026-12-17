@@ -146,11 +146,8 @@ export default [
   // Project-wide settings + React/TS/etc. rules for source files.
   {
     files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
-    // Surface (but don't fail on) `// eslint-disable-next-line ...` directives
-    // that target rules this config no longer enables. The codebase has ~50
-    // such directives left over from the airbnb era; "warn" lets us clean
-    // them up incrementally instead of either failing CI on day one or
-    // letting new stale directives accumulate silently.
+    // Tooling outside src keeps warning-only suppression cleanup. Source has
+    // completed that migration and rejects unused directives in the override below.
     linterOptions: {
       reportUnusedDisableDirectives: "warn",
     },
@@ -420,12 +417,14 @@ export default [
     },
   },
 
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+  },
+
   // @shadcn/lint — design-system linter for Tailwind v4.
   // Rules: https://github.com/shadcn-ui/lint/blob/main/docs/rules.md
-  // `no-arbitrary-values` stays at "warn": the remaining hits are one-offs
-  // (raw hex, vh/vw, calc(), grid templates) with no theme-scale equivalent.
-  // Class existence does not need component contracts. With no remaining
-  // unknown utilities, new findings fail lint; styling policy remains opt-in.
+  // Arbitrary values and inline styles fail outside the exact exceptions below.
   // Canvas primitives use #/ui, not the plugin's default components/ui path.
   // require-static-classes is enabled for those consumers; imported class
   // constants remain opaque, so its documented narrow exceptions remain.
@@ -446,7 +445,7 @@ export default [
     files: ["src/**/*.{ts,tsx}"],
     plugins: { shadcn: shadcnPlugin },
     rules: {
-      "shadcn/no-arbitrary-values": "warn",
+      "shadcn/no-arbitrary-values": "error",
       "shadcn/no-restyle": [
         "error",
         {
@@ -484,10 +483,7 @@ export default [
           allow: legacyColorClasses,
         },
       ],
-      // Warning-only while measured layout, portal placement, accessibility
-      // helpers and renderer interfaces are reviewed by their owners. The rule
-      // permits CSS variables itself; no broad property/color exception is needed.
-      "shadcn/no-inline-styles": "warn",
+      "shadcn/no-inline-styles": "error",
       "shadcn/require-static-classes": [
         "error",
         { componentImports: ["^#/ui(/|$)"] },
@@ -506,100 +502,17 @@ export default [
     },
   },
   {
-    // These completed owners use named recipes; other geometry stays warning-only.
+    // Exact existing warnings only. New siblings use the error default.
     files: [
-      "src/components/shared/modals/modal-backdrop.tsx",
-      "src/components/features/backends/environment-switch-overlay.tsx",
-      "src/components/features/backends/manage-backends-modal.tsx",
-      "src/components/features/chat/components/context-window-meter.tsx",
-      "src/components/features/conversation-panel/conversation-panel-wrapper.tsx",
-      "src/components/features/sidebar/sidebar.tsx",
-      "src/components/features/sidebar/sidebar-rail-body.tsx",
-      "src/components/features/conversation-panel/conversation-panel.tsx",
-      "src/components/features/projects/project-sidebar/project-sidebar.tsx",
-      "src/components/features/sidebar/sidebar-projects.tsx",
-      "src/components/features/conversation/conversation-name-with-status.tsx",
-      "src/components/features/command-menu/command-menu.tsx",
-      "src/components/features/backends/backend-version.tsx",
-      "src/components/features/settings/settings-nav-header.tsx",
-      "src/utils/settings-list-classes.ts",
-      "src/components/features/settings/settings-switch.tsx",
-      "src/components/features/settings/meta-llm-profiles/meta-profile-actions-menu.tsx",
-      "src/components/features/settings/backend-synced-settings-badge.tsx",
-      "src/components/features/settings/agent-canvas-update-card.tsx",
-      "src/components/features/settings/agent-canvas-version-modal.tsx",
-      "src/components/features/settings/agent-canvas-version-tile.tsx",
-      "src/routes/agent-settings.tsx",
-      "src/components/features/settings/acp-credentials-section.tsx",
-      "src/components/features/settings/llm-profiles/profile-row.tsx",
-      "src/utils/custom-toast-handlers.tsx",
-      "src/utils/form-control-classes.ts",
-      "src/components/features/conversation-panel/conversation-card/conversation-card-preview.tsx",
-      "src/components/features/conversation/conversation-overview-panel.tsx",
-      "src/components/features/conversation/conversation-name-context-menu.tsx",
-      "src/components/features/conversation-panel/local-new-conversation-menu.tsx",
-      "src/components/features/conversation/conversation-git-actions-menu.tsx",
-      "src/components/features/conversation/conversation-overview-context-menu.tsx",
-      "src/components/features/conversation/conversation-tabs/conversation-tabs-context-menu.tsx",
-      "src/components/features/conversation/conversation-overview-toggle.tsx",
-      "src/components/features/conversation/conversation-tabs/conversation-tabs.tsx",
-      "src/components/features/chat/btw-messages.tsx",
-      "src/components/features/conversation/conversation-overview-drawer.tsx",
-      "src/ui/pre.tsx",
-      "src/routes/launch.tsx",
-      "src/components/features/chat/chat-status-indicator.tsx",
-      "src/components/features/chat/components/context-window-ring.tsx",
-      "src/components/features/chat/user-message-body.tsx",
-      "src/components/features/chat/change-agent-button.tsx",
-      "src/components/features/chat/chat-message.tsx",
-      "src/components/features/chat/components/chat-input-container.tsx",
-      "src/components/features/chat/components/chat-input-actions.tsx",
-      "src/components/features/chat/components/chat-input-model.tsx",
-      "src/components/features/chat/plan-preview.tsx",
-      "src/components/features/conversation/conversation-main/conversation-main.tsx",
-      "src/components/features/chat/drag-over.tsx",
-      "src/components/features/images/image-lightbox.tsx",
-      "src/components/features/mcp-page/custom-server-editor.tsx",
-      "src/components/features/onboarding/steps/say-hello-step.tsx",
-      "src/components/features/onboarding/steps/setup-llm-step.tsx",
-      "src/components/features/chat/git-control-bar-branch-button.tsx",
-      "src/components/features/chat/git-control-bar-repo-button.tsx",
-      "src/components/features/chat/workspace-mode-selector.tsx",
-      "src/components/features/chat/chat-markdown-path-code.tsx",
-      "src/components/features/markdown/code.tsx",
-      "src/components/shared/horizontal-scroll-fade.tsx",
-      "src/components/features/markdown/markdown-table-scroll.tsx",
-      "src/components/features/diff-viewer/commit-row.tsx",
-      "src/components/features/diff-viewer/uncommitted-changes-row.tsx",
-      "src/components/features/diff-viewer/editor-container.tsx",
-      "src/components/features/files-tab/file-quick-row.tsx",
-      "src/components/features/files-tab/workspace-file-discovery-settings.tsx",
-      "src/components/features/automations/recommended-automations-rail.tsx",
-      "src/components/features/automations/automation-view-toggle.tsx",
-      "src/components/features/automations/dashboard/automations-dashboard-controls.tsx",
-      "src/components/features/automations/detail/run-phase.tsx",
-      "src/components/features/conversation-panel/conversation-card/conversation-card.tsx",
-      "src/utils/hover-reveal-classes.ts",
-      "src/components/conversation-events/chat/task-tracking/task-list-section.tsx",
-      "src/components/features/chat/tool-visualizers/primitives/markdown-file-preview.tsx",
-      "src/components/features/conversation-panel/skills-modal-section.tsx",
-      "src/components/features/home/featured-automations/pinned-automation-card.tsx",
-      "src/components/features/home/featured-automations/automation-run-activity-sparkline.tsx",
-      "src/components/features/home/home-chat-launcher.tsx",
-      "src/components/features/chat/components/chat-input-llm-profile-picker.tsx",
-      "src/components/features/settings/agent-profiles/agent-profiles-local-view.tsx",
-      "src/components/features/markdown/headings.tsx",
-      "src/components/features/mcp-page/mcp-logo-stack-badge.tsx",
-      "src/components/features/mcp-logo-badge.tsx",
-      "src/components/features/settings/llm-settings/openai-subscription-auth-card.tsx",
-      "src/components/features/skills/skill-icon-badge.tsx",
-      "src/components/features/skills/build-skill-pills.tsx",
-      "src/components/shared/buttons/circle-plus-check-toggle.tsx",
-      "src/routes/device-verify.tsx",
-      "src/routes/project.tsx",
-      "src/utils/modal-classes.ts",
+      "src/routes/members-settings.tsx",
+      "src/components/conversation-events/chat/event-message-components/corrective-nudge-message.tsx",
+      "src/components/features/automations/detail/run-logs-modal.tsx",
+      "src/components/features/conversation-panel/cloud-new-conversation-menu.tsx",
+      "src/components/features/conversation-panel/exit-conversation-modal.tsx",
+      "src/components/features/sidebar/mars-session-panel.tsx",
+      "src/components/shared/risk-alert.tsx",
     ],
-    rules: { "shadcn/no-arbitrary-values": "error" },
+    rules: { "shadcn/no-arbitrary-values": "warn" },
   },
   {
     // Additionally audit literal class recipes that dynamic map/helper lookups hide.
@@ -626,47 +539,14 @@ export default [
     },
   },
   {
-    // Appearance owners already use class recipes and semantic variables.
-    // Keep the rest warning-only until each owner's dynamic styles are audited.
+    // Exact existing warnings only. New siblings use the error default.
     files: [
-      "src/ui/divider.tsx",
-      "src/components/features/mcp-logo-badge.tsx",
-      "src/ui/toggle-switch.tsx",
-      "src/ui/combobox-caret.tsx",
-      "src/components/features/conversation-panel/conversation-card/conversation-tag-chips.tsx",
-      "src/components/features/skills/skill-card-pill-row.tsx",
-      "src/components/features/backends/backend-status-dot.tsx",
-      "src/components/features/automations/add-automation-menu.tsx",
-      "src/components/features/automations/automation-view-toggle.tsx",
-      "src/components/features/automations/kebab-menu.tsx",
-      "src/components/features/sidebar/sidebar-projects.tsx",
-      "src/components/features/conversation-panel/local-new-conversation-menu.tsx",
-      "src/components/features/conversation/conversation-git-actions-menu.tsx",
-      "src/components/features/conversation-panel/conversation-card/conversation-card-context-menu.tsx",
-      "src/components/features/conversation/conversation-name-context-menu.tsx",
-      "src/components/features/conversation/conversation-overview-context-menu.tsx",
-      "src/components/features/conversation/conversation-tabs/conversation-tabs-context-menu.tsx",
-      "src/components/features/conversation/conversation-overview-toggle.tsx",
-      "src/components/features/home/featured-automations/home-automation-menu.tsx",
-      "src/components/features/chat/components/context-window-meter.tsx",
-      "src/components/features/chat/components/context-window-ring.tsx",
-      "src/components/features/conversation/usage-panel/context-meter.tsx",
-      "src/components/features/conversation/conversation-main/conversation-main.tsx",
-      "src/components/features/settings/settings-dropdown-input.tsx",
-      "src/components/features/settings/agent-profiles/agent-profile-actions-menu.tsx",
-      "src/components/features/settings/llm-profiles/profile-actions-menu.tsx",
-      "src/components/features/settings/llm-profiles/provider-connection-actions-menu.tsx",
-      "src/components/features/settings/meta-llm-profiles/meta-profile-actions-menu.tsx",
-      "src/components/shared/modals/settings/model-selector.tsx",
-      "src/components/features/markdown/code.tsx",
-      "src/components/features/files-tab/highlighted-source-view.tsx",
-      "src/components/features/chat/tool-visualizers/primitives/code-block.tsx",
-      "src/components/features/chat/components/chat-input-llm-profile-picker.tsx",
-      "src/components/features/chat/components/chat-input-actions.tsx",
-      "src/components/features/chat/components/chat-input-model.tsx",
-      "src/components/shared/text-shimmer.tsx",
+      "src/components/conversation-events/chat/messages.tsx",
+      "src/components/features/conversation-panel/budget-progress-bar.tsx",
+      "src/components/features/conversation-panel/cloud-new-conversation-menu.tsx",
+      "src/components/features/setup-guide/super-admin-setup-guide.tsx",
     ],
-    rules: { "shadcn/no-inline-styles": "error" },
+    rules: { "shadcn/no-inline-styles": "warn" },
   },
   {
     // Prism's style prop is a selector palette, not CSSProperties. Keep the
