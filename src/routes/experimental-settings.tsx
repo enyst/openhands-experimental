@@ -1,4 +1,9 @@
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { useTranslation } from "react-i18next";
+import type { ExperimentalFeature } from "@openhands/typescript-client/clients";
+import { ASK_USER_EXPERIMENTAL_FEATURE } from "#/components/conversation-events/chat/event-message-components/decision-card";
+import { CONVERSATION_REACTIONS_EXPERIMENTAL_FEATURE } from "#/components/features/chat/message-reactions";
+import { PROJECTS_FEATURE_KEY } from "#/hooks/query/use-projects";
 import { SettingsSwitch } from "#/components/features/settings/settings-switch";
 import { SwitchSkeleton } from "#/components/features/settings/switch-skeleton";
 import { useExperimentalFeatures } from "#/hooks/query/use-experimental-features";
@@ -9,15 +14,58 @@ import { HelperSettings } from "#/components/features/intelligent-ui/helper-sett
 import { INTELLIGENT_UI_FEATURE } from "#/hooks/query/use-intelligent-ui";
 
 /**
+ * Features Projects is built with: its agents react, ask on decision cards,
+ * mention conversations and edit their messages. Turning Projects on turns
+ * these on too, so the user sees them switch on and can turn any back off.
+ */
+const TURNED_ON_WITH_PROJECTS = [
+  CONVERSATION_REACTIONS_EXPERIMENTAL_FEATURE,
+  ASK_USER_EXPERIMENTAL_FEATURE,
+  "message_edits",
+];
+
+/**
+ * The other switches to turn on with `feature`: only those the server
+ * lists and that are off. Turning a feature off changes nothing else.
+ */
+function switchesTurnedOnWith(
+  feature: string,
+  enabled: boolean,
+  features: ExperimentalFeature[],
+): string[] {
+  if (!enabled || feature !== PROJECTS_FEATURE_KEY) return [];
+  return features
+    .filter((f) => TURNED_ON_WITH_PROJECTS.includes(f.key) && !f.enabled)
+    .map((f) => f.key);
+}
+
+/**
  * Experimental features the user can turn on or off for themselves. The list, labels and
  * descriptions come from the agent server (`GET /api/settings/experimental`), so a
  * new experimental feature needs no Canvas change to appear here.
  */
 function ExperimentalSettingsScreen() {
+  const readOnly = useIsReadMember();
   const { t } = useTranslation("openhands");
   const { data: features, isLoading, isError } = useExperimentalFeatures();
   const { mutate: updateExperimentalFeature, isPending } =
     useUpdateExperimentalFeature();
+  const switchFeature = (
+    key: string,
+    enabled: boolean,
+    onSuccess?: () => void,
+  ) =>
+    updateExperimentalFeature(
+      { key, enabled },
+      {
+        onSuccess,
+        onError: (error) =>
+          displayApiErrorToast(
+            error,
+            t(I18nKey.SETTINGS$EXPERIMENTAL_UPDATE_FAILED),
+          ),
+      },
+    );
 
   if (isLoading) {
     return (
@@ -58,19 +106,15 @@ function ExperimentalSettingsScreen() {
             testId={`experimental-switch-${feature.key}`}
             name={`experimental-switch-${feature.key}`}
             isToggled={feature.enabled}
-            isDisabled={isPending}
-            onToggle={(enabled) =>
-              updateExperimentalFeature(
-                { key: feature.key, enabled },
-                {
-                  onError: (error) =>
-                    displayApiErrorToast(
-                      error,
-                      t(I18nKey.SETTINGS$EXPERIMENTAL_UPDATE_FAILED),
-                    ),
-                },
-              )
-            }
+            isDisabled={readOnly || isPending}
+            onToggle={(enabled) => {
+              if (readOnly) return;
+              switchFeature(feature.key, enabled, () => {
+                switchesTurnedOnWith(feature.key, enabled, features).forEach(
+                  (key) => switchFeature(key, true),
+                );
+              });
+            }}
           >
             {feature.label}
           </SettingsSwitch>
