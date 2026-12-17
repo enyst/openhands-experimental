@@ -92,6 +92,7 @@ import {
   resolveWindowsCommand,
   signalProcessTree,
 } from "./dev-process-utils.mjs";
+import { fileLog, stripAnsi } from "./logger.mjs";
 import {
   bindHostArgs,
   DEFAULT_BIND_HOST,

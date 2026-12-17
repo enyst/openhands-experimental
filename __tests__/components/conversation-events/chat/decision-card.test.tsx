@@ -18,6 +18,14 @@ import {
 import type { AskUserAction } from "#/types/agent-server/core/base/action";
 import type { AskUserObservation } from "#/types/agent-server/core/base/observation";
 
+const member = vi.hoisted(() => ({ isReadMember: false }));
+vi.mock("#/hooks/query/use-member-sign-in", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("#/hooks/query/use-member-sign-in")
+  >()),
+  useIsReadMember: () => member.isReadMember,
+}));
+
 const question: ActionEvent<AskUserAction> = {
   id: "question-1",
   timestamp: "2026-11-15T12:00:00Z",
@@ -107,7 +115,10 @@ beforeEach(() => {
     },
   ]);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  member.isReadMember = false;
+  vi.restoreAllMocks();
+});
 
 it("hydrates the answered card without repeating the machine answer as a chat bubble", async () => {
   const machineText =
@@ -479,6 +490,20 @@ it("takes no answer in a read-only view", async () => {
     name: question.action.question,
   });
   expect(await within(card).findByText("ASK_USER$WAITING")).toBeVisible();
+  expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+  expect(within(card).queryByRole("textbox")).not.toBeInTheDocument();
+  expect(answer).not.toHaveBeenCalled();
+});
+
+it("takes no answer from a read member or Guest", async () => {
+  member.isReadMember = true;
+  const answer = vi.spyOn(ConversationClient.prototype, "answerAskUser");
+  renderWithProviders(<Transcript />);
+  const card = await screen.findByRole("region", {
+    name: question.action.question,
+  });
+  expect(await within(card).findByText("ASK_USER$WAITING")).toBeVisible();
+  expect(within(card).getByText("SQLite")).toBeVisible();
   expect(within(card).queryByRole("button")).not.toBeInTheDocument();
   expect(within(card).queryByRole("textbox")).not.toBeInTheDocument();
   expect(answer).not.toHaveBeenCalled();
