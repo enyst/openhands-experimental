@@ -20,6 +20,8 @@
  *   gateAgentServer(req, res)  — a member's cookie becomes a Bearer token to the agent-server
  *   gateAgentServerUpgrade(req, socket) — the same for WebSocket upgrades
  *   stripSessionCookie(req)    — called on every request the host forwards
+ *   readsOnly(req)             — whether a request the gates let through may only read
+ *   exitFilter                 — checks what goes out to readers (exit-filter.mjs), or null
  *   authorize(req)             — the principal a request carries, or null
  *   mint(principal, audience)  — an access token for that principal
  *
@@ -81,6 +83,11 @@ import {
 } from "./store.mjs";
 import { createTokenIssuer, loadSigningKey } from "./tokens.mjs";
 import { openWriteLog } from "./write-log.mjs";
+import {
+  EXIT_FILTER_SECRETS,
+  createExitFilter,
+  decisionModel,
+} from "./exit-filter.mjs";
 
 export const AUTH_PREFIX = "/auth";
 
@@ -310,6 +317,7 @@ export function createCanvasAuth({
     now,
     log,
   });
+  const exitFilter = openExitFilter({ keyring, fetchImpl, writeLog, log });
   const key = loadSigningKey({
     env,
     secretStore:
@@ -1218,10 +1226,38 @@ export function createCanvasAuth({
 
     gateAgentServer: gates.gateAgentServer,
     gateAgentServerUpgrade: gates.gateAgentServerUpgrade,
+    readsOnly: gates.readsOnly,
+    exitFilter,
 
     dispose() {
       gates.dispose();
       store.close();
     },
   };
+}
+
+/**
+ * The exit filter for readers, with its model's address and token from the
+ * keyring; null, and said at start, when they are not there.
+ */
+function openExitFilter({ keyring, fetchImpl, writeLog, log }) {
+  let url = null;
+  let token = null;
+  try {
+    url = keyring?.read(EXIT_FILTER_SECRETS.url)?.trim() || null;
+    token = keyring?.read(EXIT_FILTER_SECRETS.token)?.trim() || null;
+  } catch {
+    // An unreadable entry is the same as a missing one here.
+  }
+  if (!url || !token || !URL.canParse(url)) {
+    log(
+      "the exit filter is off: readers get agent-server answers unchecked. Store exit-filter-url and exit-filter-token with auth/secrets.mjs.",
+    );
+    return null;
+  }
+  log(`the exit filter checks what readers get, with ${new URL(url).host}.`);
+  return createExitFilter({
+    ask: decisionModel({ url, token, fetchImpl }),
+    record: (action, details) => writeLog.record(null, action, details),
+  });
 }

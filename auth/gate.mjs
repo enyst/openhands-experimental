@@ -80,6 +80,8 @@ export function createGates({
 }) {
   // Tokens minted for requests the host forwards, by session id or key.
   const forwardTokens = new Map();
+  // Forwarded requests whose caller may only read (exit-filter.mjs).
+  const readers = new WeakSet();
 
   function forwardTokenFor(principal, sessionId) {
     const t = Date.now();
@@ -148,6 +150,7 @@ export function createGates({
       // Agents are not browsers: no Origin rule for a key.
       const cacheId = agent.sessionId ?? agent.subject;
       req.headers.authorization = `Bearer ${forwardTokenFor(agent, cacheId)}`;
+      if (agent.role !== "write") readers.add(req);
       return { principal: agent, method, changes, refused: false, secret };
     }
     if (!resolved) return null;
@@ -158,6 +161,7 @@ export function createGates({
     }
     if (!config.audiences.includes(AGENT_SERVER_AUDIENCE)) return null;
     req.headers.authorization = `Bearer ${forwardTokenFor(principal, resolved.session.id)}`;
+    if (principal.role !== "write") readers.add(req);
     return { principal, method, changes, refused: false, secret };
   }
 
@@ -255,6 +259,8 @@ export function createGates({
   return {
     gateAgentServer,
     gateAgentServerUpgrade,
+    /** Whether a request the gates let through comes from someone who may only read. */
+    readsOnly: (req) => readers.has(req),
     sweepMemberSockets,
     dispose() {
       clearInterval(socketSweep);

@@ -18,6 +18,8 @@ import {
   parseArgs,
   startFront,
 } from "../../front/server.mjs";
+import { WebSocket, WebSocketServer } from "ws";
+import { createExitFilter } from "../../auth/exit-filter.mjs";
 import { openMemberStore } from "../../auth/store.mjs";
 import {
   agentServerTrust,
@@ -513,5 +515,145 @@ describe("front/server.mjs with its upstreams", () => {
         authorization: expect.stringMatching(/^Bearer /),
       },
     ]);
+  });
+});
+
+describe("the exit filter on what goes back to readers", () => {
+  const leaky = { llm: { api_key: "sk-live-0123456789abcdef" } };
+  const clean = { llm: { api_key: "**********" } };
+  let asked: unknown[] = [];
+  let modelDown = false;
+  // A stand-in for the decision model: a value with "sk-live" is a secret.
+  const ask = async (state: unknown) => {
+    asked.push(state);
+    if (modelDown) throw new Error("529");
+    return JSON.stringify(state).includes("sk-live") ? 0.97 : 0.02;
+  };
+  const audit: string[] = [];
+  const agentServer = createServer((req, res) => {
+    if (req.url === "/api/conversations/count" && !req.headers.authorization) {
+      res.writeHead(401).end();
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(req.url === "/api/settings" ? leaky : clean));
+  });
+  const events = new WebSocketServer({ server: agentServer });
+  events.on("connection", (ws) => {
+    ws.once("message", () => {
+      ws.send(JSON.stringify({ kind: "StreamingDeltaEvent", delta: "sk-" }));
+      ws.send(JSON.stringify({ kind: "MessageEvent", text: "Plan ready" }));
+      setTimeout(
+        () =>
+          ws.send(
+            JSON.stringify({
+              kind: "ObservationEvent",
+              output: "KEY=sk-live-0123456789abcdef",
+            }),
+          ),
+        50,
+      );
+    });
+  });
+  let front: Server;
+  let origin: string;
+  let readKey: string;
+  let writeKey: string;
+
+  beforeAll(async () => {
+    const agentServerPort = await listen(agentServer);
+    const pages = recordingUpstream("pages", []);
+    const pagesPort = await listen(pages);
+    const stateDir = mkdtempSync(path.join(tmpdir(), "front-"));
+    const store = openMemberStore({ dir: stateDir });
+    readKey = store.createAgent({ name: "Reader", role: "read" }).secret;
+    writeKey = store.createAgent({ name: "Writer", role: "write" }).secret;
+    store.close();
+    // A fixed port: on loopback the page's own origin uses it.
+    const probe = createServer();
+    const frontPort = await listen(probe);
+    await close(probe);
+    front = await startFront(
+      buildConfig(
+        parseArgs([
+          "--port",
+          String(frontPort),
+          "--route",
+          `/api=http://${loopbackHost}:${agentServerPort}`,
+          "--route",
+          `/sockets=http://${loopbackHost}:${agentServerPort}`,
+          "--default",
+          `http://${loopbackHost}:${pagesPort}`,
+        ]),
+      ),
+      {
+        env: {
+          OH_CANVAS_SECRET_STORE: "memory",
+          OH_CANVAS_AUTH_STATE_DIR: stateDir,
+        },
+        exitFilter: createExitFilter({
+          ask,
+          record: (action: string) => audit.push(action),
+        }),
+      },
+    );
+    origin = `http://${loopbackHost}:${(front.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await close(front);
+    events.close();
+    await close(agentServer);
+  });
+
+  const get = (url: string, key: string) =>
+    fetch(origin + url, { headers: { Authorization: `Bearer ${key}` } });
+
+  it("holds back an answer with a secret from a reader and lets a clean one through", async () => {
+    asked = [];
+    const held = await get("/api/settings", readKey);
+    const passed = await get("/api/clean", readKey);
+    expect(held.status).toBe(503);
+    expect(await held.json()).toMatchObject({ error: { code: "held_back" } });
+    expect([passed.status, await passed.json()]).toEqual([200, clean]);
+    expect(asked).toEqual([leaky, clean]);
+  });
+
+  it("never asks the model about a writer's answers", async () => {
+    asked = [];
+    const response = await get("/api/settings", writeKey);
+    expect([response.status, await response.json()]).toEqual([200, leaky]);
+    expect(asked).toEqual([]);
+  });
+
+  it("holds every reader answer back while the model cannot answer", async () => {
+    modelDown = true;
+    audit.length = 0;
+    const response = await get("/api/clean", readKey);
+    modelDown = false;
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: { code: "check_unavailable" },
+    });
+    expect(audit).toEqual(["exit_filter.unavailable"]);
+  });
+
+  it("checks a reader's socket events, drops token streaming, and closes at a secret", async () => {
+    audit.length = 0;
+    const ws = new WebSocket(
+      `${origin.replace("http", "ws")}/sockets/events/abc`,
+      {
+        headers: { Authorization: `Bearer ${readKey}`, Origin: origin },
+      },
+    );
+    const got: string[] = [];
+    ws.on("open", () => ws.send(JSON.stringify({ hello: true })));
+    ws.on("message", (data) => got.push(JSON.parse(String(data)).kind));
+    const [code] = await new Promise<[number]>((resolve) =>
+      ws.on("close", (c) => resolve([c])),
+    );
+    expect(got).toEqual(["MessageEvent"]);
+    expect(code).toBe(1008);
+    expect(audit).toEqual(["exit_filter.held"]);
   });
 });
