@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Canvas · Reader response check</title>
+  <style>
+    body {
+      margin: 4% auto;
+      padding: 0 5%;
+      max-width: 780px;
+      color: #22272e;
+      background: #fdfdfb;
+      font: 17px/1.55 system-ui;
+    }
+    h1,
+    h2 {
+      font-family: Georgia, serif;
+      line-height: 1.2;
+    }
+    h1 {
+      font-size: 2.45em;
+      margin: 0.4em 0;
+    }
+    h2 {
+      margin-top: 1.4em;
+    }
+    small,
+    a {
+      color: #244aa0;
+    }
+    code {
+      background: #efefea;
+      padding: 0.12em 0.25em;
+    }
+    svg {
+      width: 100%;
+      font: 16px system-ui;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 0.6em;
+      border-bottom: 1px solid #d7d9d7;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+  </style>
+  <small
+    >CANVAS &nbsp; / &nbsp; APPLICATION SETTINGS &nbsp; / &nbsp; PR 94</small
+  >
+  <h1>Who turns on the reader check?</h1>
+  <p>
+    A human Writer controls one host-wide preference. Enabling it sends
+    read-only responses to Cloudflare for Clef-flash to check. Credentials stay
+    in the host keyring.
+  </p>
+  <h2>Host contract</h2>
+  <p>
+    The
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/c69595f862f303bdb42d1797d264850755e0bda3113247bf804de9889d5bba91/auth/index.mjs"
+      >previous front</a
+    >
+    activated the check at startup when provisioned. The
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/auth/index.mjs"
+      >new front</a
+    >
+    adds <code>/auth/reader-check</code> to its session routes.
+  </p>
+  <table>
+    <tr>
+      <th>Method</th>
+      <th>Input</th>
+      <th>Response</th>
+    </tr>
+    <tr>
+      <td>GET</td>
+      <td>Writer session</td>
+      <td>configured, active</td>
+    </tr>
+    <tr>
+      <td>PATCH</td>
+      <td>Writer, same origin, X-OH-Auth, enabled boolean</td>
+      <td>configured, active</td>
+    </tr>
+  </table>
+  <p>
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/src/api/members-service/members-service.api.ts"
+      >The browser</a
+    >
+    receives two booleans. A missing local configuration disables the
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/src/components/features/settings/app-settings/reader-check-switch.tsx"
+      >switch</a
+    >
+    and the host refuses activation with 409.
+  </p>
+  <svg
+    viewBox="0 0 700 170"
+    role="img"
+    aria-label="Startup previously selected the filter using the keyring. Now the front combines keyring configuration and the Writer preference for each request."
+  >
+    <path d="M0 2H700V75H0Z" fill="#f0f0eb" />
+    <path d="M0 82H700V166H0Z" fill="#e8effd" />
+    <path
+      d="M296 39H395l-7 -6m7 6 -7 6M296 124H395l-7 -6m7 6 -7 6"
+      stroke="#244aa0"
+      fill="none"
+      stroke-width="2"
+    />
+    <g fill="#244aa0" font-weight="bold">
+      <text x="16" y="44">Before</text>
+      <text x="16" y="130">Now</text>
+    </g>
+    <text x="114" y="44">Keyring</text>
+    <text x="413" y="44">Fixed at startup</text>
+    <text x="114" y="117">Keyring + saved</text>
+    <text x="114" y="140">Writer choice</text>
+    <text x="413" y="117">Check mode at request</text>
+    <text x="413" y="140">or socket upgrade</text>
+  </svg>
+  <h2>What persists</h2>
+  <p>
+    The
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/auth/store.mjs"
+      >member database</a
+    >
+    seeds a single row once. An existing configured install stays active. A
+    fresh unconfigured host stays off after provisioning until enabled.
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/front/server.mjs"
+      >New requests</a
+    >
+    use the current mode.
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/auth/gate.mjs"
+      >Reader sockets</a
+    >
+    close on changes to allow reconnection in the new mode.
+  </p>
+  <p>
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/auth/exit-filter.mjs"
+      >The decision policy</a
+    >
+    keeps the three-second deadline. A positive holds the answer. Unavailability
+    preserves the result allowed by permissions and masking.
+  </p>
+  <p>
+    Review the
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/__tests__/routes/app-settings.test.tsx"
+      >Application tests</a
+    >,
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/__tests__/scripts/canvas-auth.test.ts"
+      >host tests</a
+    >
+    and
+    <a
+      href="https://github.com/enyst/openhands-experimental/blob/a38a332dd7cdd4cf85fc6dd80b622b9e5971562fa0417b5e5b6a1a702f2c1bb5/.agents/skills/verify-openhands/references/feature-map/F33-member-sign-in.md"
+      >F33 procedure</a
+    >.
+  </p>
+</html>
