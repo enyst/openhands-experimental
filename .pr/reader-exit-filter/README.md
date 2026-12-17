@@ -39,3 +39,15 @@ exit-filter-url=http://127.0.0.1:18975/run -> front log: the exit filter checks 
 bash-events again: writer gets all four events; reader gets the plain two, then 1008 Held back from read access
 GET /api/settings read key (no token planted) -> 200
 ```
+
+## Re-run on 8a44927 (optional fallback, page fields checked), 2026-12-17 10:42 UTC
+
+`__tests__/scripts/`: 927 passed, 3 skipped. `control-openhands map check`: ok, 994 ids. Same run, current recipe:
+
+```
+read key GET /api/settings with planted base_url -> 503 held_back
+audit held: {"transport":"http","scope":"agent","verdict":"secret","score":0.95} (no path in the line)
+bash-events: reader gets the plain two events, then 1008 Held back from read access
+model stopped: read key GET /api/settings -> 200 (permitted answer relayed: the documented outage gap)
+model back, token removed: read key GET /api/settings -> 200
+```
