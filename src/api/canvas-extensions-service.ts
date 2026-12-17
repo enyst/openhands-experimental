@@ -21,6 +21,11 @@ import type {
 
 const CANVAS_EXTENSIONS_BASE_PATH = "/api/canvas-extensions";
 const CANVAS_APP_BACKEND_BRIDGE_CAPABILITY = "canvas_app_backend_bridge_v1";
+// 403 `detail`s meaning Apps are off for the organization (older backends: instance).
+const APPS_TURNED_OFF_DETAILS = new Set([
+  "Agent Canvas Apps are not turned on for this organization.",
+  "Agent Canvas Apps are turned off on this instance.",
+]);
 const REMOTE_EXTENSION_SOURCE_PATTERN =
   /^(?:github:|https?:\/\/|git:\/\/|file:\/\/|[\w.-]+@[\w.-]+:)/i;
 
@@ -268,13 +273,30 @@ class CanvasExtensionsService {
     );
   }
 
-  static async listInstalled(): Promise<InstalledCanvasExtensionInfo[]> {
+  /** Null when the cloud instance has Apps off for the selected organization. */
+  static async listInstalled(): Promise<InstalledCanvasExtensionInfo[] | null> {
     const cloud = getCloudAppsRequest(getActiveBackend().backend);
     if (cloud) {
-      const response = await cloud<{
-        canvas_extensions: InstalledCanvasExtensionInfo[];
-      }>("GET", "/installed");
-      return response.canvas_extensions ?? [];
+      try {
+        const response = await cloud<{
+          canvas_extensions: InstalledCanvasExtensionInfo[];
+        }>("GET", "/installed");
+        return response.canvas_extensions ?? [];
+      } catch (error) {
+        // Apps off for this organization is a 403 with a known detail; any
+        // other 403, such as a suspended organization, is still an error.
+        if (isSdkHttpStatusError(error, 403)) {
+          const detail = (error as { response?: { detail?: unknown } }).response
+            ?.detail;
+          if (
+            typeof detail === "string" &&
+            APPS_TURNED_OFF_DETAILS.has(detail)
+          ) {
+            return null;
+          }
+        }
+        throw error;
+      }
     }
     const client = getClient();
     const response = await mapUnsupported(() =>
