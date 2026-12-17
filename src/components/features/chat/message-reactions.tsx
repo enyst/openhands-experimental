@@ -4,6 +4,8 @@ import { SmilePlus } from "lucide-react";
 import type { ReactionEmoji } from "@openhands/typescript-client";
 import { useShallow } from "zustand/react/shallow";
 import { conversationReactionsService } from "#/api/conversation-reactions-service/conversation-reactions-service.api";
+import { useRuntimeConfigurationCapabilities } from "#/hooks/query/use-conversation-configuration-capability";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { useIsExperimentalFeatureEnabled } from "#/hooks/query/use-experimental-features";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
@@ -108,16 +110,25 @@ export function useMessageReactions(
   const key = useEventStore((state) =>
     eventId ? (reactionIndex(state.events).get(eventId) ?? "") : "",
   );
-  const enabled = useIsExperimentalFeatureEnabled(
+  const legacyEnabled = useIsExperimentalFeatureEnabled(
     CONVERSATION_REACTIONS_EXPERIMENTAL_FEATURE,
   );
   const { conversationId } = useOptionalConversationId();
-  const canReact =
+  const readOnly = useIsReadMember();
+  const eligible =
     !!eventId &&
-    enabled &&
     !!conversationId &&
     author === "agent" &&
-    !isFromPlanningAgent;
+    !isFromPlanningAgent &&
+    !readOnly;
+  // Share the Local runtime cache. Older hosts expose only the switch.
+  const { data: capabilities } = useRuntimeConfigurationCapabilities(
+    eligible && !legacyEnabled,
+  );
+  const canReact =
+    eligible &&
+    (legacyEnabled ||
+      capabilities?.includes("conversation_reactions_v1") === true);
   return {
     eventId: eventId ?? "",
     author,
@@ -146,7 +157,7 @@ function visibleBounds(element: HTMLElement): { left: number; right: number } {
 /**
  * Emoji reactions under a chat message: the agent's (from its `react` tool)
  * and the user's. On the agent's messages the user can add or take off
- * their own reaction while the "Conversation reactions" feature is on.
+ * their own reaction when their role and host allow it.
  */
 export function MessageReactions({
   state: { eventId, author, key, canReact, conversationId },

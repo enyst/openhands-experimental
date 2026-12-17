@@ -9,7 +9,10 @@ import userEvent from "@testing-library/user-event";
 import {
   ConversationClient,
   SettingsClient,
+  ServerClient,
 } from "@openhands/typescript-client/clients";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 import { renderWithProviders } from "test-utils";
 import {
   MessageReactions,
@@ -78,6 +81,9 @@ const featureState = (enabled: boolean) => [
 
 describe("MessageReactions", () => {
   beforeEach(() => {
+    vi.spyOn(ServerClient.prototype, "getServerInfo").mockResolvedValue({
+      capabilities: [],
+    } as never);
     useEventStore.getState().clearEvents();
     setRegisteredBackends([
       {
@@ -94,6 +100,84 @@ describe("MessageReactions", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  it("lets a writer react with the stable capability and no legacy switch", async () => {
+    vi.mocked(ServerClient.prototype.getServerInfo).mockResolvedValue({
+      capabilities: ["conversation_reactions_v1"],
+    } as never);
+    vi.spyOn(
+      experimentalFeaturesService,
+      "listExperimentalFeatures",
+    ).mockResolvedValue([]);
+    const react = vi
+      .spyOn(conversationReactionsService, "react")
+      .mockResolvedValue(reaction("a", "heart", "user"));
+    const user = userEvent.setup();
+    setRegisteredBackends([
+      {
+        id: "local",
+        name: "Local",
+        kind: "local",
+        host: window.location.origin,
+        apiKey: "",
+      },
+    ]);
+    const client = new QueryClient();
+    client.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, "writer");
+    renderWithProviders(
+      <QueryClientProvider client={client}>
+        <ActiveBackendProvider>
+          <Row author="agent" />
+        </ActiveBackendProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByTestId("add-reaction"));
+    await user.click(screen.getByTestId("reaction-picker-heart"));
+    expect(react).toHaveBeenCalledWith({
+      conversationId: "conv-1",
+      emoji: "heart",
+      targetEventId: "msg-1",
+      removed: false,
+    });
+  });
+
+  it.each([true, false])(
+    "keeps Reader and Guest reactions read-only with legacy switch %s",
+    async (enabled) => {
+      setRegisteredBackends([
+        {
+          id: "local",
+          name: "Local",
+          kind: "local",
+          host: window.location.origin,
+          apiKey: "",
+        },
+      ]);
+      const client = new QueryClient();
+      client.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, "reader");
+      vi.spyOn(
+        experimentalFeaturesService,
+        "listExperimentalFeatures",
+      ).mockResolvedValue(featureState(enabled));
+      vi.mocked(ServerClient.prototype.getServerInfo).mockResolvedValue({
+        capabilities: ["conversation_reactions_v1"],
+      } as never);
+      const react = vi.spyOn(conversationReactionsService, "react");
+      useEventStore.getState().addEvents([reaction("a", "heart", "user")]);
+      renderWithProviders(
+        <QueryClientProvider client={client}>
+          <ActiveBackendProvider>
+            <Row author="agent" />
+          </ActiveBackendProvider>
+        </QueryClientProvider>,
+      );
+      const chip = await screen.findByTestId("reaction-heart");
+      await userEvent.setup().click(chip);
+      expect(chip).toHaveAttribute("aria-disabled", "true");
+      expect(screen.queryByTestId("add-reaction")).not.toBeInTheDocument();
+      expect(react).not.toHaveBeenCalled();
+    },
+  );
 
   it("isolates an enabled Local flag from Cloud and restores it on return", async () => {
     const list = vi
