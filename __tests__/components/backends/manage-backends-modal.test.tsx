@@ -31,6 +31,8 @@ import {
   getCurrentCloudApiKey,
 } from "#/api/cloud/organization-service.api";
 import * as telemetry from "#/services/telemetry";
+import { type MemberSignIn } from "#/api/member-sign-in";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 
 const deviceFlowMocks = vi.hoisted(() => ({
   startDeviceFlow: vi.fn(),
@@ -80,10 +82,14 @@ vi.mock("#/hooks/query/use-settings", () => ({
 function renderWithProviders(
   ui: React.ReactElement,
   navigation?: NavigationContextValue,
+  memberSignIn?: MemberSignIn,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  if (memberSignIn) {
+    queryClient.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, memberSignIn);
+  }
   return render(
     <QueryClientProvider client={queryClient}>
       <ActiveBackendProvider>
@@ -445,6 +451,49 @@ describe("ManageBackendsModal", () => {
       ).toBeNull();
     });
   });
+
+  it.each([
+    ["reader", false],
+    ["writer", true],
+  ] as const)(
+    "offers Edit and Remove on this host's own backend to a %s: %s",
+    async (memberSignIn, canChange) => {
+      renderWithProviders(
+        <TestSeed
+          onMount={(ctx) => {
+            ctx.addBackend({
+              name: "Liberty Labs",
+              host: window.location.origin,
+              apiKey: "",
+              kind: "local",
+            });
+            ctx.addBackend({
+              name: "Elsewhere",
+              host: "http://localhost:9000",
+              apiKey: "own-key",
+              kind: "local",
+            });
+          }}
+        >
+          <ManageBackendsModal onClose={vi.fn()} />
+        </TestSeed>,
+        undefined,
+        memberSignIn,
+      );
+
+      // A reader's own keyed backend stays theirs to change.
+      await screen.findByTestId("manage-backends-edit-Elsewhere");
+      expect(
+        screen.getByTestId("manage-backends-remove-Elsewhere"),
+      ).toBeTruthy();
+      expect(
+        screen.queryByTestId("manage-backends-edit-Liberty Labs") !== null,
+      ).toBe(canChange);
+      expect(
+        screen.queryByTestId("manage-backends-remove-Liberty Labs") !== null,
+      ).toBe(canChange);
+    },
+  );
 
   it("opens an edit form pre-filled with the row's backend, and persists changes via updateBackend", async () => {
     const user = userEvent.setup();
