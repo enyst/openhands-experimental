@@ -251,6 +251,10 @@ export function createGates({
     return true;
   }
 
+  // Raw proxy and checked relay are selected at upgrade. Reconnect readers
+  // when this host changes modes, including readers using host-signed tokens.
+  const readerSockets = new Set();
+
   /** The same for a WebSocket upgrade; true when it refused the socket. */
   function gateAgentServerUpgrade(req, socket) {
     const outcome = prepareAgentServerRequest(req, { upgrade: true });
@@ -260,6 +264,10 @@ export function createGates({
       return true;
     }
     if (!outcome.refused) {
+      if (readers.has(req)) {
+        readerSockets.add(socket);
+        socket.once("close", () => readerSockets.delete(socket));
+      }
       // A host-signed token the caller brought ends at its own expiry.
       if (!outcome.secret) return false;
       const entry = {
@@ -285,6 +293,9 @@ export function createGates({
     gateAgentServerUpgrade,
     /** Whether a request the gates let through comes from someone who may only read. */
     readsOnly: (req) => readers.has(req),
+    closeReaderSockets() {
+      for (const socket of readerSockets) socket.destroy();
+    },
     sweepMemberSockets,
     dispose() {
       clearInterval(socketSweep);

@@ -1331,6 +1331,100 @@ describe("provider secrets", () => {
   const WORKERS_AI =
     "https://api.cloudflare.com/client/v4/accounts/acc/ai/run/@cf/cloudflare/clef-flash";
 
+  it("limits reader check status and changes to Writers, even before provisioning", async () => {
+    const host = await startHost();
+    const writer = await signedInWriter(host);
+    const path = "/auth/reader-check";
+    expect(await (await writer.get(path)).json()).toEqual({
+      configured: false,
+      active: false,
+    });
+    expect((await writer.patch(path, { enabled: true })).status).toBe(409);
+    expect((await writer.patch(path, { enabled: "yes" })).status).toBe(400);
+    const reader = browser(host);
+    const invitation = await invite(writer, {
+      role: "read",
+      for_provider: "github",
+      for_subject: String(ROSA.id),
+    });
+    await reader.signIn("github", ROSA, { invite: invitation.secret });
+    await turnGuestOn(writer);
+    const guest = browser(host);
+    await guest.post("/auth/guest");
+    for (const member of [reader, guest]) {
+      expect((await member.get(path)).status).toBe(403);
+      expect((await member.patch(path, { enabled: false })).status).toBe(403);
+    }
+    expect((await browser(host).get(path)).status).toBe(401);
+    expect(host.auth.exitFilter).toBeNull();
+    await hosts.pop()!.close();
+    const keyring = keyringWithSecrets();
+    keyring.write("canvas-auth-exit-filter-token", "fixture");
+    keyring.write("canvas-auth-exit-filter-url", WORKERS_AI);
+    const provisioned = await startHost(
+      { OH_CANVAS_AUTH_STATE_DIR: host.stateDir },
+      { keyring },
+    );
+    expect(provisioned.auth.exitFilter).toBeNull();
+  });
+
+  it("preserves provisioned installs and remembers the host switch across restarts", async () => {
+    const keyring = keyringWithSecrets();
+    keyring.write("canvas-auth-exit-filter-token", "fixture");
+    keyring.write("canvas-auth-exit-filter-url", WORKERS_AI);
+    const host = await startHost({}, { keyring });
+    const writer = await signedInWriter(host);
+    const path = "/auth/reader-check";
+    expect(await (await writer.get(path)).json()).toEqual({
+      configured: true,
+      active: true,
+    });
+    await turnGuestOn(writer);
+    const guest = browser(host);
+    await guest.post("/auth/guest");
+    const connect = (cookie: string) => {
+      const socket = Object.assign(new EventEmitter(), {
+        end: vi.fn(),
+        destroy: vi.fn(),
+      });
+      expect(
+        host.auth.gateAgentServerUpgrade(
+          {
+            method: "GET",
+            url: "/sockets/events/test",
+            headers: {
+              cookie,
+              origin: host.origin,
+              host: new URL(host.origin).host,
+            },
+          } as never,
+          socket as never,
+        ),
+      ).toBe(false);
+      return socket;
+    };
+    const readerSocket = connect(guest.cookie!);
+    const writerSocket = connect(writer.cookie!);
+    expect(await (await writer.patch(path, { enabled: false })).json()).toEqual(
+      { configured: true, active: false },
+    );
+    expect(host.auth.exitFilter).toBeNull();
+    expect(readerSocket.destroy).toHaveBeenCalledOnce();
+    expect(writerSocket.destroy).not.toHaveBeenCalled();
+    await hosts.pop()!.close();
+    const env = { OH_CANVAS_AUTH_STATE_DIR: host.stateDir };
+    const restarted = await startHost(env, { keyring });
+    expect(restarted.auth.exitFilter).toBeNull();
+    const next = await signedInWriter(restarted);
+    expect(await (await next.patch(path, { enabled: true })).json()).toEqual({
+      configured: true,
+      active: true,
+    });
+    expect(restarted.auth.exitFilter).toBeTruthy();
+    await hosts.pop()!.close();
+    expect((await startHost(env, { keyring })).auth.exitFilter).toBeTruthy();
+  });
+
   it("turns the exit filter on from its keyring entries and asks its model about reader answers", async () => {
     const { keyring } = createTestKeyring();
     const messages: string[] = [];

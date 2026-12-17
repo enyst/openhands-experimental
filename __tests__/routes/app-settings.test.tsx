@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppSettingsScreen from "#/routes/app-settings";
+import { membersService } from "#/api/members-service/members-service.api";
 import SettingsService from "#/api/settings-service/settings-service.api";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import RunningVersionsService from "#/api/running-versions-service";
@@ -161,6 +162,65 @@ describe("AppSettingsScreen", () => {
     expect(screen.getByTestId("submit-button")).toBeDisabled();
     expect(sound).toBeChecked();
   });
+
+  it.each(["Writer", "Reader", "Guest", "Agent", "Unconfigured"])(
+    "shows the host reader check only to a human Writer (%s)",
+    async (identity) => {
+      const user = userEvent.setup();
+      vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+        buildSettings(),
+      );
+      const session = vi
+        .spyOn(membersService, "getMemberSession")
+        .mockResolvedValue({
+          signInAvailable: true,
+          member: {
+            id: identity,
+            display_name: identity,
+            avatar_url: null,
+            is_guest: identity === "Guest",
+            is_agent: identity === "Agent",
+            role: ["Reader", "Guest"].includes(identity) ? "read" : "write",
+          },
+        });
+      const configured = identity !== "Unconfigured";
+      let active = false;
+      const read = vi
+        .spyOn(membersService, "getReaderCheck")
+        .mockImplementation(async () => ({ configured, active }));
+      const update = vi
+        .spyOn(membersService, "setReaderCheck")
+        .mockImplementation(async (enabled) => {
+          active = enabled;
+          return { configured, active };
+        });
+      renderAppSettingsScreen();
+      await screen.findByTestId("enable-analytics-switch");
+      await waitFor(() => expect(session).toHaveBeenCalled());
+      if (identity !== "Writer" && configured) {
+        expect(
+          screen.queryByTestId("reader-check-switch"),
+        ).not.toBeInTheDocument();
+        expect(read).not.toHaveBeenCalled();
+        return;
+      }
+      const toggle = await screen.findByTestId("reader-check-switch");
+      expect(toggle).not.toBeChecked();
+      if (!configured) {
+        expect(toggle).toBeDisabled();
+        expect(update).not.toHaveBeenCalled();
+        return;
+      }
+      await user.click(toggle);
+      await waitFor(() => expect(toggle).toBeChecked());
+      expect(active).toBe(true);
+      expect(screen.getByTestId("submit-button")).toBeDisabled();
+      await waitFor(() => expect(toggle).toBeEnabled());
+      await user.click(toggle);
+      await waitFor(() => expect(toggle).not.toBeChecked());
+      expect(active).toBe(false);
+    },
+  );
 
   it("renders the OSS application settings form", async () => {
     vi.spyOn(SettingsService, "getSettings").mockResolvedValue(

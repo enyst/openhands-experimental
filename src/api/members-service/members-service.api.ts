@@ -105,7 +105,21 @@ export function isAuthRefusal(error: unknown): boolean {
   );
 }
 
+interface ReaderCheckStatus {
+  configured: boolean;
+  active: boolean;
+}
+
+const READER_CHECK = "/reader-check";
+
 export const membersService = {
+  getReaderCheck: () => request<ReaderCheckStatus>(READER_CHECK),
+  setReaderCheck: (enabled: boolean) =>
+    request<ReaderCheckStatus>(READER_CHECK, {
+      method: "PATCH",
+      body: { enabled },
+    }),
+
   /**
    * Who is signed in to this Canvas host. `signInAvailable` is false on a
    * Canvas without the auth module (key-only or local mode): `/auth/me` is
