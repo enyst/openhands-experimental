@@ -1150,6 +1150,117 @@ describe("members", () => {
 });
 
 describe("guest", () => {
+  it("requires a fresh Guest proof for the public hostname and isolates outages", async () => {
+    const keyring = keyringWithSecrets();
+    keyring.write("canvas-auth-turnstile-secret", "fixture-secret");
+    const valid = { success: true, hostname: "127.0.0.1", action: "guest" };
+    const verify = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ ...valid, hostname: "elsewhere.example" }),
+      )
+      .mockResolvedValueOnce(Response.json({ ...valid, action: "other" }))
+      .mockResolvedValueOnce(
+        Response.json({
+          success: false,
+          "error-codes": ["timeout-or-duplicate"],
+        }),
+      )
+      .mockResolvedValueOnce(Response.json(valid))
+      .mockResolvedValueOnce(Response.json(valid))
+      .mockRejectedValue(new DOMException("Unavailable", "TimeoutError"));
+    const host = await startHost(
+      { OH_CANVAS_TURNSTILE_SITE_KEY: "fixture-site" },
+      {
+        keyring,
+        fetchImpl: (url, init) =>
+          String(url) ===
+          "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+            ? verify(init)
+            : fetch(url, init),
+      },
+    );
+    const writer = await signedInWriter(host);
+    const guest = browser(host);
+    expect((await guest.post("/auth/guest", {})).status).toBe(404);
+    await turnGuestOn(writer);
+    for (const token of [
+      undefined,
+      "",
+      "a".repeat(2049),
+      "wrong-host",
+      "wrong-action",
+      "expired",
+    ]) {
+      expect(
+        (await guest.post("/auth/guest", { "cf-turnstile-response": token }))
+          .status,
+      ).toBe(403);
+      expect(guest.cookie).toBeNull();
+    }
+    expect(verify).toHaveBeenCalledTimes(3);
+    expect(Object.fromEntries(verify.mock.calls[0][0].body)).toEqual({
+      secret: "fixture-secret",
+      response: "wrong-host",
+    });
+    const proof = { "cf-turnstile-response": "accepted" };
+    expect((await guest.post("/auth/guest", proof)).status).toBe(200);
+    const other = browser(host);
+    expect((await other.post("/auth/guest", proof)).status).toBe(403);
+    expect(
+      (
+        await other.post("/auth/guest", {
+          "cf-turnstile-response": "unavailable",
+        })
+      ).status,
+    ).toBe(503);
+    expect(other.cookie).toBeNull();
+    expect((await (await guest.get("/auth/me")).json()).member).toMatchObject({
+      is_guest: true,
+      role: "read",
+    });
+    await signedInWriter(host);
+  });
+
+  it("limits Guest attempts before contacting Siteverify", async () => {
+    const keyring = keyringWithSecrets();
+    keyring.write("canvas-auth-turnstile-secret", "fixture-secret");
+    const verify = vi.fn(async () => Response.json({ success: false }));
+    const host = await startHost(
+      { OH_CANVAS_TURNSTILE_SITE_KEY: "fixture-site" },
+      {
+        keyring,
+        fetchImpl: (url, init) =>
+          String(url).startsWith("https://challenges.cloudflare.com/")
+            ? verify()
+            : fetch(url, init),
+      },
+    );
+    await turnGuestOn(await signedInWriter(host));
+    const guest = browser(host);
+    for (let i = 0; i < 20; i++) {
+      await guest.post("/auth/guest", {});
+    }
+    const limited = await guest.post("/auth/guest", {
+      "cf-turnstile-response": "fixture",
+    });
+    expect(limited.status).toBe(429);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("keeps Guest closed when the site key is set but its keyring item is absent", async () => {
+    const host = await startHost({
+      OH_CANVAS_TURNSTILE_SITE_KEY: "fixture-site",
+    });
+    await turnGuestOn(await signedInWriter(host));
+    const guest = browser(host);
+    expect(
+      (await guest.post("/auth/guest", { "cf-turnstile-response": "fixture" }))
+        .status,
+    ).toBe(503);
+    expect(guest.cookie).toBeNull();
+  });
+
   it("is a listed member that starts off and a write member turns on and off", async () => {
     const host = await startHost();
     const engel = await signedInWriter(host);
