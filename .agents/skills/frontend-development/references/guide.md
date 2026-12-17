@@ -90,6 +90,16 @@ implementation must accept an opaque object. Other lint policies keep their scop
 cap. Keep scrolling and sticky headers on their current elements. The shared
 settings list helper rejects new arbitrary values.
 
+## Tag and skill overflow placement
+
+`ConversationTagChips` and `SkillCardPillRow` use fixed-position utilities
+bound to `--overflow-popover-top` / `--overflow-popover-left`. Their existing
+measurement and viewport-clamping calculations supply pixel values; classes
+own positioning and appearance. Keep resize/scroll updates, Escape/outside
+click dismissal, and isolation from card activation with each popover.
+Both owner files reject inline appearance properties; dynamic measurements
+remain CSS custom properties.
+
 ## Skill Loading
 
 Public skills are loaded from the `@openhands/extensions` npm package at build time through `SKILLS_CATALOG` from `@openhands/extensions/skills`. `SkillsService` maps catalog entries to `SkillInfo` and merges them with user and project skills fetched from the Agent Server using `load_public: false`.
@@ -262,6 +272,10 @@ The project page's coordinator button uses `text-on-accent`, whose theme alias
 resolves to the existing `--oh-accent-foreground` value. Keep its primary
 background, hover opacity, route and visibility condition unchanged. The
 project route rejects new arbitrary classes; no color palette is changed.
+
+## Project sidebar menu placement
+
+Project menus and the collapsed Projects popover keep measured pixel coordinates in local `--project-menu-*` properties. Fixed placement and z-index 100000 belong to their classes. Preserve the existing 8px viewport gutter, 140px upward-flip estimate, ellipsis/right-click anchors, Escape/outside dismissal and project actions. Unused left/right coordinates stay absent so the corresponding inset remains auto. `project-sidebar-height` keeps the expanded list at 40vh. This owner rejects inline appearance and arbitrary values.
 
 ## Workspace files
 
@@ -507,6 +521,10 @@ BrandButton/BrandBadge text retain these public roles, including host overrides.
 Do not substitute similarly colored Canvas or HeroUI roles. Caller color and
 font-size precedence stays covered by `cn` composition tests, and the scoped
 library CSS contract verifies the exact variable declarations.
+
+## Conversation-card and tab measurement placement
+
+Conversation-card actions own the numeric top/right position, including the 320px flip estimate, 8px viewport gutter and scroll/resize updates. The portaled card menu applies those values through local CSS properties while its classes own fixed placement and z-index 100000. Keep the unportaled fallback and action behavior. The menu rejects inline appearance. `conversation-tabs-measure-offset` retains -10000px on the aria-hidden measurement row; it must stay laid out for overflow measurement. The tab owner rejects arbitrary values.
 
 ## Conversation summary widths
 

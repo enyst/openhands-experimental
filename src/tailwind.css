@@ -1433,6 +1433,10 @@ code .token {
   max-height: min(50vh, 420px);
 }
 
+@utility project-sidebar-height {
+  max-height: 40vh;
+}
+
 @utility dialog-scroll-height {
   max-height: 60vh;
 }
@@ -1469,6 +1473,10 @@ code .token {
 @utility conversation-name-mobile-offset {
   --tw-translate-x: 34%;
   translate: var(--tw-translate-x) var(--tw-translate-y);
+}
+
+@utility conversation-tabs-measure-offset {
+  left: -10000px;
 }
 
 @utility conversation-preview-width {
