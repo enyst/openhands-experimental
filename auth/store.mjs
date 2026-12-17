@@ -37,6 +37,11 @@ export const LOCAL_LINK_MS = 15 * 60 * 1000;
 const TOUCH_INTERVAL_MS = 60 * 1000;
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS reader_check (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  enabled INTEGER NOT NULL CHECK (enabled IN (0, 1))
+);
+
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL,
@@ -307,6 +312,23 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       q("SELECT 1 FROM members WHERE id = ? AND status = 'active'").get(
         GUEST_ID,
       ) !== undefined,
+
+    // Seed once so existing configured hosts stay on, while adding
+    // credentials to a previously unconfigured host requires a Writer opt-in.
+    readerCheckEnabled(configured) {
+      q("INSERT OR IGNORE INTO reader_check (id, enabled) VALUES (1, ?)").run(
+        Number(configured),
+      );
+      return Boolean(
+        q("SELECT enabled FROM reader_check WHERE id = 1").get().enabled,
+      );
+    },
+
+    setReaderCheck(enabled) {
+      q("UPDATE reader_check SET enabled = ? WHERE id = 1").run(
+        Number(enabled),
+      );
+    },
 
     listMembers() {
       const rows = q(

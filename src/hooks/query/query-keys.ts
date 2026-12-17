@@ -195,6 +195,7 @@ export const MARS_QUERY_KEYS = {
  * belongs to the host that serves the page, whatever backend is active.
  */
 export const MEMBERS_QUERY_KEYS = {
+  readerCheck: ["members", "reader-check"] as const,
   all: ["members"] as const,
   currentMember: ["members", "me"] as const,
   list: ["members", "list"] as const,

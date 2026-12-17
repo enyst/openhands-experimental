@@ -13,6 +13,7 @@ import { LanguageInput } from "#/components/features/settings/app-settings/langu
 import { ThemeInput } from "#/components/features/settings/app-settings/theme-input";
 import { GettingStartedChecklistSwitch } from "#/components/features/settings/app-settings/getting-started-checklist-switch";
 import { RecommendedAutomationsSwitch } from "#/components/features/settings/app-settings/recommended-automations-switch";
+import { ReaderCheckSwitch } from "#/components/features/settings/app-settings/reader-check-switch";
 import { QuietViewSwitch } from "#/components/features/settings/app-settings/quiet-view-switch";
 import { VoiceInputSettings } from "#/components/features/settings/app-settings/voice-input-settings";
 import { RunningVersionsSection } from "#/components/features/settings/app-settings/running-versions-section";
@@ -246,6 +247,7 @@ function AppSettingsForm() {
           {getLockedCloudHost() === null && <GettingStartedChecklistSwitch />}
           <RecommendedAutomationsSwitch />
           <QuietViewSwitch />
+          <ReaderCheckSwitch />
 
           <div className="border-t border-border pt-6 mt-2">
             <h3 className="text-lg font-medium mb-2">
