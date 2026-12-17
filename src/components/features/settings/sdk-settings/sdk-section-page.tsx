@@ -203,12 +203,14 @@ export function SdkSectionPage({
   initialValueOverrides,
   markInitialOverridesDirty = true,
   embedded = false,
+  isReadOnly = false,
   hideSaveButton = false,
   suppressSuccessToast = false,
   onSaveControlChange,
   testId = "sdk-section-settings-screen",
 }: {
   settingsSources: SettingsSourceConfig[];
+  isReadOnly?: boolean;
   scope?: SettingsScope;
 
   header?: (props: SdkSectionHeaderProps) => React.ReactNode;
@@ -265,7 +267,6 @@ export function SdkSectionPage({
   const conversationSchemaQuery = useConversationSettingsSchema(
     settings?.conversation_settings_schema,
   );
-  const isReadOnly = false;
 
   const sourcesSignature = React.useMemo(
     () =>
