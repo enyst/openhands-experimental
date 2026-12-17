@@ -1,3 +1,4 @@
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 import React from "react";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -46,7 +47,23 @@ describe("useCanManageOrgProfiles", () => {
     vi.restoreAllMocks();
   });
 
-  it("is always true on local backends (no /me call)", () => {
+  it.each([
+    ["reader", false],
+    ["writer", true],
+  ] as const)("uses the signed-in %s role on this host", (role, allowed) => {
+    mockBackend({ ...localBackend, host: window.location.origin }, null);
+    const client = new QueryClient();
+    client.setQueryData(QUERY_KEYS.MEMBER_SIGN_IN, role);
+    const { result } = renderHook(() => useCanManageOrgProfiles(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    expect(result.current).toBe(allowed);
+    expect(orgService.getCloudOrganizationMe).not.toHaveBeenCalled();
+  });
+
+  it("preserves standalone local backends (no /me call)", () => {
     mockBackend(localBackend, null);
     const { result } = renderHook(() => useCanManageOrgProfiles(), { wrapper });
     expect(result.current).toBe(true);
