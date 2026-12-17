@@ -7,16 +7,16 @@ strong,small{color:#9e4209}pre{overflow:auto;background:white;font-size:13px;pad
 @media(max-width:730px){main{display:block}nav{display:none}}</style>
 <header>CANVAS FRONT　/　F33.GUEST</header>
 <h1>One verified proof per new Guest session</h1>
-<p><strong>★ A nonempty site key enables enforcement.</strong> With it, POST /auth/guest requires <code>{return_to, turnstile_token}</code>. Without it, <code>{return_to}</code> still works. Guest stays under the Members switch. A failed check leaves OAuth, existing sessions and agent keys available.</p>
+<p><strong>★ A nonempty site key enables enforcement.</strong> With it, POST /auth/guest requires <code>{return_to, cf-turnstile-response}</code>. Without it, <code>{return_to}</code> still works. Guest stays under the Members switch. A failed check leaves OAuth, existing sessions and agent keys available.</p>
 <svg viewBox="0 0 920 136" role="img" aria-label="Before and after the existing rate check, only the configured Guest flow adds provider validation and a unique digest claim">
 <g fill="#e1e9ee"><rect x="110" y="6" width="216" height="48" rx="8"/><rect x="110" y="76" width="216" height="48" rx="8"/><rect x="718" y="6" width="192" height="48" rx="8"/><rect x="718" y="76" width="192" height="48" rx="8"/></g>
 <path d="M326 30H713m-9 -6 9 6 -9 6 M326 100H713m-9 -6 9 6 -9 6" fill="none" stroke="#516878" stroke-width="2"/>
 <rect x="370" y="76" width="305" height="48" fill="#ffead0" stroke="#b65c19" rx="8"/>
 <g fill="#182433" font-size="17"><text x="0" y="36">Before</text><text x="0" y="106">Enabled</text><text x="130" y="36">Guest on + rate limit</text><text x="130" y="106">Guest on + rate limit</text><text x="394" y="106">Siteverify → claimGuestProof</text><text x="740" y="36">Read-only session</text><text x="740" y="106">Read-only session</text></g></svg>
-<main><nav><a href="#f0">index.mjs <small>+17 −1</small></a><a href="#f1">pages.mjs <small>+72 −5</small></a><a href="#f2">turnstile.mjs <small>+44 −0</small></a><a href="#f3">store.mjs <small>+18 −0</small></a><a href="#f4">secrets.mjs <small>+12 −3</small></a><a href="#f5">README.md <small>+13 −0</small></a><a href="#f6">canvas-auth.test.ts <small>+105 −0</small></a><a href="#f7">guest-turnstile.spec.ts <small>+101 −0</small></a></nav><article><section id="f0"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/auth/index.mjs#L832">auth/index.mjs:832</a>
+<main><nav><a href="#f0">index.mjs <small>+18 −1</small></a><a href="#f1">pages.mjs <small>+98 −5</small></a><a href="#f2">turnstile.mjs <small>+43 −0</small></a><a href="#f3">store.mjs <small>+18 −0</small></a><a href="#f4">secrets.mjs <small>+12 −3</small></a><a href="#f5">README.md <small>+13 −0</small></a><a href="#f6">canvas-auth.test.ts <small>+111 −0</small></a><a href="#f7">guest-turnstile.spec.ts <small>+116 −0</small></a></nav><article><section id="f0"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/auth/index.mjs#L832">auth/index.mjs:832</a>
   <h2>Limit → verifyGuest → claimGuestProof → createSession</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/9a16251a66d883d69cabdd836a992e865426d761ad40099ee4dfbc7fb31ef529/auth/index.mjs">Before</a> · Limit → createSession</p>
   <details><summary>Review changes</summary><pre>diff --git a/auth/index.mjs b/auth/index.mjs
-index 249d144..9f79d5b 100644
+index 249d144..7cd8e0a 100644
 --- a/auth/index.mjs
 +++ b/auth/index.mjs
 @@ -59,12 +59,14 @@ import { readCookie, withoutCookie } from &quot;./cookies.mjs&quot;;
@@ -45,21 +45,22 @@ index 249d144..9f79d5b 100644
    const model = openReaderModel({ keyring, fetchImpl, log });
    const configured = Boolean(model);
    let active = store.readerCheckEnabled(configured) &amp;&amp; configured;
-@@ -830,6 +836,13 @@ export function createCanvasAuth({
+@@ -830,6 +836,14 @@ export function createCanvasAuth({
        throw new HttpError(429, &quot;rate_limited&quot;, copy.rateLimited);
      }
      const body = await readJson(req);
 +    if (verifyGuest) {
-+      const result = await verifyGuest(body.turnstile_token);
++      const token = body[&quot;cf-turnstile-response&quot;];
++      const result = await verifyGuest(token);
 +      if (result === &quot;unavailable&quot;)
 +        throw new HttpError(503, &quot;unavailable&quot;, copy.failed);
-+      if (result !== &quot;verified&quot; || !store.claimGuestProof(body.turnstile_token))
++      if (result !== &quot;verified&quot; || !store.claimGuestProof(token))
 +        throw new HttpError(403, &quot;invalid&quot;, copy.failed);
 +    }
      const session = store.createSession(GUEST_ID, {
        guest: true,
        userAgent: req.headers[&quot;user-agent&quot;],
-@@ -860,6 +873,7 @@ export function createCanvasAuth({
+@@ -860,6 +874,7 @@ export function createCanvasAuth({
      }
 
      if (isGet &amp;&amp; (p === SIGN_IN_PATH || p === `${SIGN_IN_PATH}/`)) {
@@ -67,7 +68,7 @@ index 249d144..9f79d5b 100644
        sendHtml(
          res,
          200,
-@@ -869,8 +883,10 @@ export function createCanvasAuth({
+@@ -869,8 +884,10 @@ export function createCanvasAuth({
              id: pr.id,
              label: pr.label,
            })),
@@ -78,10 +79,10 @@ index 249d144..9f79d5b 100644
 +        guest &amp;&amp; siteKey ? { &quot;Content-Security-Policy&quot;: TURNSTILE_CSP } : {},
        );
        return;
-     }</pre></details></section><section id="f1"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/auth/pages.mjs#L118">auth/pages.mjs:118</a>
-  <h2>Guest → loadTurnstile → signInGuest submits a proof</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/9a16251a66d883d69cabdd836a992e865426d761ad40099ee4dfbc7fb31ef529/auth/pages.mjs">Before</a> · Guest → POST</p>
+     }</pre></details></section><section id="f1"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/auth/pages.mjs#L118">auth/pages.mjs:118</a>
+  <h2>Guest → signInGuest → reset the widget on failure</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/9a16251a66d883d69cabdd836a992e865426d761ad40099ee4dfbc7fb31ef529/auth/pages.mjs">Before</a> · Guest → POST</p>
   <details><summary>Review changes</summary><pre>diff --git a/auth/pages.mjs b/auth/pages.mjs
-index 083d900..f807fec 100644
+index 083d900..f0ecc33 100644
 --- a/auth/pages.mjs
 +++ b/auth/pages.mjs
 @@ -44,6 +44,11 @@ export const PAGE_CSP =
@@ -118,7 +119,7 @@ index 083d900..f807fec 100644
  &lt;p class=&quot;note&quot;&gt;${copy.guestNote}&lt;/p&gt;
  &lt;/div&gt;`
      : &quot;&quot;;
-@@ -171,6 +178,67 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
+@@ -171,6 +178,87 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
      buttons.forEach(function (b) { b.disabled = false; });
    }
 
@@ -143,50 +144,70 @@ index 083d900..f807fec 100644
 +    });
 +  }
 +
++  var guestWidget;
 +  var pendingGuest;
++
++  function challengeFailed() {
++    if (pendingGuest &amp;&amp; pendingGuest.reject) pendingGuest.reject(new Error(errorBox.dataset.fallback));
++  }
++
 +  async function signInGuest(button) {
 +    button.disabled = true;
 +    errorBox.hidden = true;
 +    var box = document.querySelector(&quot;[data-sitekey]&quot;);
 +    var body = { return_to: returnTo };
-+    var attempt = new AbortController();
++    var attempt = {};
 +    pendingGuest = attempt;
-+    var widget;
 +    try {
 +      if (box) {
 +        var api = await loadTurnstile();
-+        if (attempt.signal.aborted) return;
-+        body.turnstile_token = await new Promise(function (resolve, reject) {
-+          function retry() { reject(new Error(errorBox.dataset.fallback)); }
-+          attempt.signal.addEventListener(&quot;abort&quot;, retry, { once: true });
-+          widget = api.render(box, {
-+            sitekey: box.dataset.sitekey,
-+            action: &quot;guest&quot;,
-+            callback: resolve,
-+            retry: &quot;never&quot;,
-+            &quot;error-callback&quot;: retry,
-+            &quot;expired-callback&quot;: retry,
-+            &quot;timeout-callback&quot;: retry,
-+          });
++        if (pendingGuest !== attempt) return;
++        body[&quot;cf-turnstile-response&quot;] = await new Promise(function (resolve, reject) {
++          attempt.resolve = resolve;
++          attempt.reject = reject;
++          if (guestWidget === undefined) {
++            guestWidget = api.render(box, {
++              sitekey: box.dataset.sitekey,
++              action: &quot;guest&quot;,
++              execution: &quot;execute&quot;,
++              appearance: &quot;execute&quot;,
++              callback: function (token) {
++                if (pendingGuest &amp;&amp; pendingGuest.resolve) pendingGuest.resolve(token);
++              },
++              retry: &quot;never&quot;,
++              &quot;error-callback&quot;: challengeFailed,
++              &quot;expired-callback&quot;: challengeFailed,
++              &quot;timeout-callback&quot;: challengeFailed,
++            });
++          }
++          api.execute(box);
 +        });
 +      }
-+      if (attempt.signal.aborted) return;
++      if (pendingGuest !== attempt) return;
 +      buttons.forEach(function (b) { b.disabled = true; });
 +      var data = await post(&quot;/auth/guest&quot;, body);
 +      location.assign(data.return_to);
 +    } catch (error) {
-+      if (attempt.signal.aborted) return;
-+      fail(box &amp;&amp; !body.turnstile_token ? new Error(errorBox.dataset.fallback) : error);
-+    } finally {
-+      if (pendingGuest === attempt) pendingGuest = null;
-+      if (widget !== undefined) api.remove(widget);
++      if (pendingGuest !== attempt) return;
++      pendingGuest = null;
++      // A failed submission may already have spent the proof. Reset before
++      // enabling retry, and wait for another Guest click to execute again.
++      if (guestWidget !== undefined) {
++        try {
++          api.reset(guestWidget);
++        } catch {
++          box.replaceChildren();
++          guestWidget = undefined;
++        }
++      }
++      fail(box &amp;&amp; !body[&quot;cf-turnstile-response&quot;] ? new Error(errorBox.dataset.fallback) : error);
 +    }
 +  }
 +
    // Already signed in and no invite to redeem: nothing to do here.
    if (!invite) {
      fetch(&quot;/auth/me&quot;, { credentials: &quot;same-origin&quot; }).then(function (response) {
-@@ -198,13 +266,12 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
+@@ -198,13 +286,18 @@ export const SIGN_IN_SCRIPT = String.raw`(function () {
 
    buttons.forEach(function (button) {
      button.addEventListener(&quot;click&quot;, function () {
@@ -199,17 +220,23 @@ index 083d900..f807fec 100644
          return;
        }
 +      buttons.forEach(function (b) { b.disabled = true; });
-+      if (pendingGuest) pendingGuest.abort();
++      challengeFailed();
++      pendingGuest = null;
++      if (guestWidget !== undefined) {
++        var id = guestWidget;
++        guestWidget = undefined;
++        try { window.turnstile.remove(id); } catch {}
++      }
        post(&quot;/auth/&quot; + button.dataset.provider + &quot;/begin&quot;, { invite: invite, return_to: returnTo })
          .then(function (data) { location.assign(data.authorize_url); }, fail);
-     });</pre></details></section><section id="f2"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/auth/turnstile.mjs#L4">auth/turnstile.mjs:4</a>
+     });</pre></details></section><section id="f2"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/auth/turnstile.mjs#L4">auth/turnstile.mjs:4</a>
   <h2>Siteverify → success + exact hostname + guest action</h2><p>Added · No provider check</p>
   <details><summary>Review changes</summary><pre>diff --git a/auth/turnstile.mjs b/auth/turnstile.mjs
 new file mode 100644
-index 0000000..42d01cc
+index 0000000..f53ee9b
 --- /dev/null
 +++ b/auth/turnstile.mjs
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,43 @@
 +export const TURNSTILE_SECRET = &quot;canvas-auth-turnstile-secret&quot;;
 +
 +/** The public site key opts this front into mandatory Guest verification. */
@@ -238,8 +265,7 @@ index 0000000..42d01cc
 +          method: &quot;POST&quot;,
 +          redirect: &quot;error&quot;,
 +          signal: AbortSignal.timeout(3000),
-+          headers: { &quot;Content-Type&quot;: &quot;application/json&quot; },
-+          body: JSON.stringify({ secret, response: token }),
++          body: new URLSearchParams({ secret, response: token }),
 +        },
 +      );
 +      if (!response.ok) return &quot;unavailable&quot;;
@@ -253,7 +279,7 @@ index 0000000..42d01cc
 +      return &quot;unavailable&quot;;
 +    }
 +  };
-+}</pre></details></section><section id="f3"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/auth/store.mjs#L318">auth/store.mjs:318</a>
++}</pre></details></section><section id="f3"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/auth/store.mjs#L318">auth/store.mjs:318</a>
   <h2>Verified proof → unique SHA-256 digest → five-minute expiry</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/9a16251a66d883d69cabdd836a992e865426d761ad40099ee4dfbc7fb31ef529/auth/store.mjs">Before</a> · Session records only</p>
   <details><summary>Review changes</summary><pre>diff --git a/auth/store.mjs b/auth/store.mjs
 index 8688b8e..c659d6d 100644
@@ -290,7 +316,7 @@ index 8688b8e..c659d6d 100644
 +
      /** Whether Guest is on: a status lookup only, for public requests. */
      guestOn: () =&gt;
-       q(&quot;SELECT 1 FROM members WHERE id = ? AND status = &#x27;active&#x27;&quot;).get(</pre></details></section><section id="f4"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/auth/secrets.mjs#L17">auth/secrets.mjs:17</a>
+       q(&quot;SELECT 1 FROM members WHERE id = ? AND status = &#x27;active&#x27;&quot;).get(</pre></details></section><section id="f4"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/auth/secrets.mjs#L17">auth/secrets.mjs:17</a>
   <h2>Keyring CLI adds turnstile-secret on stdin</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/9a16251a66d883d69cabdd836a992e865426d761ad40099ee4dfbc7fb31ef529/auth/secrets.mjs">Before</a> · OAuth and exit filter</p>
   <details><summary>Review changes</summary><pre>diff --git a/auth/secrets.mjs b/auth/secrets.mjs
 index 011b12d..54d09b7 100644
@@ -343,10 +369,10 @@ index 011b12d..54d09b7 100644
 +              : &quot;entry missing (exit filter off)&quot;;
        } catch {
          state = &quot;keyring refused access&quot;;
-       }</pre></details></section><section id="f5"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/deploy/linode/README.md#L71">deploy/linode/README.md:71</a>
+       }</pre></details></section><section id="f5"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/deploy/linode/README.md#L71">deploy/linode/README.md:71</a>
   <h2>Front-only rollout, failure checks and reversal</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/9a16251a66d883d69cabdd836a992e865426d761ad40099ee4dfbc7fb31ef529/deploy/linode/README.md">Before</a> · Member sign-in</p>
   <details><summary>Review changes</summary><pre>diff --git a/deploy/linode/README.md b/deploy/linode/README.md
-index 99caa7c..758553f 100644
+index 99caa7c..3e2ae38 100644
 --- a/deploy/linode/README.md
 +++ b/deploy/linode/README.md
 @@ -68,6 +68,18 @@ Keep Access owner-only while staging this change. Save the current proxy routes,
@@ -355,13 +381,13 @@ index 99caa7c..758553f 100644
 
 +## Optional Turnstile for new Guest sessions
 +
-+1. Stage the reviewed Canvas build behind the existing Access policy. Record the current front pin, unit overrides, issuer, provider list and Guest flag from `/auth/config`. Keep the Members setting unchanged. Register a **Managed** widget for the hostname of the front&#x27;s `OH_CANVAS_PUBLIC_URL` (the issuer, without scheme, path or port). Allow browser script and frame loads from `https://challenges.cloudflare.com` on the sign-in page and front HTTPS egress to that host. Keep any additional proxy CSP compatible.
-+2. As `openhands-front` in the front&#x27;s unlocked private D-Bus session, select `OH_CANVAS_SECRET_STORE=keychain`. From the reviewed build, pipe the operator&#x27;s native-store output directly to `node auth/secrets.mjs set turnstile-secret` on protected stdin with tracing off. Run `node auth/secrets.mjs status` and check for one unlocked `canvas-auth-turnstile-secret` item. Include this item when moving the collection. Never put the secret in a file, argv, environment, build or page.
++1. Stage the reviewed Canvas build behind the existing Access policy. Record the current front pin, unit overrides, issuer, provider list and Guest flag from `/auth/config`. Keep the Members setting unchanged. Reuse the existing widget. Confirm its account, public site key and allowed domains with the operator. The widget must already cover the exact hostname of the front&#x27;s `OH_CANVAS_PUBLIC_URL` (the issuer, without scheme, path or port). Stop on a mismatch. Do not create, rotate or edit the widget. Allow browser script and frame loads from `https://challenges.cloudflare.com` on the sign-in page and front HTTPS egress to that host. Keep any additional proxy CSP compatible.
++2. As `openhands-front` in the front&#x27;s unlocked private D-Bus session, select `OH_CANVAS_SECRET_STORE=keychain`. From the reviewed build, pipe the matching widget secret from the operator&#x27;s native store directly to `node auth/secrets.mjs set turnstile-secret` on protected stdin with tracing off. Run `node auth/secrets.mjs status` and check for one unlocked `canvas-auth-turnstile-secret` item. Include this item when moving the collection. Never put the secret in a file, argv, environment, build or page.
 +3. Set only the public key in the front unit drop-in as `Environment=OH_CANVAS_TURNSTILE_SITE_KEY=&lt;public-site-key&gt;` under `[Service]`. The nonempty site key enables enforcement. Run `sudo systemctl daemon-reload` then `sudo systemctl restart &quot;$FRONT_UNIT&quot;` after draining. A missing secret or failed three-second verification blocks new Guest sessions. OAuth, agent keys and existing sessions do not use Turnstile.
 +4. Compare the issuer, providers and Guest flag with preflight. Check member sign-in and an existing session. If Guest was off, expect no Guest button and use an isolated Guest-enabled host for the remaining check. Signed out, navigate to `/settings/members`. Expect no widget request until **Look around as guest**. Complete the challenge and confirm the return path and read-only Guest role. In a separate browser block the widget script locally, choose Guest and expect a retry message with member sign-in available. Unblock and retry. Keep cookies, proofs and request bodies out of logs.
 +5. For rollback, restrict access first. Restore the previous front drop-in and pin, reload systemd and restart the front as above. Removing the site key restores the previous unchallenged Guest flow wherever Guest is enabled. Recheck sign-in and Guest state before restoring traffic.
 +
-+The front still limits `POST /auth/guest` to 20 attempts per client per 10 minutes before Siteverify. Only trusted local proxy processes should reach the loopback front. Ensure the tunnel and proxy supply the original Cloudflare-controlled `CF-Connecting-IP` and overwrite any client-supplied value. No additional rate rule is required by this change.
++The sign-in page loads the widget only after Guest selection and posts its proof as `cf-turnstile-response` with the original `return_to`. Failed submissions reset the widget before the next attempt. The front still limits `POST /auth/guest` to 20 attempts per client per 10 minutes before Siteverify. Only trusted local proxy processes should reach the loopback front. Ensure the tunnel and proxy supply the original Cloudflare-controlled `CF-Connecting-IP` and overwrite any client-supplied value. No additional rate rule is required by this change.
 +
 +[Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) gets the secret and widget response only. We omit optional `remoteip` to avoid forwarding a visitor address again or relying on proxy attribution for verification. The browser still contacts Cloudflare. The front matches the public hostname and `guest` action. Since duplicate detection can lag, the members database admits each successful token digest once and prunes expired digests on subsequent claims after five minutes. Fronts using separate databases do not share this protection.
 +
@@ -375,13 +401,13 @@ index 99caa7c..758553f 100644
 +   # When Turnstile is enabled, also include canvas-auth-turnstile-secret.
     for provider in &quot;${providers[@]}&quot;; do
       case &quot;$provider&quot; in
-        github|google) accounts+=(&quot;canvas-auth-${provider}-client-secret&quot;) ;;</pre></details></section><section id="f6"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/__tests__/scripts/canvas-auth.test.ts#L1153">__tests__/scripts/canvas-auth.test.ts:1153</a>
+        github|google) accounts+=(&quot;canvas-auth-${provider}-client-secret&quot;) ;;</pre></details></section><section id="f6"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/__tests__/scripts/canvas-auth.test.ts#L1153">__tests__/scripts/canvas-auth.test.ts:1153</a>
   <h2>Proof checks, rate limit and outage isolation</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/9a16251a66d883d69cabdd836a992e865426d761ad40099ee4dfbc7fb31ef529/__tests__/scripts/canvas-auth.test.ts">Before</a> · Guest role and lifecycle</p>
   <details><summary>Review changes</summary><pre>diff --git a/__tests__/scripts/canvas-auth.test.ts b/__tests__/scripts/canvas-auth.test.ts
-index 8c92e52..b6af93b 100644
+index 8c92e52..e1d4f67 100644
 --- a/__tests__/scripts/canvas-auth.test.ts
 +++ b/__tests__/scripts/canvas-auth.test.ts
-@@ -1150,6 +1150,111 @@ describe(&quot;members&quot;, () =&gt; {
+@@ -1150,6 +1150,117 @@ describe(&quot;members&quot;, () =&gt; {
  });
 
  describe(&quot;guest&quot;, () =&gt; {
@@ -421,28 +447,33 @@ index 8c92e52..b6af93b 100644
 +    await turnGuestOn(writer);
 +    for (const token of [
 +      undefined,
++      &quot;&quot;,
 +      &quot;a&quot;.repeat(2049),
 +      &quot;wrong-host&quot;,
 +      &quot;wrong-action&quot;,
 +      &quot;expired&quot;,
 +    ]) {
 +      expect(
-+        (await guest.post(&quot;/auth/guest&quot;, { turnstile_token: token })).status,
++        (await guest.post(&quot;/auth/guest&quot;, { &quot;cf-turnstile-response&quot;: token }))
++          .status,
 +      ).toBe(403);
 +      expect(guest.cookie).toBeNull();
 +    }
 +    expect(verify).toHaveBeenCalledTimes(3);
-+    expect(JSON.parse(verify.mock.calls[0][0].body)).toEqual({
++    expect(Object.fromEntries(verify.mock.calls[0][0].body)).toEqual({
 +      secret: &quot;fixture-secret&quot;,
 +      response: &quot;wrong-host&quot;,
 +    });
-+    const proof = { turnstile_token: &quot;accepted&quot; };
++    const proof = { &quot;cf-turnstile-response&quot;: &quot;accepted&quot; };
 +    expect((await guest.post(&quot;/auth/guest&quot;, proof)).status).toBe(200);
 +    const other = browser(host);
 +    expect((await other.post(&quot;/auth/guest&quot;, proof)).status).toBe(403);
 +    expect(
-+      (await other.post(&quot;/auth/guest&quot;, { turnstile_token: &quot;unavailable&quot; }))
-+        .status,
++      (
++        await other.post(&quot;/auth/guest&quot;, {
++          &quot;cf-turnstile-response&quot;: &quot;unavailable&quot;,
++        })
++      ).status,
 +    ).toBe(503);
 +    expect(other.cookie).toBeNull();
 +    expect((await (await guest.get(&quot;/auth/me&quot;)).json()).member).toMatchObject({
@@ -472,7 +503,7 @@ index 8c92e52..b6af93b 100644
 +      await guest.post(&quot;/auth/guest&quot;, {});
 +    }
 +    const limited = await guest.post(&quot;/auth/guest&quot;, {
-+      turnstile_token: &quot;fixture&quot;,
++      &quot;cf-turnstile-response&quot;: &quot;fixture&quot;,
 +    });
 +    expect(limited.status).toBe(429);
 +    expect(verify).not.toHaveBeenCalled();
@@ -485,27 +516,28 @@ index 8c92e52..b6af93b 100644
 +    await turnGuestOn(await signedInWriter(host));
 +    const guest = browser(host);
 +    expect(
-+      (await guest.post(&quot;/auth/guest&quot;, { turnstile_token: &quot;fixture&quot; })).status,
++      (await guest.post(&quot;/auth/guest&quot;, { &quot;cf-turnstile-response&quot;: &quot;fixture&quot; }))
++        .status,
 +    ).toBe(503);
 +    expect(guest.cookie).toBeNull();
 +  });
 +
    it(&quot;is a listed member that starts off and a write member turns on and off&quot;, async () =&gt; {
      const host = await startHost();
-     const engel = await signedInWriter(host);</pre></details></section><section id="f7"><a href="https://github.com/enyst/openhands-experimental/blob/d7cd71ea8b40c08e6be927b352fb113d473a1430255aa0518402d4372886ba45/tests/e2e/guest-turnstile.spec.ts#L6">tests/e2e/guest-turnstile.spec.ts:6</a>
+     const engel = await signedInWriter(host);</pre></details></section><section id="f7"><a href="https://github.com/enyst/openhands-experimental/blob/6361f545ed301dbf07e7ab59bb8bf6fcba30e80a02ad71075335a5d6da472b92/tests/e2e/guest-turnstile.spec.ts#L6">tests/e2e/guest-turnstile.spec.ts:6</a>
   <h2>Protected page → blocked script → outage → Guest retry</h2><p>Added · No widget fixture</p>
   <details><summary>Review changes</summary><pre>diff --git a/tests/e2e/guest-turnstile.spec.ts b/tests/e2e/guest-turnstile.spec.ts
 new file mode 100644
-index 0000000..7fe8ea7
+index 0000000..2d1ebbd
 --- /dev/null
 +++ b/tests/e2e/guest-turnstile.spec.ts
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,116 @@
 +import { createServer } from &quot;node:http&quot;;
 +import { test, expect } from &quot;@playwright/test&quot;;
 +import { createCanvasAuth, resolveAuthConfig } from &quot;../../auth/index.mjs&quot;;
 +import { createMemoryStore } from &quot;../../scripts/mars-secret-store.mjs&quot;;
 +
-+test(&quot;F33.guest loads the challenge on demand and retries with a fresh widget&quot;, async ({
++test(&quot;F33.guest loads the challenge on demand and resets its widget before retry&quot;, async ({
 +  page,
 +}, testInfo) =&gt; {
 +  const server = createServer();
@@ -535,7 +567,8 @@ index 0000000..7fe8ea7
 +      if (attempts === 1) return new Response(null, { status: 503 });
 +      return Response.json({
 +        success:
-+          JSON.parse(String(init?.body)).response === &quot;guest-public-fixture-2&quot;,
++          new URLSearchParams(String(init?.body)).get(&quot;response&quot;) ===
++          &quot;guest-public-fixture-2&quot;,
 +        hostname: &quot;127.0.0.1&quot;,
 +        action: &quot;guest&quot;,
 +      });
@@ -555,15 +588,27 @@ index 0000000..7fe8ea7
 +        contentType: &quot;application/javascript&quot;,
 +        body: `
 +        let count = 0;
++        let challenge;
 +        window.turnstile = {
 +          render(box, options) {
 +            const button = document.createElement(&#x27;button&#x27;);
++            button.hidden = true;
 +            button.textContent = &#x27;Complete test challenge&#x27;;
-+            button.onclick = () =&gt; options.callback([options.action, options.sitekey, ++count].join(&#x27;-&#x27;));
++            button.onclick = () =&gt; {
++              button.disabled = true;
++              options.callback([options.action, options.sitekey, ++count].join(&#x27;-&#x27;));
++            };
 +            box.appendChild(button);
-+            return button;
++            challenge = button;
++            return &quot;guest-widget&quot;;
 +          },
-+          remove(button) { button.remove(); }
++          execute() { challenge.hidden = false; },
++          reset(id) {
++            if (id !== &quot;guest-widget&quot;) throw new Error(&quot;Wrong widget&quot;);
++            challenge.hidden = true;
++            challenge.disabled = false;
++          },
++          remove() { challenge.remove(); }
 +        };`,
 +      });
 +    });
@@ -586,6 +631,8 @@ index 0000000..7fe8ea7
 +    await solve.click();
 +    await expect(page.getByText(&quot;Sign-in failed. Try again.&quot;)).toBeVisible();
 +    await expect(guest).toBeEnabled();
++    await expect(solve).toBeHidden();
++    await expect(page.getByText(&quot;Complete test challenge&quot;)).toHaveCount(1);
 +    await page.screenshot({ path: testInfo.outputPath(&quot;retry.png&quot;) });
 +    await guest.click();
 +    await solve.click();
