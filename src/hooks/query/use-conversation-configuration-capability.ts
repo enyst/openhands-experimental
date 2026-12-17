@@ -67,7 +67,7 @@ export function useRuntimeConfigurationCapabilities(
 
   // The connection revision/runtime URL change with credentials; keep API keys out of the cache key.
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  return useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: CONVERSATION_CONFIGURATION_QUERY_KEYS.runtimeCapability(
       backend.id,
       backend.connectionRevision,
@@ -90,6 +90,9 @@ export function useRuntimeConfigurationCapabilities(
     retry: false,
     meta: { disableToast: true },
   });
+  // Home shares a host cache with conversations. Disabling a query stops
+  // fetching but still exposes the previous conversation’s capabilities.
+  return { data: enabled ? data : undefined, isLoading };
 }
 
 export function useConversationConfigurationCapability(
