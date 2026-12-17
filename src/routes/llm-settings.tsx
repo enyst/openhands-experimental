@@ -42,6 +42,7 @@ import {
 } from "#/utils/format-model-name";
 import { FreeOpenHandsModelsNote } from "#/components/shared/free-models-note";
 import { LLM_PROVIDER_CONNECTION_KEY } from "#/constants/llm-provider-connection";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 
 /** Dropdown sentinel for "no provider connection" (an inline key is used). */
 const NO_PROVIDER_CONNECTION = "__none__";
@@ -54,6 +55,12 @@ const LLM_EXCLUDED_KEYS = new Set([
   LLM_PROVIDER_CONNECTION_KEY,
   LLM_AUTH_TYPE_KEY,
   LLM_SUBSCRIPTION_VENDOR_KEY,
+]);
+
+/** Read members and Guest don't see the headers (they can carry account ids). */
+const LLM_EXCLUDED_KEYS_FOR_READERS = new Set([
+  ...LLM_EXCLUDED_KEYS,
+  "llm.extra_headers",
 ]);
 
 const buildModelId = (provider: string | null, model: string | null) => {
@@ -158,6 +165,7 @@ export function LlmSettingsScreen({
 
   const { backend } = useActiveBackend();
   const isCloud = backend.kind === "cloud";
+  const isReadMember = useIsReadMember();
 
   const { data: providerConnections } = useProviderConnections();
   const connectionOptions = React.useMemo(
@@ -636,7 +644,9 @@ export function LlmSettingsScreen({
         {
           settingsSource: "agent_settings",
           sectionKeys: ["llm"],
-          excludeKeys: LLM_EXCLUDED_KEYS,
+          excludeKeys: isReadMember
+            ? LLM_EXCLUDED_KEYS_FOR_READERS
+            : LLM_EXCLUDED_KEYS,
         },
       ]}
       header={buildHeader}
