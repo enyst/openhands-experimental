@@ -1328,6 +1328,56 @@ describe("provider secrets", () => {
     expect(signIn.status).toBe(302);
   });
 
+  const WORKERS_AI =
+    "https://api.cloudflare.com/client/v4/accounts/acc/ai/run/@cf/cloudflare/clef-flash";
+
+  it("turns the exit filter on from its keyring entries and asks its model about reader answers", async () => {
+    const { keyring } = createTestKeyring();
+    const messages: string[] = [];
+    const sent: { url: string; authorization: string; body: unknown }[] = [];
+    const model = (async (url: string, init: RequestInit) => {
+      sent.push({
+        url,
+        authorization: new Headers(init.headers).get("authorization")!,
+        body: JSON.parse(String(init.body)),
+      });
+      return Response.json({
+        result: { answers: { leak: { type: "noul", noul: 0.9 } } },
+      });
+    }) as typeof fetch;
+
+    const off = await startHost({}, { keyring, log: (m) => messages.push(m) });
+    keyring.write("canvas-auth-exit-filter-token", "model-token");
+    keyring.write("canvas-auth-exit-filter-url", "https://model.test/run");
+    const elsewhere = await startHost(
+      {},
+      { keyring, log: (m) => messages.push(m) },
+    );
+    keyring.write("canvas-auth-exit-filter-url", WORKERS_AI);
+    const on = await startHost({}, { keyring, fetchImpl: model });
+    const held = await on.auth.exitFilter!.check({ key: "x" }, "GET /api/x");
+
+    expect(off.auth.exitFilter).toBeNull();
+    expect(elsewhere.auth.exitFilter).toBeNull();
+    expect(messages).toContain(
+      "the exit filter is off: exit-filter-url must be https://api.cloudflare.com/… (Workers AI) or a model on this machine.",
+    );
+    expect(messages).toContain(
+      "the exit filter is off: readers get agent-server answers unchecked. Store exit-filter-url and exit-filter-token with auth/secrets.mjs.",
+    );
+    expect(held).toBe("held");
+    expect(sent).toEqual([
+      {
+        url: WORKERS_AI,
+        authorization: "Bearer model-token",
+        body: {
+          state: { key: "x" },
+          questions: { leak: expect.objectContaining({ type: "noul" }) },
+        },
+      },
+    ]);
+  });
+
   it("turns each provider on by its own entry, and says what is missing", async () => {
     const { keyring } = createTestKeyring();
     keyring.write("canvas-auth-google-client-secret", STAND_IN_CLIENT_SECRET);

@@ -11,7 +11,9 @@
  *
  *   /auth/*                 answered here (auth/)
  *   /api/automation/*       404: automation does not run with member sign-in
- *   /api/* and its sockets  the agent-server, with the member's token
+ *   /api/* and its sockets  the agent-server, with the member's token; what
+ *                           goes back to a reader passes the exit filter
+ *                           (auth/exit-filter.mjs) when it is on
  *   other --route prefixes  as given, with no token (an editor, say)
  *   everything else         --default: the static server or dev server
  *
@@ -35,6 +37,7 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 
 import { AGENT_SERVER_ROUTE, mountCanvasAuth } from "../auth/index.mjs";
+/** @typedef {typeof import("../auth/exit-filter.mjs").createExitFilter} createExitFilter */
 import {
   DEFAULT_BIND_HOST,
   isForeignLoopbackRequest,
@@ -265,10 +268,13 @@ export function buildConfig(args) {
 
 /**
  * @param {ReturnType<typeof buildConfig>} config
- * @param {{ env?: Record<string, string | undefined>, auth?: ReturnType<typeof mountCanvasAuth> }} [options]
- *   `auth` lets tests supply a fixture issuer.
+ * @param {{ env?: Record<string, string | undefined>, auth?: ReturnType<typeof mountCanvasAuth>, exitFilter?: ReturnType<typeof createExitFilter> | null }} [options]
+ *   `auth` lets tests supply a fixture issuer, `exitFilter` a stand-in model.
  */
-export function startFront(config, { env = process.env, auth } = {}) {
+export function startFront(
+  config,
+  { env = process.env, auth, exitFilter } = {},
+) {
   const host = config.host || DEFAULT_BIND_HOST;
   // First, before anything runs a tool: mounting takes the sign-in secrets
   // out of this process's environment.
@@ -281,6 +287,8 @@ export function startFront(config, { env = process.env, auth } = {}) {
       basePath: config.basePath,
     });
   if (!canvasAuth) throw new Error("Member sign-in did not start.");
+  // Tests may supply a filter with a stand-in model.
+  const filter = exitFilter === undefined ? canvasAuth.exitFilter : exitFilter;
 
   const prefixed = createRouter(config.routes);
   const agentServer = prefixed(AGENT_SERVER_ROUTE);
@@ -357,6 +365,14 @@ export function startFront(config, { env = process.env, auth } = {}) {
         );
         return;
       }
+      if (filter && canvasAuth.readsOnly(req)) {
+        filter.prepare(req);
+        proxy.proxyHttp(req, res, backend, {
+          agent,
+          onResponse: filter.checkResponse,
+        });
+        return;
+      }
       proxy.proxyHttp(req, res, backend, { agent });
     });
   });
@@ -395,6 +411,12 @@ export function startFront(config, { env = process.env, auth } = {}) {
         return;
       }
       socket.once("close", () => agent.destroy());
+      if (filter && canvasAuth.readsOnly(req)) {
+        const target = new URL(req.url ?? "/", backend);
+        target.protocol = target.protocol === "https:" ? "wss:" : "ws:";
+        filter.relaySocket(req, socket, head, target.href, { agent });
+        return;
+      }
       proxy.proxyWebSocket(req, socket, head, backend, { agent });
     });
   });

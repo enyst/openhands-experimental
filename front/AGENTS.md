@@ -19,6 +19,12 @@ conversations.
   answers 404: automation is not running behind the front.
 - The members database, sessions, signing key and provider secrets. No other
   process reads them.
+- The exit filter (`auth/exit-filter.mjs`): what goes back to someone who
+  may only read passes a decision-model check first (sockets are relayed so
+  each event can be checked). Writers skip it. A secret verdict withholds
+  the response or event batch. When the optional model cannot answer, relay
+  the already authorized response or events unchanged. Preserve the server's
+  masking, the front's gate, size limits and token-delta suppression.
 
 ## What it does not own
 
