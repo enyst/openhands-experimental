@@ -1,0 +1,71 @@
+[
+  {
+    "step": "viewport",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    }
+  },
+  {
+    "step": "navigate",
+    "status": 200
+  },
+  {
+    "step": "form-visible",
+    "state": "visible"
+  },
+  {
+    "step": "initial-save-disabled",
+    "ok": true,
+    "actual": "false"
+  },
+  {
+    "step": "initial-iterations",
+    "ok": true,
+    "actual": "500"
+  },
+  {
+    "status": 200,
+    "max_iterations": 500,
+    "max_budget_per_run": null,
+    "step": "initial-api"
+  },
+  {
+    "step": "edit-enables-save",
+    "ok": true,
+    "actual": "true"
+  },
+  {
+    "status": 200,
+    "max_iterations": 450,
+    "max_budget_per_run": 1.25,
+    "step": "saved-api-before-reload"
+  },
+  {
+    "step": "reloaded-iterations",
+    "ok": true,
+    "actual": "450"
+  },
+  {
+    "step": "reloaded-budget",
+    "ok": true,
+    "actual": "1.25"
+  },
+  {
+    "status": 200,
+    "max_iterations": 450,
+    "max_budget_per_run": 1.25,
+    "step": "saved-api-after-reload"
+  },
+  {
+    "step": "horizontal-overflow",
+    "ok": true,
+    "actual": "false"
+  },
+  {
+    "status": 200,
+    "max_iterations": 500,
+    "max_budget_per_run": null,
+    "step": "restored-api"
+  }
+]
