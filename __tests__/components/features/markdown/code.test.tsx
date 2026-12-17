@@ -92,6 +92,7 @@ describe("code (markdown)", () => {
 
 describe("Canvas syntax palette ownership", () => {
   it("updates rendered code when the real theme store changes, preserving renderer props", () => {
+    const snippet = 'const value = "hello";';
     setColorTheme("paper");
     const { container } = render(
       <ThemedSyntaxHighlighter
@@ -99,13 +100,13 @@ describe("Canvas syntax palette ownership", () => {
         PreTag="div"
         showLineNumbers
       >
-        {'const value = "hello";'}
+        {snippet}
       </ThemedSyntaxHighlighter>,
     );
     try {
       const block = container.firstElementChild as HTMLElement;
       expect(block.tagName).toBe("DIV");
-      expect(block).toHaveTextContent('const value = "hello";');
+      expect(block).toHaveTextContent(snippet);
       expect(getComputedStyle(block).color).toBe("rgb(36, 28, 23)");
       act(() => setColorTheme("openhands-deepsea"));
       expect(getComputedStyle(block).color).toBe("rgb(212, 212, 212)");

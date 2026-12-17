@@ -14,6 +14,8 @@ vi.mock("framer-motion", async () => {
 });
 
 describe("TextShimmer", () => {
+  const sending = "Sending...";
+  const loading = "Loading";
   beforeEach(() => {
     motion.reduced = false;
   });
@@ -26,7 +28,7 @@ describe("TextShimmer", () => {
         spread={2}
         style={{ marginTop: 7 }}
       >
-        Sending...
+        {sending}
       </TextShimmer>,
     );
     const shimmer = screen.getByTestId("shimmer");
@@ -48,10 +50,10 @@ describe("TextShimmer", () => {
         data-testid="shimmer"
         style={{ marginTop: 7 }}
       >
-        Loading
+        {loading}
       </TextShimmer>,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+    expect(screen.getByRole("status")).toHaveTextContent(loading);
     expect(screen.getByTestId("shimmer")).toHaveStyle({ marginTop: "7px" });
     expect(
       screen
