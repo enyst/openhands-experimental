@@ -7,6 +7,7 @@ import AgentServerConversationService from "#/api/conversation-service/agent-ser
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import {
   experimentalFeaturesQueryKey,
   useIsExperimentalFeatureEnabled,
@@ -31,7 +32,7 @@ export const DecisionCard = React.memo(function DecisionCard({
   action,
   planner,
   closure,
-  readOnly = false,
+  readOnly: sharedView = false,
 }: {
   askId: string;
   action: AskUserAction;
@@ -47,6 +48,8 @@ export const DecisionCard = React.memo(function DecisionCard({
   const enabled = useIsExperimentalFeatureEnabled(
     ASK_USER_EXPERIMENTAL_FEATURE,
   );
+  // A read member or Guest sees the card as a shared view does.
+  const readOnly = useIsReadMember() || sharedView;
   const queryClient = useQueryClient();
   const [text, setText] = React.useState("");
   const [sending, setSending] = React.useState(false);
