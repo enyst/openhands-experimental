@@ -39,7 +39,7 @@ const deviceFlowMocks = vi.hoisted(() => ({
   pollForToken: vi.fn(),
 }));
 
-const getServerInfoMock = vi.fn().mockResolvedValue({ version: "1.63.1" });
+const getServerInfoMock = vi.fn().mockResolvedValue({ version: "1.64.0" });
 const getSettingsMock = vi.fn().mockResolvedValue({});
 
 vi.mock("@openhands/typescript-client/clients", () => ({
@@ -173,7 +173,7 @@ beforeEach(() => {
   vi.spyOn(telemetry, "isTelemetryEnabled").mockReturnValue(true);
   window.localStorage.clear();
   getServerInfoMock.mockReset();
-  getServerInfoMock.mockResolvedValue({ version: "1.63.1" });
+  getServerInfoMock.mockResolvedValue({ version: "1.64.0" });
   getSettingsMock.mockReset();
   getSettingsMock.mockResolvedValue({});
   vi.mocked(getCloudOrganizations).mockReset();
@@ -269,7 +269,7 @@ describe("ManageBackendsModal", () => {
     );
     expect(
       screen.getByTestId("manage-backends-status-detail-Local"),
-    ).toHaveTextContent("Agent Canvas requires agent-server 1.63.1 or newer");
+    ).toHaveTextContent("Agent Canvas requires agent-server 1.64.0 or newer");
   });
 
   // @spec BM-002 — Switching backends from Manage backends redirects a
