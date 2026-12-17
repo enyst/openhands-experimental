@@ -44,7 +44,7 @@ test("F33.guest loads the challenge on demand and retries with a fresh widget", 
       res.end("Members");
   });
   try {
-    auth.store.updateMember("guest", { status: "active" });
+    auth.store.updateMember("guest", { role: "read", status: "active" });
     let loads = 0;
     await page.route("https://challenges.cloudflare.com/**", async (route) => {
       loads++;
