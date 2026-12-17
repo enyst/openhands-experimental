@@ -244,7 +244,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F12 | [Model router](F12-model-router.md) | meta-profiles, templates, run on first message, routing effect | `/settings/meta-llm` | LLM profiles | 26 |
 | F13 | [Agent profiles](F13-agent-profiles.md) | OpenHands and ACP profiles, editor, name rules, active profile, MCP and secret scoping | `/settings/agents` | fresh run; LLM | 27 |
 | F14 | [Secrets](F14-secrets.md) | list, add, edit, rename, delete, agent access | `/settings/secrets` | LLM for agent access | 14 |
-| F15 | [Condenser, agent context and verification](F15-agent-behavior-settings.md) | condenser fields, agent context, confirmation mode and critic, their effect on runs | `/settings/condenser`, `/agent-context`, `/verification`, `/runtime` | LLM for the effects | 25 |
+| F15 | [Condenser, agent context and verification](F15-agent-behavior-settings.md) | condenser fields, agent context, confirmation mode and critic, their effect on runs | `/settings/condenser`, `/agent-context`, `/verification`, `/runtime` | LLM for the effects | 26 |
 | F16 | [Application settings](F16-application-settings.md) | language, theme, analytics, sound, checklist, quiet conversation view, title model, voice input, git identity | `/settings/app` | LLM for title and git checks | 24 |
 | F17 | [Customize hub and MCP servers](F17-mcp-servers.md) | catalog, install, test, edit, delete, custom servers, agent use | **Customize**, `/mcp` | `uvx`/`npx`; LLM | 34 |
 | F18 | [Skills catalog](F18-skills.md) | facets, search, enable/disable, add skill, Use skill, personal and project skills | `/skills` | `fixture skill`; LLM | 23 |
@@ -266,7 +266,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F34 | [Members](F34-members.md) | member list, access changes, last write member, disable/enable, Guest on/off, sign out everywhere, GitHub and Google invites, pending invites, agent keys, read and guest views, session lost elsewhere, key-only Canvas | Settings → **Members**, command menu, `/settings/members` | F33's stand-in run; signed-in member | 16 |
 | F35 | [Conversation inbox](F35-inbox.md) | attention groups, counts, manual resolve and reopen | Sidebar conversation list, including phone drawer | paired inbox-capable server | 2 |
 
-35 families, 995 sub-features. `control-openhands map ids` lists every ID with its file.
+35 families, 996 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 

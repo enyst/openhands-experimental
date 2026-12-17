@@ -1,0 +1,24 @@
+[
+  {
+    "feature": "F15.conversation-limits",
+    "result": "pass",
+    "viewport": "1440x1000",
+    "buildId": "ee46ac638f217760",
+    "expected": "Both numeric settings persist and the page has no horizontal overflow",
+    "actual": "450 iterations and 1.25 USD verified after reload in the browser and the settings API",
+    "artifacts": [
+      "evidence/F15.conversation-limits/desktop-saved.png"
+    ]
+  },
+  {
+    "feature": "F15.conversation-limits",
+    "result": "pass",
+    "viewport": "390x844",
+    "buildId": "ee46ac638f217760",
+    "expected": "Both numeric settings persist and the page has no horizontal overflow",
+    "actual": "450 iterations and 1.25 USD verified after reload in the browser and the settings API",
+    "artifacts": [
+      "evidence/F15.conversation-limits/phone-saved.png"
+    ]
+  }
+]
