@@ -318,7 +318,25 @@ export function createCanvasAuth({
     now,
     log,
   });
-  const exitFilter = openExitFilter({ keyring, fetchImpl, writeLog, log });
+  const model = openReaderModel({ keyring, fetchImpl, log });
+  const configured = Boolean(model);
+  let active = store.readerCheckEnabled(configured) && configured;
+  if (model)
+    log(
+      active
+        ? `the exit filter checks what readers get, with ${model.host}.`
+        : "The reader check is configured but switched off.",
+    );
+  const exitFilter =
+    model &&
+    createExitFilter({
+      ask: async (state, signal) => {
+        // A response already in progress may still have pieces to submit.
+        if (!active) throw new Error("Reader check disabled");
+        return model.ask(state, signal);
+      },
+      record: (action, details) => writeLog.record(null, action, details),
+    });
   const key = loadSigningKey({
     env,
     secretStore:
@@ -971,6 +989,40 @@ export function createCanvasAuth({
       return;
     }
 
+    if (p === `${AUTH_PREFIX}/reader-check` && (isGet || method === "PATCH")) {
+      const { principal } = requireMember(req, WRITE);
+      if (!isGet) {
+        const body = await readJson(req);
+        if (
+          typeof body.enabled !== "boolean" ||
+          Object.keys(body).length !== 1
+        ) {
+          throw new HttpError(
+            400,
+            "invalid_request",
+            "Expected an enabled boolean.",
+          );
+        }
+        if (body.enabled && !exitFilter) {
+          throw new HttpError(
+            409,
+            "not_configured",
+            "Configure the reader check on the host first.",
+          );
+        }
+        if (body.enabled !== active) {
+          store.setReaderCheck(body.enabled);
+          active = body.enabled;
+          gates.closeReaderSockets();
+          writeLog.record(principal, "reader_check.changed", {
+            enabled: active,
+          });
+        }
+      }
+      send(res, 200, { configured, active });
+      return;
+    }
+
     if (p === `${AUTH_PREFIX}/me` && isGet) {
       const { member } = requireMember(req);
       send(res, 200, { member: memberView(member, { full: false }) });
@@ -1228,7 +1280,9 @@ export function createCanvasAuth({
     gateAgentServer: gates.gateAgentServer,
     gateAgentServerUpgrade: gates.gateAgentServerUpgrade,
     readsOnly: gates.readsOnly,
-    exitFilter,
+    get exitFilter() {
+      return active ? exitFilter : null;
+    },
 
     dispose() {
       gates.dispose();
@@ -1241,7 +1295,7 @@ export function createCanvasAuth({
  * The exit filter for readers, with its model's address and token from the
  * keyring; null, and said at start, when they are not there.
  */
-function openExitFilter({ keyring, fetchImpl, writeLog, log }) {
+function openReaderModel({ keyring, fetchImpl, log }) {
   let url = null;
   let token = null;
   try {
@@ -1262,9 +1316,8 @@ function openExitFilter({ keyring, fetchImpl, writeLog, log }) {
     );
     return null;
   }
-  log(`the exit filter checks what readers get, with ${new URL(url).host}.`);
-  return createExitFilter({
+  return {
+    host: new URL(url).host,
     ask: decisionModel({ url, token, fetchImpl }),
-    record: (action, details) => writeLog.record(null, action, details),
-  });
+  };
 }

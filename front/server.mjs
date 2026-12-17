@@ -288,7 +288,8 @@ export function startFront(
     });
   if (!canvasAuth) throw new Error("Member sign-in did not start.");
   // Tests may supply a filter with a stand-in model.
-  const filter = exitFilter === undefined ? canvasAuth.exitFilter : exitFilter;
+  const currentFilter = () =>
+    exitFilter === undefined ? canvasAuth.exitFilter : exitFilter;
 
   const prefixed = createRouter(config.routes);
   const agentServer = prefixed(AGENT_SERVER_ROUTE);
@@ -365,6 +366,7 @@ export function startFront(
         );
         return;
       }
+      const filter = currentFilter();
       if (filter && canvasAuth.readsOnly(req)) {
         filter.prepare(req);
         proxy.proxyHttp(req, res, backend, {
@@ -411,6 +413,7 @@ export function startFront(
         return;
       }
       socket.once("close", () => agent.destroy());
+      const filter = currentFilter();
       if (filter && canvasAuth.readsOnly(req)) {
         const target = new URL(req.url ?? "/", backend);
         target.protocol = target.protocol === "https:" ? "wss:" : "ws:";
