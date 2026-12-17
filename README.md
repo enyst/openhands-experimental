@@ -75,6 +75,8 @@ The `agent-canvas` command starts the full local stack: the front, the pages and
 
 When the startup summary shows `Sign in (one use): http://127.0.0.1:8000/auth/local?link=…`, open that link. It signs this computer in once; start Canvas again for a new link.
 
+**Windows (PowerShell):** for a checkout of this fork, see [README.windows.md](./README.windows.md#option-1-without-a-docker-sandbox-windows-powershell) for the PowerShell prerequisites and first-run notes.
+
 ### Option 2: With a Docker Sandbox
 
 The all-in-one Docker image is not supported in this fork. It depended on a shared session key, which was removed: people sign in and agents use keys. Run Canvas on the host (Option 1).

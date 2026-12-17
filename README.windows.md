@@ -1,8 +1,21 @@
 # Windows quickstart (PowerShell)
 
-This doc contains **Windows-specific** command syntax for running Agent Canvas with the **Docker sandbox**.
+This doc contains **Windows-specific** command syntax for running Agent Canvas on Windows, with or without a **Docker sandbox**.
 
 For the main install options and overall context, see [README.md](./README.md).
+
+## Option 1: Without a Docker Sandbox (Windows, PowerShell)
+
+This runs the server directly on your host with your account’s file access. For a source checkout of this fork, use Node.js 24 and uv. Run these commands from the repository root in PowerShell.
+
+```powershell
+node --version
+uv --version
+npm ci
+npm run dev
+```
+
+Open the one-time local sign-in link printed at startup. Restart Canvas if you need another link. The first run may take several minutes while uv downloads the pinned Agent Server and its dependencies.
 
 ## Option 2: With a Docker Sandbox (Windows)
 
