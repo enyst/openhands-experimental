@@ -354,6 +354,11 @@ describe("AgentProfilesLocalView save mapping", () => {
       "aria-invalid",
       "false",
     );
+    const header = screen.getByTestId("agent-profile-editor-actions");
+    expect(header).toHaveClass("sticky", "top-0");
+    expect(header).toContainElement(
+      screen.getByTestId("save-agent-profile-btn"),
+    );
     expect(screen.getByTestId("save-agent-profile-btn")).toBeDisabled();
   });
 
@@ -380,6 +385,9 @@ describe("AgentProfilesLocalView save mapping", () => {
 
     renderView();
     const user = await openCreateAndName("my-oh");
+    expect(screen.getByTestId("agent-profile-save-status")).toHaveTextContent(
+      "SETTINGS$AGENT_PROFILE_UNSAVED_CHANGES",
+    );
     await user.click(screen.getByTestId("save-agent-profile-btn"));
 
     await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
