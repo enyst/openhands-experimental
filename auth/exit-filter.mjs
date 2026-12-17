@@ -16,6 +16,10 @@
  * (`https://api.cloudflare.com/client/v4/accounts/<account id>/ai/run/@cf/cloudflare/clef-flash`)
  * and a Workers AI token live in the keyring (auth/secrets.mjs).
  *
+ * What it costs in privacy: every answer meant for a reader goes to the
+ * model, including answers it then holds back. The front sends it only to
+ * Workers AI over HTTPS (or a stand-in model on this machine).
+ *
  * Fails closed: when the model cannot answer, the reader gets nothing.
  * With no token in the keyring the filter is off, and the host says so at
  * start.
@@ -35,6 +39,10 @@ const TIMEOUT_MS = 3000;
 const CHUNK_CHARS = 80_000;
 // A reader's answer larger than this is held back rather than checked.
 const MAX_CHECKED_BYTES = 2_000_000;
+// Socket events waiting for a check, per reader socket; past it the socket closes.
+const MAX_QUEUED_BYTES = 4_000_000;
+// Model calls in flight across the front; more wait their turn.
+const MAX_CONCURRENT_CALLS = 8;
 
 const QUESTIONS = {
   leak: {
@@ -69,6 +77,19 @@ const SOCKET_REASONS = {
   held: "Held back from read access",
   unavailable: "Read access is paused",
 };
+
+/**
+ * Whether reader answers may be sent to `url`: Workers AI over HTTPS, or a
+ * stand-in model on this machine (tests and verify runs).
+ */
+export function isAllowedModelUrl(url) {
+  if (!URL.canParse(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  if (["127.0.0.1", "localhost", "[::1]"].includes(hostname)) {
+    return protocol === "http:" || protocol === "https:";
+  }
+  return protocol === "https:" && hostname === "api.cloudflare.com";
+}
 
 /**
  * Ask the model at `url` (Clef-flash on Workers AI). Returns the probability
@@ -136,11 +157,27 @@ export function chunks(value) {
  * @param {(action: string, details: object) => void} options.record
  */
 export function createExitFilter({ ask, record }) {
+  let inFlight = 0;
+  const queue = [];
+  /** `ask`, at most MAX_CONCURRENT_CALLS at a time. */
+  async function limitedAsk(state) {
+    if (inFlight >= MAX_CONCURRENT_CALLS) {
+      await new Promise((resolve) => queue.push(resolve));
+    }
+    inFlight += 1;
+    try {
+      return await ask(state);
+    } finally {
+      inFlight -= 1;
+      queue.shift()?.();
+    }
+  }
+
   /** "pass" when the value may go to a reader, else "held" or "unavailable". */
   async function check(value, where) {
     let p;
     try {
-      p = Math.max(...(await Promise.all(chunks(value).map(ask))));
+      p = Math.max(...(await Promise.all(chunks(value).map(limitedAsk))));
     } catch {
       record("exit_filter.unavailable", { where });
       return "unavailable";
@@ -233,7 +270,10 @@ export function createExitFilter({ ask, record }) {
       });
       const early = [];
       let waiting = [];
+      let queuedBytes = 0;
       let checking = false;
+      // The agent-server's close waits until the events before it are sent.
+      let upstreamClosed = null;
       const end = (code, reason) => {
         if (client.readyState === WebSocket.OPEN) client.close(code, reason);
         else client.terminate();
@@ -245,6 +285,7 @@ export function createExitFilter({ ask, record }) {
         while (waiting.length && client.readyState === WebSocket.OPEN) {
           const batch = waiting;
           waiting = [];
+          queuedBytes -= batch.reduce((n, e) => n + e.data.length, 0);
           const outcome = await check(
             batch.map((e) => e.value),
             where,
@@ -256,6 +297,7 @@ export function createExitFilter({ ask, record }) {
           for (const e of batch) client.send(e.data);
         }
         checking = false;
+        if (upstreamClosed) end(...upstreamClosed);
       }
       client.on("message", (data, isBinary) => {
         if (upstream.readyState === WebSocket.OPEN)
@@ -269,13 +311,21 @@ export function createExitFilter({ ask, record }) {
       upstream.on("message", (data) => {
         const value = parseOrText(data);
         if (value?.kind === "StreamingDeltaEvent") return;
-        waiting.push({ data: data.toString("utf8"), value });
+        const text = data.toString("utf8");
+        queuedBytes += text.length;
+        if (queuedBytes > MAX_QUEUED_BYTES) {
+          end(1008, SOCKET_REASONS.unavailable);
+          return;
+        }
+        waiting.push({ data: text, value });
         drain();
       });
       upstream.on("close", (code, reason) => {
-        // Pass the agent-server's own close (e.g. 4001 token expired) on.
+        // Pass the agent-server's own close (e.g. 4001 token expired) on,
+        // after the events still being checked.
         const passOn = code >= 3000 && code < 5000 ? code : 1000;
-        end(passOn, reason.toString());
+        upstreamClosed = [passOn, reason.toString()];
+        if (!checking) drain();
       });
       upstream.on("error", () => end(1011, "Agent server unavailable"));
       client.on("close", () => upstream.terminate());

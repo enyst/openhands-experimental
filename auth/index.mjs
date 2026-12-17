@@ -87,6 +87,7 @@ import {
   EXIT_FILTER_SECRETS,
   createExitFilter,
   decisionModel,
+  isAllowedModelUrl,
 } from "./exit-filter.mjs";
 
 export const AUTH_PREFIX = "/auth";
@@ -1249,7 +1250,13 @@ function openExitFilter({ keyring, fetchImpl, writeLog, log }) {
   } catch {
     // An unreadable entry is the same as a missing one here.
   }
-  if (!url || !token || !URL.canParse(url)) {
+  if (url && !isAllowedModelUrl(url)) {
+    log(
+      "the exit filter is off: exit-filter-url must be https://api.cloudflare.com/… (Workers AI) or a model on this machine.",
+    );
+    return null;
+  }
+  if (!url || !token) {
     log(
       "the exit filter is off: readers get agent-server answers unchecked. Store exit-filter-url and exit-filter-token with auth/secrets.mjs.",
     );

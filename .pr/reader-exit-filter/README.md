@@ -28,3 +28,12 @@ model back, profile saved again without the token and activated: GET /api/settin
 ```
 
 Screenshots: `guest-home.png` (Guest's Home opens while settings are held back), `guest-llm-settings.png` (Settings → LLM: `Failed to load profiles`, since the profile list carries the token too).
+
+## After the first review (Codex), same run, 2026-12-17 10:12 UTC
+
+```
+exit-filter-url=https://evil.example/run -> front log: the exit filter is off: exit-filter-url must be https://api.cloudflare.com/… (Workers AI) or a model on this machine.
+exit-filter-url=http://127.0.0.1:18975/run -> front log: the exit filter checks what readers get, with 127.0.0.1:18975.
+bash-events again: writer gets all four events; reader gets the plain two, then 1008 Held back from read access
+GET /api/settings read key (no token planted) -> 200
+```

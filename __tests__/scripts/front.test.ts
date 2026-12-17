@@ -523,9 +523,11 @@ describe("the exit filter on what goes back to readers", () => {
   const clean = { llm: { api_key: "**********" } };
   let asked: unknown[] = [];
   let modelDown = false;
+  let modelDelayMs = 0;
   // A stand-in for the decision model: a value with "sk-live" is a secret.
   const ask = async (state: unknown) => {
     asked.push(state);
+    await new Promise((resolve) => setTimeout(resolve, modelDelayMs));
     if (modelDown) throw new Error("529");
     return JSON.stringify(state).includes("sk-live") ? 0.97 : 0.02;
   };
@@ -539,7 +541,14 @@ describe("the exit filter on what goes back to readers", () => {
     res.end(JSON.stringify(req.url === "/api/settings" ? leaky : clean));
   });
   const events = new WebSocketServer({ server: agentServer });
-  events.on("connection", (ws) => {
+  events.on("connection", (ws, req) => {
+    if (req.url === "/sockets/finished") {
+      // A run that ends: its last events, then a normal close.
+      ws.send(JSON.stringify({ kind: "MessageEvent", text: "one" }));
+      ws.send(JSON.stringify({ kind: "MessageEvent", text: "two" }));
+      ws.close(1000);
+      return;
+    }
     ws.once("message", () => {
       ws.send(JSON.stringify({ kind: "StreamingDeltaEvent", delta: "sk-" }));
       ws.send(JSON.stringify({ kind: "MessageEvent", text: "Plan ready" }));
@@ -564,7 +573,7 @@ describe("the exit filter on what goes back to readers", () => {
     const agentServerPort = await listen(agentServer);
     const pages = recordingUpstream("pages", []);
     const pagesPort = await listen(pages);
-    const stateDir = mkdtempSync(path.join(tmpdir(), "front-"));
+    const stateDir = guestOnStateDir();
     const store = openMemberStore({ dir: stateDir });
     readKey = store.createAgent({ name: "Reader", role: "read" }).secret;
     writeKey = store.createAgent({ name: "Writer", role: "write" }).secret;
@@ -617,6 +626,38 @@ describe("the exit filter on what goes back to readers", () => {
     expect(await held.json()).toMatchObject({ error: { code: "held_back" } });
     expect([passed.status, await passed.json()]).toEqual([200, clean]);
     expect(asked).toEqual([leaky, clean]);
+  });
+
+  it("lets Guest's ordinary reads through, checked", async () => {
+    const session = await fetch(`${origin}/auth/guest`, {
+      method: "POST",
+      headers: { Origin: origin, "X-OH-Auth": "1" },
+      redirect: "manual",
+    });
+    const cookie = session.headers.getSetCookie()[0].split(";")[0];
+    asked = [];
+    // eslint-disable-next-line local/no-direct-agent-server-fetch
+    const response = await fetch(`${origin}/api/conversations`, {
+      headers: { Cookie: cookie },
+    });
+    expect([response.status, await response.json()]).toEqual([200, clean]);
+    expect(asked).toEqual([clean]);
+  });
+
+  it("sends a reader the last events before the agent-server's normal close", async () => {
+    modelDelayMs = 100;
+    const ws = new WebSocket(
+      `${origin.replace("http", "ws")}/sockets/finished`,
+      { headers: { Authorization: `Bearer ${readKey}`, Origin: origin } },
+    );
+    const got: string[] = [];
+    ws.on("message", (data) => got.push(JSON.parse(String(data)).text));
+    const code = await new Promise<number>((resolve) =>
+      ws.on("close", (c) => resolve(c)),
+    );
+    modelDelayMs = 0;
+    expect(got).toEqual(["one", "two"]);
+    expect(code).toBe(1000);
   });
 
   it("never asks the model about a writer's answers", async () => {
