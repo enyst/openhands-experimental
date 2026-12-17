@@ -1,3 +1,4 @@
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,6 +7,10 @@ import SettingsService from "#/api/settings-service/settings-service.api";
 import { MOCK_DEFAULT_USER_SETTINGS } from "#/mocks/handlers";
 import ConversationLimitsSettingsScreen from "#/routes/conversation-limits-settings";
 import type { SettingsValue } from "#/types/settings";
+
+vi.mock("#/hooks/query/use-member-sign-in", () => ({
+  useIsReadMember: vi.fn(() => false),
+}));
 
 function renderScreen(conversationSettings: Record<string, SettingsValue>) {
   vi.spyOn(SettingsService, "getSettings").mockResolvedValue({
@@ -24,6 +29,7 @@ function renderScreen(conversationSettings: Record<string, SettingsValue>) {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(useIsReadMember).mockReturnValue(false);
 });
 
 describe("ConversationLimitsSettingsScreen", () => {
@@ -50,6 +56,15 @@ describe("ConversationLimitsSettingsScreen", () => {
     expect(
       screen.getByText("SCHEMA$MAX_BUDGET_PER_RUN$LABEL"),
     ).toBeInTheDocument();
+  });
+
+  it("disables limits and omits Save for readers and Guest", async () => {
+    vi.mocked(useIsReadMember).mockReturnValue(true);
+    renderScreen({ max_iterations: 500 });
+    expect(
+      await screen.findByTestId("sdk-settings-max_budget_per_run"),
+    ).toBeDisabled();
+    expect(screen.queryByTestId("save-button")).not.toBeInTheDocument();
   });
 
   it("saves the budget as a conversation_settings_diff", async () => {
