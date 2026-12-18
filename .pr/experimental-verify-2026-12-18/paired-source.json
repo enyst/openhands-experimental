@@ -1,0 +1,25 @@
+{
+  "revision": "bcbd73d6abfba35cfedb12d8f928d9ee19631f118246fabeecbeb60a3b929d15",
+  "packages": {
+    "openhands-agent-server": {
+      "version": "1.67.0",
+      "pythonFilesMatched": 134,
+      "editable": true
+    },
+    "openhands-sdk": {
+      "version": "1.67.0",
+      "pythonFilesMatched": 341,
+      "editable": true
+    },
+    "openhands-tools": {
+      "version": "1.67.0",
+      "pythonFilesMatched": 113,
+      "editable": true
+    },
+    "openhands-workspace": {
+      "version": "1.67.0",
+      "pythonFilesMatched": 14,
+      "editable": true
+    }
+  }
+}

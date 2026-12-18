@@ -1,0 +1,62 @@
+{
+  "viewport": "desktop",
+  "dimensions": {
+    "width": 1440,
+    "height": 1000
+  },
+  "build": "0155b27992d2c3de",
+  "order": [
+    {
+      "label": "Agent",
+      "path": "/settings/agents"
+    },
+    {
+      "label": "LLM",
+      "path": "/settings/llm"
+    },
+    {
+      "label": "Model Router",
+      "path": "/settings/meta-llm"
+    },
+    {
+      "label": "Agent Context",
+      "path": "/settings/agent-context"
+    },
+    {
+      "label": "Verification",
+      "path": "/settings/verification"
+    },
+    {
+      "label": "Conversation limits",
+      "path": "/settings/conversation-limits"
+    },
+    {
+      "label": "Runtime",
+      "path": "/settings/runtime"
+    },
+    {
+      "label": "Application",
+      "path": "/settings/app"
+    },
+    {
+      "label": "Secrets",
+      "path": "/settings/secrets"
+    },
+    {
+      "label": "Members",
+      "path": "/settings/members"
+    },
+    {
+      "label": "Experimental",
+      "path": "/settings/experimental"
+    }
+  ],
+  "exactOrder": true,
+  "overflow": false,
+  "limitsPath": "/settings/conversation-limits",
+  "heading": "Conversation limits\n\nDefault limits copied into each new conversation: maximum iterations and cost budget.",
+  "commandMenu": "- listbox:\n  - text: Settings\n  - 'option \"Conversation limits Default limits copied into each new conversation: maximum iterations and cost budget. Go\" [selected]'\n  - option \"Runtime Where new conversations run, where their worktrees branch from, and their container limits. Go\"",
+  "commandPath": "/settings/conversation-limits",
+  "pageErrors": 0,
+  "appErrors": 28
+}
