@@ -1,0 +1,5 @@
+http://127.0.0.1:3410/settings
+- listbox:
+  - text: Settings
+  - 'option "Conversation limits Default limits copied into each new conversation: maximum iterations and cost budget." [selected]'
+  - option "Runtime Where new conversations run, where their worktrees branch from, and their container limits."

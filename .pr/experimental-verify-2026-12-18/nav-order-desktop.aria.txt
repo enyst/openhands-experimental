@@ -1,0 +1,33 @@
+http://127.0.0.1:3410/settings/agents
+- complementary:
+  - text: Settings
+  - link "Agent":
+    - /url: /settings/agents
+    - img
+    - text: Agent
+  - link "LLM":
+    - /url: /settings/llm
+    - img
+    - text: LLM
+  - link "Model Router":
+    - /url: /settings/meta-llm
+  - link "Agent Context":
+    - /url: /settings/agent-context
+  - link "Verification":
+    - /url: /settings/verification
+  - link "Conversation limits":
+    - /url: /settings/conversation-limits
+  - link "Runtime":
+    - /url: /settings/runtime
+  - link "Application":
+    - /url: /settings/app
+  - link "Secrets":
+    - /url: /settings/secrets
+    - img
+    - text: Secrets
+  - link "Members":
+    - /url: /settings/members
+  - link "Experimental":
+    - /url: /settings/experimental
+  - button "Agent Canvas Version 1.50.0"
+  - text: These settings are synced from Local backend (http://127.0.0.1:3410)
