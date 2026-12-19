@@ -7,4 +7,6 @@ At desktop and phone widths, the Experimental Settings page rendered all eight S
 - Desktop [assertions](desktop-catalog.json), [catalog](desktop-catalog-current.png), and [persisted switch](desktop-persisted.png)
 - Phone [assertions](phone-catalog.json), [catalog](phone-catalog-current.png), and [persisted switch](phone-persisted.png)
 
+The legacy reaction recipes address their own switch, which keeps the current Decision cards check independent. A separate comparison run used Server and SDK `6601b7c3709673e0ee17d70294d277608c6f8afca3ce8a6bf478837d1d6a8a23`, which still serves the flag. The browser enabled, disabled and restored the flag at both widths. These [legacy switch results](legacy-switch.json) cover only flag setup and restoration.
+
 This delta covers the current local catalog and successful toggle in F30.open and F30.toggle. The failed-save branch and reaction and Helper behavior still require separate evidence. The bootstrap also lacks required model, Automation, hosted backend and other family and issue-closure checks. The Canvas maintenance baseline stays at `624d172a72c0ea89f37a25c4b7496d92e1c02a813a43c36b7cd6102948f97903`. There is no dependency PR.
