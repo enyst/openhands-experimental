@@ -1,0 +1,69 @@
+{
+  "canvasSource": "eeb1130eac3952b1e6b693b11e2006ce495fdee6a751dabd653d2a522e085005",
+  "canvasBuild": "da84ef5efc8667ca",
+  "comparisonServerSource": "6601b7c3709673e0ee17d70294d277608c6f8afca3ce8a6bf478837d1d6a8a23",
+  "versions": {
+    "agentServer": "1.67.0",
+    "sdk": "1.67.0"
+  },
+  "viewports": {
+    "desktop": {
+      "loaded": {
+        "width": 1440,
+        "height": 1000,
+        "build": "da84ef5efc8667ca"
+      },
+      "states": {
+        "initial-off": {
+          "key": "conversation_reactions",
+          "enabled": false
+        },
+        "enabled": {
+          "key": "conversation_reactions",
+          "enabled": true
+        },
+        "disabled": {
+          "key": "conversation_reactions",
+          "enabled": false
+        },
+        "restored-on": {
+          "key": "conversation_reactions",
+          "enabled": true
+        },
+        "final-off": {
+          "key": "conversation_reactions",
+          "enabled": false
+        }
+      }
+    },
+    "phone": {
+      "loaded": {
+        "width": 390,
+        "height": 844,
+        "build": "da84ef5efc8667ca"
+      },
+      "states": {
+        "initial-off": {
+          "key": "conversation_reactions",
+          "enabled": false
+        },
+        "enabled": {
+          "key": "conversation_reactions",
+          "enabled": true
+        },
+        "disabled": {
+          "key": "conversation_reactions",
+          "enabled": false
+        },
+        "restored-on": {
+          "key": "conversation_reactions",
+          "enabled": true
+        },
+        "final-off": {
+          "key": "conversation_reactions",
+          "enabled": false
+        }
+      }
+    }
+  }
+}

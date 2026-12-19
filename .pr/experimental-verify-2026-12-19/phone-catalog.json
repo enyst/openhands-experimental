@@ -1,0 +1,106 @@
+{
+  "width": 390,
+  "height": 844,
+  "url": "/settings/experimental",
+  "build": "da84ef5efc8667ca",
+  "overflow": false,
+  "switches": [
+    {
+      "id": "experimental-switch-ask_user",
+      "checked": false
+    },
+    {
+      "id": "experimental-switch-message_edits",
+      "checked": false
+    },
+    {
+      "id": "experimental-switch-factories",
+      "checked": false
+    },
+    {
+      "id": "experimental-switch-projects",
+      "checked": false
+    },
+    {
+      "id": "experimental-switch-inbox",
+      "checked": false
+    },
+    {
+      "id": "experimental-switch-marketplace",
+      "checked": false
+    },
+    {
+      "id": "experimental-switch-intelligent_ui",
+      "checked": false
+    },
+    {
+      "id": "experimental-switch-message_queue",
+      "checked": false
+    }
+  ],
+  "serverCatalog": [
+    {
+      "key": "ask_user",
+      "label": "Decision cards",
+      "description": "When a choice is yours to make, the agent can ask you one question with a few options and a recommendation, shown as a card you answer in one tap or in your own words. Applies to conversations started after you turn it on.",
+      "enabled": false
+    },
+    {
+      "key": "message_edits",
+      "label": "Message edits",
+      "description": "The agent can edit its earlier messages when they got answered or became wrong: it strikes the outdated part and adds a short note, and the message shows as edited. Applies to conversations started after you turn it on.",
+      "enabled": false
+    },
+    {
+      "key": "factories",
+      "label": "Factories",
+      "description": "Shows Factories in the sidebar: named groups of automations that together run a software development process. Needs an automation service that supports factories.",
+      "enabled": false
+    },
+    {
+      "key": "projects",
+      "label": "Projects",
+      "description": "Group conversations into projects: a coordinator conversation hands work to other conversations, hears back from them, and keeps project files and memory. Turned off, the projects API is unavailable and project tools refuse to run; existing projects are kept.",
+      "enabled": false
+    },
+    {
+      "key": "inbox",
+      "label": "Inbox",
+      "description": "Groups your conversations by what they need from you: Needs you, Working, Idle and Resolved. After each turn, the resolution judge model reads the agent's last reply to tell whether it waits on you or is done: one extra model call per turn. Applies to conversations that run after you turn it on.",
+      "enabled": false
+    },
+    {
+      "key": "marketplace",
+      "label": "Marketplace",
+      "description": "Shows the Marketplace under Customize: one page to browse and install MCP servers, skills, plugins, Apps and automation templates, from the OpenHands extensions catalog and marketplaces you add.",
+      "enabled": false
+    },
+    {
+      "key": "intelligent_ui",
+      "label": "Intelligent interface",
+      "description": "A small helper model does little things for you: sums up what each project conversation is doing, suggests a reply, and tidies garbled answers from GLM models. It runs on a model you pick here, usually a fraction of a cent per use. You see what it spent, and a daily limit pauses these niceties when reached. Your agents keep working as before.",
+      "enabled": false
+    },
+    {
+      "key": "message_queue",
+      "label": "Queue messages",
+      "description": "While the agent works, choose when your message reaches it: now, after its current step (the default), or once it finishes the turn. Queued messages wait above the message box, where you can edit, send or remove them.",
+      "enabled": false
+    }
+  ],
+  "notice": "Experimental features can change significantly and are not guaranteed to stay backwards compatible.",
+  "saveButtonCount": 0,
+  "retiredSwitchCount": 0,
+  "enabledAfterClick": [
+    "ask_user"
+  ],
+  "checkedAfterReload": true,
+  "enabledAfterRestore": [],
+  "pageErrors": 0,
+  "disabledAutomationRequests": {
+    "/api/automation/health": 2,
+    "/api/automation/v1/capabilities": 2,
+    "/api/automation/v1/telemetry/consent": 7,
+    "/api/automation/sdk-version": 2
+  }
+}

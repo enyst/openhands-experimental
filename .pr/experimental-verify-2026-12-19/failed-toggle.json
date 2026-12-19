@@ -1,0 +1,48 @@
+{
+  "canvasSource": "eeb1130eac3952b1e6b693b11e2006ce495fdee6a751dabd653d2a522e085005",
+  "pairedServerSource": "3f12276160c7995aa61199c86d21e4adf47d3a14bc50a31b50963dd0c6c5c156",
+  "linkedIssue": "https://github.com/OpenHands/OpenHands/issues/19933",
+  "expectedToastCount": 1,
+  "viewports": {
+    "desktop": {
+      "loaded": {
+        "width": 1440,
+        "height": 1000,
+        "build": "da84ef5efc8667ca"
+      },
+      "failedRequests": [
+        {
+          "method": "PATCH",
+          "path": "/api/settings/experimental/ask_user",
+          "status": 503
+        }
+      ],
+      "toastTexts": [
+        "An error occurred",
+        "Could not change the feature. Please try again."
+      ],
+      "pageMessage": "Could not load experimental features from the agent server.",
+      "doctorAfterRestart": true
+    },
+    "phone": {
+      "loaded": {
+        "width": 390,
+        "height": 844,
+        "build": "da84ef5efc8667ca"
+      },
+      "failedRequests": [
+        {
+          "method": "PATCH",
+          "path": "/api/settings/experimental/ask_user",
+          "status": 503
+        }
+      ],
+      "toastTexts": [
+        "An error occurred",
+        "Could not change the feature. Please try again."
+      ],
+      "pageMessage": "Could not load experimental features from the agent server.",
+      "doctorAfterRestart": true
+    }
+  }
+}
