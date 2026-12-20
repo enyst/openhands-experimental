@@ -1,0 +1,359 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "browser": {
+    "width": 1440,
+    "height": 1000,
+    "url": "http://127.0.0.1:18800/settings/experimental",
+    "touchPoints": 0
+  },
+  "loadedBuild": "da84ef5efc8667ca",
+  "catalogKeys": [
+    "ask_user",
+    "message_edits",
+    "factories",
+    "projects",
+    "inbox",
+    "marketplace",
+    "intelligent_ui",
+    "message_queue"
+  ],
+  "browserSwitches": [
+    "experimental-switch-ask_user",
+    "experimental-switch-message_edits",
+    "experimental-switch-factories",
+    "experimental-switch-projects",
+    "experimental-switch-inbox",
+    "experimental-switch-marketplace",
+    "experimental-switch-intelligent_ui",
+    "experimental-switch-message_queue"
+  ],
+  "notice": "Experimental features can change significantly and are not guaranteed to stay backwards compatible.",
+  "retiredSwitchCount": 0,
+  "saveButtonCount": 0,
+  "queue": {
+    "initial": {
+      "key": "message_queue",
+      "label": "Queue messages",
+      "description": "While the agent works, choose when your message reaches it: now, after its current step (the default), or once it finishes the turn. Queued messages wait above the message box, where you can edit, send or remove them.",
+      "enabled": false
+    },
+    "on": {
+      "key": "message_queue",
+      "label": "Queue messages",
+      "description": "While the agent works, choose when your message reaches it: now, after its current step (the default), or once it finishes the turn. Queued messages wait above the message box, where you can edit, send or remove them.",
+      "enabled": true
+    },
+    "checkedAfterReload": {
+      "ok": true,
+      "state": "attached"
+    },
+    "off": {
+      "key": "message_queue",
+      "label": "Queue messages",
+      "description": "While the agent works, choose when your message reaches it: now, after its current step (the default), or once it finishes the turn. Queued messages wait above the message box, where you can edit, send or remove them.",
+      "enabled": false
+    }
+  },
+  "decisionCard": {
+    "on": {
+      "key": "ask_user",
+      "label": "Decision cards",
+      "description": "When a choice is yours to make, the agent can ask you one question with a few options and a recommendation, shown as a card you answer in one tap or in your own words. Applies to conversations started after you turn it on.",
+      "enabled": true
+    },
+    "off": {
+      "key": "ask_user",
+      "label": "Decision cards",
+      "description": "When a choice is yours to make, the agent can ask you one question with a few options and a recommendation, shown as a card you answer in one tap or in your own words. Applies to conversations started after you turn it on.",
+      "enabled": false
+    }
+  },
+  "browserErrors": {
+    "ok": true,
+    "since": "last clear",
+    "summary": {
+      "app:http-error": 16,
+      "app:console.error": 16
+    },
+    "pageErrors": 0,
+    "appErrors": 32,
+    "warnings": 0,
+    "events": [
+      {
+        "ts": "2026-12-20T22:20:58.348Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/health",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:20:58.348Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/health"
+      },
+      {
+        "ts": "2026-12-20T22:20:58.349Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/capabilities",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:20:58.349Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/capabilities"
+      },
+      {
+        "ts": "2026-12-20T22:20:58.349Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent",
+        "method": "POST",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:20:58.349Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent"
+      },
+      {
+        "ts": "2026-12-20T22:20:58.350Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/sdk-version",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:20:58.350Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/sdk-version"
+      },
+      {
+        "ts": "2026-12-20T22:20:59.356Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent",
+        "method": "POST",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:20:59.356Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent"
+      },
+      {
+        "ts": "2026-12-20T22:21:01.359Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent",
+        "method": "POST",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:01.360Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent"
+      },
+      {
+        "ts": "2026-12-20T22:21:01.977Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/health",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:01.977Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/health"
+      },
+      {
+        "ts": "2026-12-20T22:21:01.978Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/capabilities",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:01.978Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/capabilities"
+      },
+      {
+        "ts": "2026-12-20T22:21:01.978Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent",
+        "method": "POST",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:01.978Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent"
+      },
+      {
+        "ts": "2026-12-20T22:21:01.978Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/sdk-version",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:01.978Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/sdk-version"
+      },
+      {
+        "ts": "2026-12-20T22:21:02.976Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent",
+        "method": "POST",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:02.976Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent"
+      },
+      {
+        "ts": "2026-12-20T22:21:04.797Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/health",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:04.797Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/health"
+      },
+      {
+        "ts": "2026-12-20T22:21:04.798Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent",
+        "method": "POST",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:04.798Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent"
+      },
+      {
+        "ts": "2026-12-20T22:21:04.798Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/capabilities",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:04.798Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/capabilities"
+      },
+      {
+        "ts": "2026-12-20T22:21:04.807Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/sdk-version",
+        "method": "GET",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:04.808Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/sdk-version"
+      },
+      {
+        "ts": "2026-12-20T22:21:05.816Z",
+        "kind": "http-error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent",
+        "method": "POST",
+        "status": 404
+      },
+      {
+        "ts": "2026-12-20T22:21:05.816Z",
+        "kind": "console.error",
+        "page": "http://127.0.0.1:18800/settings/experimental",
+        "appOrigin": true,
+        "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:18800/api/automation/v1/telemetry/consent"
+      }
+    ]
+  }
+}

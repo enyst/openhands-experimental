@@ -1,0 +1,14 @@
+{
+  "mapCheck": true,
+  "testIds": {
+    "ok": true,
+    "cited": 1513,
+    "unresolved": [],
+    "note": "every cited test id is accounted for in src/"
+  },
+  "familyCounts": {
+    "affected": 33,
+    "total": 35
+  },
+  "unnamedControls": 46
+}
