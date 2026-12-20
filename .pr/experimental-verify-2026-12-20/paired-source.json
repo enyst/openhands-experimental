@@ -1,0 +1,35 @@
+{
+  "sourcePins": {
+    "canvas": "7ebf1c5cadcc4c7ea639e37dc704839b1d206f2f33cfb7384caf8cacac47a73a",
+    "serverAndSdk": "3f12276160c7995aa61199c86d21e4adf47d3a14bc50a31b50963dd0c6c5c156"
+  },
+  "loadedCanvasBuild": "da84ef5efc8667ca",
+  "versions": {
+    "agentServer": "1.67.0",
+    "sdk": "1.67.0"
+  },
+  "packages": {
+    "openhands-agent-server": {
+      "version": "1.67.0",
+      "editable": true,
+      "pythonFilesAtSourcePin": 134
+    },
+    "openhands-sdk": {
+      "version": "1.67.0",
+      "editable": true,
+      "pythonFilesAtSourcePin": 341
+    },
+    "openhands-tools": {
+      "version": "1.67.0",
+      "editable": true,
+      "pythonFilesAtSourcePin": 113
+    },
+    "openhands-workspace": {
+      "version": "1.67.0",
+      "editable": true,
+      "pythonFilesAtSourcePin": 14
+    }
+  },
+  "automation": "disabled by the Experimental launcher",
+  "minimumServerVersion": "1.64.0"
+}
