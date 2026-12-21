@@ -52523,24 +52523,6 @@
     "ca": "Aquest navegador no ha pogut desar el missatge a la cua. Encara és al quadre de missatge.",
     "id": "Browser ini tidak dapat menyimpan pesan antrean. Pesan masih ada di kotak pesan."
   },
-  "CHAT_INTERFACE$QUEUED_ON_SERVER": {
-    "en": "Queued on the Agent Server by an earlier version of Canvas. It goes out when the agent finishes.",
-    "zh-CN": "由早期版本的 Canvas 在 Agent Server 上排队。智能体完成后会发送。",
-    "de": "Von einer früheren Canvas-Version auf dem Agent Server eingereiht. Wird gesendet, wenn der Agent fertig ist.",
-    "ko-KR": "이전 버전의 Canvas가 Agent Server에 대기시킨 메시지입니다. 에이전트가 끝나면 전송됩니다.",
-    "no": "Lagt i kø på Agent Server av en tidligere versjon av Canvas. Sendes når agenten er ferdig.",
-    "zh-TW": "由較早版本的 Canvas 在 Agent Server 上排隊。代理完成後會傳送。",
-    "it": "Messo in coda sull'Agent Server da una versione precedente di Canvas. Parte quando l'agente finisce.",
-    "pt": "Enfileirada no Agent Server por uma versão anterior do Canvas. É enviada quando o agente terminar.",
-    "es": "Puesto en cola en el Agent Server por una versión anterior de Canvas. Se envía cuando el agente termine.",
-    "ar": "وُضعت في قائمة الانتظار على Agent Server بواسطة إصدار سابق من Canvas. تُرسل عندما ينتهي الوكيل.",
-    "fr": "Mis en file sur l'Agent Server par une version précédente de Canvas. Il part quand l'agent a terminé.",
-    "tr": "Canvas'ın önceki bir sürümü tarafından Agent Server'da kuyruğa alındı. Ajan bitirince gönderilir.",
-    "ja": "以前のバージョンの Canvas が Agent Server のキューに入れたメッセージです。エージェントが終わると送信されます。",
-    "uk": "Поставлено в чергу на Agent Server попередньою версією Canvas. Надійде, коли агент завершить.",
-    "ca": "Posat a la cua a l'Agent Server per una versió anterior de Canvas. S'envia quan l'agent acabi.",
-    "id": "Diantrekan di Agent Server oleh versi Canvas sebelumnya. Dikirim saat agen selesai."
-  },
   "CHAT_INTERFACE$QUEUED_UNCONFIRMED": {
     "en": "Canvas could not confirm that the first message reached the agent, so it will not send it again on its own. Send it now or remove it; if it arrives, it leaves the queue.",
     "zh-CN": "Canvas 无法确认第一条消息已送达智能体，因此不会自动重发。请立即发送或移除；若它已送达，会自动离开队列。",

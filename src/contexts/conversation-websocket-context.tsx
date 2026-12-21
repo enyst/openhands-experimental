@@ -23,8 +23,6 @@ import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useBrowserStore } from "#/stores/browser-store";
 import { useGoalStore } from "#/stores/goal-store";
-import { useQueuedMessagesStore } from "#/stores/queued-messages-store";
-import { queueFromStateUpdate } from "#/utils/queued-messages-update";
 import {
   isAgentServerEvent,
   isAgentErrorEvent,
@@ -971,17 +969,6 @@ export function ConversationWebSocketProvider({
             // and stats branches above), not a merge artifact.
             if (isGoalConversationStateUpdateEvent(event) && conversationId) {
               useGoalStore.getState().setStatus(conversationId, event.value);
-            }
-            // Messages an earlier Canvas queued on the server (its server
-            // queue): shown until they drain. A replayed update is an older
-            // copy of the queue, so it is skipped.
-            if (conversationId && !isReplay) {
-              const queue = queueFromStateUpdate(event);
-              if (queue) {
-                useQueuedMessagesStore
-                  .getState()
-                  .setQueue(conversationId, queue);
-              }
             }
           }
 
