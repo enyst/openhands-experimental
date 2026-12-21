@@ -33,6 +33,10 @@ import {
 import { redactStorage, redactStorageValue } from "./lib/redact-storage.mjs";
 import { parseArgs } from "./lib/parse-args.mjs";
 import { serverCommandEnv } from "./lib/server-command.mjs";
+import {
+  portListeners,
+  serviceProcesses,
+} from "./lib/service-processes.mjs";
 import { baselineLines, parseBaseline, withBaseline } from "./lib/baseline.mjs";
 import {
   affectedFamilies,
@@ -2289,6 +2293,222 @@ test.skipIf(process.platform === "win32")(
       for (const pid of [childPid, unrelated.pid, launcher.pid].filter(
         Boolean,
       )) {
+        try {
+          process.kill(-pid, "SIGCONT");
+          process.kill(-pid, "SIGTERM");
+        } catch {
+          /* already gone */
+        }
+      }
+    }
+  },
+);
+
+// actor-box's agent-server is the BEAM VM, launched by `mix actor_box.serve`
+// with the --host/--port the launcher appends; a Python one is uv's
+// agent-server entry point. Both must be the run's agent-server, and nothing
+// else under the launcher may be, even when it mentions the port.
+test("agent-server is found by the port the launcher gave it, in any language", () => {
+  const procs = [
+    {
+      pid: 10,
+      ppid: 1,
+      pgid: 10,
+      args: "/opt/otp/erts/bin/beam.smp -fnu -- -root /opt/otp -- -extra /opt/elixir/bin/mix actor_box.serve --host 127.0.0.1 --port 18801",
+    },
+    { pid: 11, ppid: 10, pgid: 11, args: "erl_child_setup 20000" },
+    {
+      pid: 12,
+      ppid: 1,
+      pgid: 12,
+      args: "uv tool uvx --from x agent-server --host 127.0.0.1 --port=18801",
+    },
+    {
+      pid: 13,
+      ppid: 1,
+      pgid: 13,
+      args: "python3 /x/bin/agent-server --port 9",
+    },
+    {
+      pid: 14,
+      ppid: 1,
+      pgid: 14,
+      args: 'node static-server.mjs --port 18803 --runtime-services-info {"url":"http://localhost:18801"}',
+    },
+    { pid: 15, ppid: 1, pgid: 15, args: "node front/server.mjs --port 188011" },
+    { pid: 16, ppid: 1, pgid: 16, args: "./my-server" },
+  ];
+  const pids = (service, options) =>
+    serviceProcesses(procs, service, options).map((p) => p.pid);
+  assert.deepEqual(
+    pids("agent-server", { agentServerPort: 18801 }),
+    [10, 12, 13],
+  );
+  // A server that dropped its arguments is found by the socket it holds.
+  assert.deepEqual(
+    pids("agent-server", { agentServerPort: 18801, listeners: new Set([16]) }),
+    [10, 12, 13, 16],
+  );
+  // Without a recorded port only the Python command line matches.
+  assert.deepEqual(pids("agent-server", {}), [13]);
+  assert.deepEqual(
+    pids("frontend", { agentServerPort: 18801, listeners: new Set([16]) }),
+    [14],
+  );
+});
+
+test("port listeners come from /proc sockets, or lsof elsewhere", () => {
+  // Port 18801 is 0x4971; state 0A is LISTEN, 01 an established connection.
+  const tables = {
+    "/proc/net/tcp":
+      "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n" +
+      "   0: 0100007F:4971 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 555 1\n" +
+      "   1: 0100007F:4971 0100007F:9C40 01 00000000:00000000 00:00000000 00000000     0        0 777 1\n",
+  };
+  const fds = { 10: ["0", "7"], 11: ["3"], 12: [] };
+  const links = {
+    "/proc/10/fd/0": "/dev/null",
+    "/proc/10/fd/7": "socket:[555]",
+    "/proc/11/fd/3": "socket:[777]",
+  };
+  const linux = {
+    platform: "linux",
+    readFile: (path) => {
+      if (!(path in tables))
+        throw Object.assign(new Error("no"), { code: "ENOENT" });
+      return tables[path];
+    },
+    readDirectory: (path) => fds[path.split("/")[2]] ?? [],
+    readLink: (path) => links[path],
+  };
+  assert.deepEqual([...portListeners(18801, [10, 11, 12, 99], linux)], [10]);
+  assert.deepEqual([...portListeners(18802, [10, 11], linux)], []);
+  const lsof = (stdout, status = 0) => ({
+    platform: "darwin",
+    run: () => ({ status, stdout }),
+  });
+  assert.deepEqual([...portListeners(18801, [10, 11], lsof("11\n42\n"))], [11]);
+  assert.deepEqual([...portListeners(18801, [10, 11], lsof("", 1))], []);
+});
+
+test.skipIf(process.platform !== "linux")(
+  "a real listening socket is traced to its process",
+  async () => {
+    const server = createServer();
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address();
+      assert.deepEqual([...portListeners(port, [process.pid])], [process.pid]);
+    } finally {
+      server.close();
+    }
+  },
+);
+
+// Reusing a live run starts nothing, so it must not need uvx, which a
+// --server-command run never had. The empty PATH would fail the uvx probe.
+test.skipIf(process.platform === "win32")(
+  "launch reuses a live run without probing uvx",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cov-reuse-"));
+    const emptyPath = mkdtempSync(join(tmpdir(), "cov-empty-path-"));
+    const launcher = spawn(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"],
+      {
+        detached: true,
+        stdio: "ignore",
+      },
+    );
+    try {
+      writeFileSync(
+        join(dir, "run.json"),
+        JSON.stringify({
+          launcherPid: launcher.pid,
+          launcherPgid: launcher.pid,
+          baseUrl: "http://127.0.0.1:1",
+        }),
+      );
+      const reused = run(["launch", "--run", dir], { PATH: emptyPath });
+      assert.equal(reused.status, 0, reused.stdout + reused.stderr);
+      assert.equal(reused.json.alreadyRunning, true);
+      assert.equal(reused.json.run, dir);
+      process.kill(-launcher.pid, "SIGTERM");
+      await delay(200);
+      // A dead run is replaced by a new stack, which needs uvx again.
+      const fresh = run(["launch", "--run", dir], { PATH: emptyPath });
+      assert.equal(fresh.status, 3);
+      assert.match(fresh.json.error, /uvx is not on PATH/);
+    } finally {
+      try {
+        process.kill(-launcher.pid, "SIGTERM");
+      } catch {
+        /* already gone */
+      }
+      rmSync(emptyPath, { recursive: true, force: true });
+    }
+  },
+);
+
+// A custom agent-server (here Node, standing in for actor-box's BEAM VM) is
+// paused and resumed by its process group, found by the port the launcher
+// appended to its command, not by a Python command line.
+test.skipIf(process.platform === "win32")(
+  "service pause and resume reach a non-Python agent-server",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cov-custom-server-"));
+    const serverFile = join(dir, "custom-server.mjs");
+    writeFileSync(
+      serverFile,
+      `import { createServer } from "node:http"; import { writeFileSync } from "node:fs"; const port = Number(process.argv[process.argv.indexOf("--port") + 1]); createServer((q, s) => s.end("ok")).listen(port, "127.0.0.1"); setInterval(() => writeFileSync(${JSON.stringify(join(dir, "beat"))}, String(Date.now())), 20);`,
+    );
+    const port = await new Promise((resolve) => {
+      const probe = createServer();
+      probe.listen(0, "127.0.0.1", () => {
+        const { port } = probe.address();
+        probe.close(() => resolve(port));
+      });
+    });
+    const childPidFile = join(dir, "child-pid");
+    const launcher = spawn(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { spawn } from "node:child_process"; import { writeFileSync } from "node:fs"; const child = spawn(process.execPath, ${JSON.stringify([serverFile, "--host", "127.0.0.1", "--port", String(port)])}, { detached: true, stdio: "ignore" }); writeFileSync(${JSON.stringify(childPidFile)}, String(child.pid)); setInterval(() => {}, 1000);`,
+      ],
+      { detached: true, stdio: "ignore" },
+    );
+    const beat = join(dir, "beat");
+    let childPid;
+    try {
+      for (let i = 0; i < 100 && !existsSync(beat); i++) await delay(20);
+      childPid = Number(readFileSync(childPidFile, "utf8"));
+      writeFileSync(
+        join(dir, "run.json"),
+        JSON.stringify({
+          launcherPid: launcher.pid,
+          launcherPgid: launcher.pid,
+          ports: { agentServer: port },
+        }),
+      );
+      const status = run(["service", "status", "--run", dir]);
+      assert.deepEqual(status.json.services["agent-server"], [childPid]);
+      const paused = run(["service", "pause", "agent-server", "--run", dir]);
+      assert.equal(paused.status, 0, paused.stdout);
+      assert.deepEqual(paused.json.signalled, [childPid]);
+      assert.equal(paused.json.launcherAlive, true);
+      const frozen = readFileSync(beat, "utf8");
+      await delay(100);
+      assert.equal(readFileSync(beat, "utf8"), frozen);
+      const resumed = run(["service", "resume", "agent-server", "--run", dir]);
+      assert.equal(resumed.status, 0, resumed.stdout);
+      await delay(100);
+      assert.notEqual(readFileSync(beat, "utf8"), frozen);
+    } finally {
+      if (!childPid && existsSync(childPidFile))
+        childPid = Number(readFileSync(childPidFile, "utf8"));
+      for (const pid of [childPid, launcher.pid].filter(Boolean)) {
         try {
           process.kill(-pid, "SIGCONT");
           process.kill(-pid, "SIGTERM");

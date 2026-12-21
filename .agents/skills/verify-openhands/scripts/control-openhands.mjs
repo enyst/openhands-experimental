@@ -37,6 +37,13 @@ import {
 } from "./lib/launcher-env.mjs";
 import { parseArgs } from "./lib/parse-args.mjs";
 import { serverCommandEnv } from "./lib/server-command.mjs";
+import {
+  SERVICE_PATTERNS,
+  descendantsOf,
+  parseProcessRows,
+  portListeners,
+  serviceProcesses,
+} from "./lib/service-processes.mjs";
 import { baselineLines, parseBaseline, withBaseline } from "./lib/baseline.mjs";
 import {
   affectedFamilies,
@@ -658,6 +665,34 @@ async function cmdLaunch({ flags }) {
       `control-openhands launch --new --server-command '["mix","actor_box.serve"]' --server-dir ../actor-box`,
     );
   }
+  let existing;
+  if (!flags.new) {
+    try {
+      existing = loadRun(flags, { required: false });
+    } catch (error) {
+      // Several live runs: reuse none of them, say how to start another.
+      if (!(error instanceof CliError) || !/runs are alive/.test(error.message))
+        throw error;
+      throw new CliError(error.message, {
+        code: error.code,
+        hint: `${error.hint} To start another independent run, pass --new.`,
+      });
+    }
+  }
+  if (existing && groupAlive(existing.launcherPgid)) {
+    out({
+      ok: true,
+      alreadyRunning: true,
+      run: existing.dir,
+      baseUrl: existing.baseUrl,
+      hint: "Pass --new for a second, independent run.",
+    });
+    return;
+  }
+
+  // Prerequisites of starting a stack only: reusing a live run above starts
+  // nothing, so it needs no uvx (a --server-command run never had one) and
+  // no memory headroom.
   if (nodeMajor() < 24) {
     throw new CliError(
       `Node >=24 is required by the launcher; this is ${process.version}.`,
@@ -694,31 +729,6 @@ async function cmdLaunch({ flags }) {
         hint: "Install uv (https://docs.astral.sh/uv/) and rerun.",
       },
     );
-  }
-
-  let existing;
-  if (!flags.new) {
-    try {
-      existing = loadRun(flags, { required: false });
-    } catch (error) {
-      // Several live runs: reuse none of them, say how to start another.
-      if (!(error instanceof CliError) || !/runs are alive/.test(error.message))
-        throw error;
-      throw new CliError(error.message, {
-        code: error.code,
-        hint: `${error.hint} To start another independent run, pass --new.`,
-      });
-    }
-  }
-  if (existing && groupAlive(existing.launcherPgid)) {
-    out({
-      ok: true,
-      alreadyRunning: true,
-      run: existing.dir,
-      baseUrl: existing.baseUrl,
-      hint: "Pass --new for a second, independent run.",
-    });
-    return;
   }
 
   // 1. Build the exact checkout (or reuse a build stamped with this revision).
@@ -1398,78 +1408,69 @@ async function cmdRestart({ flags }) {
   });
 }
 
-const SERVICES = {
-  automation:
-    /openhands-automation|automation[./](app|main|server)|uvicorn\S* .*automation/,
-  "agent-server":
-    /openhands-agent-server|openhands[./]agent_server|bin\/agent-server /,
-  frontend: /static-server\.mjs/,
-};
-
 // The launcher starts each service in its own process group, so services are
 // found by walking the process tree under the launcher, not by its group.
 function descendants(rootPid) {
   const listing = spawnSync("ps", ["-eo", "pid=,ppid=,pgid=,args="], {
     encoding: "utf8",
   }).stdout;
-  const rows = listing
-    .split("\n")
-    .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/))
-    .filter(Boolean)
-    .map((m) => ({ pid: +m[1], ppid: +m[2], pgid: +m[3], args: m[4] }));
-  const found = [];
-  const frontier = [rootPid];
-  while (frontier.length) {
-    const parent = frontier.pop();
-    for (const row of rows) {
-      if (row.ppid === parent) {
-        found.push(row);
-        frontier.push(row.pid);
-      }
-    }
-  }
-  return found;
+  return descendantsOf(parseProcessRows(listing), rootPid);
 }
 
 async function cmdService({ positional, flags }) {
   const run = loadRun(flags);
   const [sub, name] = positional;
   const procs = descendants(run.launcherPid);
+  // The agent-server may be another implementation (--server-command), so it
+  // is also found by the port the launcher gave it.
+  const agentServerPort = run.ports?.agentServer;
+  const match = (service) =>
+    serviceProcesses(procs, service, {
+      agentServerPort,
+      listeners:
+        service === "agent-server"
+          ? portListeners(
+              agentServerPort,
+              procs.map((p) => p.pid),
+            )
+          : undefined,
+    });
   if (sub === "status") {
     const services = {};
-    for (const [service, pattern] of Object.entries(SERVICES)) {
-      services[service] = procs
-        .filter((p) => pattern.test(p.args))
-        .map((p) => p.pid);
-    }
+    for (const service of Object.keys(SERVICE_PATTERNS))
+      services[service] = match(service).map((p) => p.pid);
     out({ ok: true, launcherAlive: groupAlive(run.launcherPgid), services });
     return;
   }
   if (["stop", "pause", "resume"].includes(sub)) {
-    const pattern = SERVICES[name];
-    if (!pattern) {
+    if (!Object.hasOwn(SERVICE_PATTERNS, name ?? "")) {
       usage(
-        `Unknown service ${name}. Known: ${Object.keys(SERVICES).join(", ")}`,
+        `Unknown service ${name}. Known: ${Object.keys(SERVICE_PATTERNS).join(", ")}`,
         "control-openhands service stop automation",
       );
     }
     // Only descendants of this run's launcher are candidates.
-    const targets = procs.filter(
-      (p) => pattern.test(p.args) && p.pid !== run.launcherPid,
-    );
+    const targets = match(name);
     if (!targets.length) {
       throw new CliError(
         `No ${name} process found in this run's process group.`,
         { hint: "control-openhands service status" },
       );
     }
-    // Signal each service's own process group (uv and its Python child).
-    for (const pgid of new Set(targets.map((t) => t.pgid))) {
+    // Signal each service's own process group (uv and its Python child, or
+    // the BEAM VM and its helpers). A process left in the launcher's group is
+    // signalled alone, so the launcher itself is never paused or stopped.
+    const signal = { stop: "SIGTERM", pause: "SIGSTOP", resume: "SIGCONT" }[
+      sub
+    ];
+    const groups = new Set();
+    for (const t of targets) {
+      if (t.pgid === run.launcherPgid) groups.add(t.pid);
+      else groups.add(-t.pgid);
+    }
+    for (const id of groups) {
       try {
-        process.kill(
-          -pgid,
-          { stop: "SIGTERM", pause: "SIGSTOP", resume: "SIGCONT" }[sub],
-        );
+        process.kill(id, signal);
       } catch {
         // already gone
       }
