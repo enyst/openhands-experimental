@@ -492,6 +492,11 @@ export function buildUvxConstraintsArgs(
  * Build the uvx command and arguments for running agent-server.
  *
  * Environment variables (highest precedence first):
+ * - OH_AGENT_SERVER_COMMAND: Another implementation of the agent-server API,
+ *   as a JSON array of strings (the program and its arguments), for example
+ *   `["mix", "actor_box.serve"]`. It is started as given, with
+ *   `--host HOST --port PORT` appended and no uvx or Python options, in
+ *   OH_AGENT_SERVER_COMMAND_DIR (absolute) when set.
  * - OH_AGENT_SERVER_LOCAL_PATH: Absolute path to a software-agent-sdk checkout.
  *   Runs the local checkout via uvx with editable installs of the workspace
  *   packages (openhands-sdk, openhands-tools, openhands-workspace) so source
@@ -513,9 +518,13 @@ export function buildUvxConstraintsArgs(
  *
  * @param {Record<string, string | undefined>} env
  * @param {string} [_uvVersion] unused since the default left PyPI; kept for callers
- * @returns {{ command: string, args: string[], source: string }}
+ * @returns {{ command: string, args: string[], source: string, cwd?: string }}
  */
 export function buildAgentServerCommand(env = process.env, _uvVersion) {
+  if (env.OH_AGENT_SERVER_COMMAND) {
+    return buildCustomAgentServerCommand(env);
+  }
+
   const localPath = env.OH_AGENT_SERVER_LOCAL_PATH;
   const version = env.OH_AGENT_SERVER_VERSION;
   const gitRef =
@@ -599,6 +608,53 @@ export function buildAgentServerCommand(env = process.env, _uvVersion) {
     command: "uvx",
     args: uvxArgs,
     source,
+  };
+}
+
+/**
+ * OH_AGENT_SERVER_COMMAND: a JSON array of non-empty strings, so arguments
+ * need no shell quoting rules. OH_AGENT_SERVER_COMMAND_DIR, when set, must be
+ * an absolute path to an existing directory and becomes the working
+ * directory; otherwise the caller's default (the workspaces folder) stays.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {{ command: string, args: string[], source: string, cwd?: string }}
+ */
+function buildCustomAgentServerCommand(env) {
+  let parsed;
+  try {
+    parsed = JSON.parse(env.OH_AGENT_SERVER_COMMAND ?? "");
+  } catch {
+    parsed = undefined;
+  }
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length === 0 ||
+    !parsed.every((part) => typeof part === "string" && part !== "")
+  ) {
+    throw new Error(
+      `OH_AGENT_SERVER_COMMAND must be a JSON array of non-empty strings, such as ["mix", "actor_box.serve"]; got: ${env.OH_AGENT_SERVER_COMMAND}`,
+    );
+  }
+
+  const dir = env.OH_AGENT_SERVER_COMMAND_DIR;
+  if (dir) {
+    if (!path.isAbsolute(dir)) {
+      throw new Error(
+        `OH_AGENT_SERVER_COMMAND_DIR must be an absolute path, got: ${dir}`,
+      );
+    }
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+      throw new Error(`OH_AGENT_SERVER_COMMAND_DIR is not a directory: ${dir}`);
+    }
+  }
+
+  const [command, ...args] = parsed;
+  return {
+    command,
+    args,
+    source: `command (${parsed.join(" ")}${dir ? ` in ${dir}` : ""})`,
+    ...(dir ? { cwd: dir } : {}),
   };
 }
 

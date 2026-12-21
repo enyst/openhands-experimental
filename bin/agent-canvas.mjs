@@ -83,6 +83,9 @@ ENVIRONMENT VARIABLES:
   OH_ALLOWED_HOSTS             Comma-separated tunnel/proxy hostnames a loopback
                                bind accepts (e.g. abc.ngrok.app)
   OH_SECRET_KEY                Secret key for encrypting settings
+  OH_AGENT_SERVER_COMMAND      Another agent-server as a JSON array, such as
+                               ["mix","actor_box.serve"] (--host/--port appended)
+  OH_AGENT_SERVER_COMMAND_DIR  Absolute working directory for that command
   OH_AGENT_SERVER_GIT_REF      Git ref for agent-server
   OH_AGENT_SERVER_LOCAL_PATH   Path to local SDK checkout (for development)
   OH_AGENT_SERVER_VERSION      Specific PyPI version for agent-server

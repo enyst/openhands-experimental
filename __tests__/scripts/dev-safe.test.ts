@@ -739,6 +739,72 @@ describe("buildAgentServerCommand", () => {
     }
   });
 
+  it("runs OH_AGENT_SERVER_COMMAND as given, with no uvx or Python options", () => {
+    const cmd = buildAgentServerCommand({
+      OH_AGENT_SERVER_COMMAND: '["mix", "actor_box.serve", "--no-halt"]',
+    });
+
+    expect(cmd.command).toBe("mix");
+    expect(cmd.args).toEqual(["actor_box.serve", "--no-halt"]);
+    expect(cmd.args).not.toContain("--import-modules");
+    expect(cmd.source).toBe("command (mix actor_box.serve --no-halt)");
+    expect(cmd.cwd).toBeUndefined();
+  });
+
+  it("OH_AGENT_SERVER_COMMAND takes precedence over local path, git ref and version", () => {
+    const cmd = buildAgentServerCommand({
+      OH_AGENT_SERVER_COMMAND: '["./server"]',
+      OH_AGENT_SERVER_LOCAL_PATH: "/abs/path/to/software-agent-sdk",
+      OH_AGENT_SERVER_GIT_REF: "feature-branch",
+      OH_AGENT_SERVER_VERSION: "1.18.0",
+    });
+
+    expect(cmd.command).toBe("./server");
+    expect(cmd.args).toEqual([]);
+  });
+
+  it.each([
+    "mix actor_box.serve",
+    "[]",
+    '[""]',
+    '["mix", 1]',
+    '{"command": "mix"}',
+  ])("rejects OH_AGENT_SERVER_COMMAND=%s", (value) => {
+    expect(() =>
+      buildAgentServerCommand({ OH_AGENT_SERVER_COMMAND: value }),
+    ).toThrow(/must be a JSON array of non-empty strings/);
+  });
+
+  it("runs the command in OH_AGENT_SERVER_COMMAND_DIR", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "server-dir-"));
+    try {
+      const cmd = buildAgentServerCommand({
+        OH_AGENT_SERVER_COMMAND: '["mix", "actor_box.serve"]',
+        OH_AGENT_SERVER_COMMAND_DIR: dir,
+      });
+      expect(cmd.cwd).toBe(dir);
+      expect(cmd.source).toBe(`command (mix actor_box.serve in ${dir})`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a relative or missing OH_AGENT_SERVER_COMMAND_DIR", () => {
+    const command = '["mix", "actor_box.serve"]';
+    expect(() =>
+      buildAgentServerCommand({
+        OH_AGENT_SERVER_COMMAND: command,
+        OH_AGENT_SERVER_COMMAND_DIR: "actor-box",
+      }),
+    ).toThrow(/must be an absolute path/);
+    expect(() =>
+      buildAgentServerCommand({
+        OH_AGENT_SERVER_COMMAND: command,
+        OH_AGENT_SERVER_COMMAND_DIR: path.join(tmpdir(), "no-such-dir-oh"),
+      }),
+    ).toThrow(/is not a directory/);
+  });
+
   it("rejects relative OH_AGENT_SERVER_LOCAL_PATH", () => {
     expect(() =>
       buildAgentServerCommand({

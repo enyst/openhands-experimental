@@ -64,6 +64,7 @@ directory before starting the Agent Server and preserve an explicit override.
 | Variable                     | Description                            | Default                        |
 | ---------------------------- | -------------------------------------- | ------------------------------ |
 | `PORT`                       | Ingress port                           | `8000`                         |
+| `OH_AGENT_SERVER_COMMAND`    | Another agent-server, as a JSON array  | unset                          |
 | `OH_AGENT_SERVER_LOCAL_PATH` | Absolute `software-agent-sdk` checkout | unset                          |
 | `OH_AGENT_SERVER_GIT_REF`    | Git ref for agent-server               | unset (`config/defaults.json`) |
 | `OH_AGENT_SERVER_VERSION`    | PyPI version for agent-server          | unset (`config/defaults.json`) |
@@ -146,6 +147,21 @@ Leaving an override unset means "use the pin above", not Git
 OH_AGENT_SERVER_LOCAL_PATH=/abs/path/to/software-agent-sdk npm run dev
 OH_AGENT_SERVER_GIT_REF=<branch-or-sha> npm run dev
 OH_AGENT_SERVER_VERSION=<versions.agentServer> npm run dev
+```
+
+**Another implementation of the Agent Server API.** `OH_AGENT_SERVER_COMMAND`
+outranks all of the above. It is a JSON array, the program and its arguments,
+so no shell quoting is involved. The launcher appends `--host HOST --port PORT`
+and starts it with the same environment the Python server gets (ports,
+`OH_AUTH_PUBLIC_KEYS_0_*`, workspace paths), without uvx or
+`--import-modules`. `OH_AGENT_SERVER_COMMAND_DIR`, an absolute path to an
+existing directory, sets its working directory; otherwise it runs in the
+workspaces folder, like the Python server. The UI's backend-compatibility gate
+still applies, so that server has to report a version the UI accepts.
+
+```sh
+OH_AGENT_SERVER_COMMAND='["mix", "actor_box.serve"]' \
+OH_AGENT_SERVER_COMMAND_DIR=/abs/path/to/actor-box npm run dev
 ```
 
 **Automation** ([`automation`](https://github.com/OpenHands/automation)):

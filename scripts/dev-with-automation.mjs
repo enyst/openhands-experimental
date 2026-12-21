@@ -1151,7 +1151,7 @@ function startAgentServer(config) {
       String(config.agentServerPort),
     ],
     {
-      cwd: safeConfig.workspacesPath,
+      cwd: agentServerCmd.cwd ?? safeConfig.workspacesPath,
       env: agentServerEnv,
       color: c.blue,
       parseLogLine: parseAgentServerLogLine,
@@ -1698,9 +1698,23 @@ async function main(options = {}) {
   console.log("");
   fileLog("info", titleWithMode);
 
+  // Select the agent-server first: a custom command (OH_AGENT_SERVER_COMMAND)
+  // needs neither uvx nor a software-agent-sdk checkout, and a malformed one
+  // should fail before anything starts.
+  const customAgentServer =
+    !args.frontendOnly && Boolean(process.env.OH_AGENT_SERVER_COMMAND);
+  if (customAgentServer) {
+    try {
+      buildAgentServerCommand(process.env);
+    } catch (error) {
+      logError(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  }
+
   // Setup phase
   checkPrerequisites({
-    checkUvx: !args.frontendOnly,
+    checkUvx: !args.frontendOnly && !customAgentServer,
     // Static-mode + backend-only has no frontend to build, so npm is not
     // required — unless the caller provides a custom buildStaticFrontend hook.
     // The Electron desktop launcher passes `skipNpmCheck: true` because the
@@ -1718,7 +1732,11 @@ async function main(options = {}) {
   // Fail fast on an obviously bad OH_AGENT_SERVER_LOCAL_PATH so we don't waste
   // time allocating ports / generating keys / launching uvx with a path that
   // would only produce a cryptic build error.
-  if (!args.frontendOnly && process.env.OH_AGENT_SERVER_LOCAL_PATH) {
+  if (
+    !args.frontendOnly &&
+    !customAgentServer &&
+    process.env.OH_AGENT_SERVER_LOCAL_PATH
+  ) {
     try {
       validateLocalAgentServerPath(process.env.OH_AGENT_SERVER_LOCAL_PATH);
     } catch (error) {

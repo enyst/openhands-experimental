@@ -202,11 +202,22 @@ function commandExists(cmd) {
 function checkPrerequisites() {
   logStep("1/3", "Checking prerequisites...");
 
-  if (!commandExists("uvx")) {
-    console.error(formatMissingUvxGuidance(projectRoot));
-    process.exit(1);
+  // A custom agent-server command (OH_AGENT_SERVER_COMMAND) replaces uvx;
+  // a malformed one fails here, before anything starts.
+  if (process.env.OH_AGENT_SERVER_COMMAND) {
+    try {
+      buildAgentServerCommand(process.env);
+    } catch (error) {
+      logError(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  } else {
+    if (!commandExists("uvx")) {
+      console.error(formatMissingUvxGuidance(projectRoot));
+      process.exit(1);
+    }
+    logSuccess("uvx found");
   }
-  logSuccess("uvx found");
 
   if (!commandExists("npm")) {
     logError("npm is required but not found");
@@ -359,7 +370,7 @@ function startAgentServer(config) {
       String(config.agentServerPort),
     ],
     {
-      cwd: safeConfig.workspacesPath,
+      cwd: agentServerCmd.cwd ?? safeConfig.workspacesPath,
       env: agentServerEnv,
       color: c.blue,
     },
