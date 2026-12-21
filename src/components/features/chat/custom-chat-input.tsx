@@ -17,7 +17,7 @@ import { HELPER_MARK } from "#/components/features/intelligent-ui/helper-mark";
 import { focusContentEditableAtEnd } from "./utils/chat-input.utils";
 import { cn } from "#/utils/utils";
 import { useMessageQueueAvailable } from "#/hooks/use-message-queue-available";
-import { submitWithDelivery } from "#/stores/message-delivery-store";
+import { submitQueued } from "#/stores/message-delivery-store";
 
 export interface CustomChatInputProps {
   inputRef?: React.RefObject<HTMLDivElement | null>;
@@ -266,7 +266,7 @@ export function CustomChatInput({
               queueAvailable &&
               !e.nativeEvent.isComposing
             ) {
-              submitWithDelivery("queue", () =>
+              submitQueued(() =>
                 handleKeyDown(e, isDisabled, handleSubmitAndSync),
               );
               return;
