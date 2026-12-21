@@ -35,6 +35,8 @@ import {
   portsAfterRestart,
   runPorts,
 } from "./lib/launcher-env.mjs";
+import { parseArgs } from "./lib/parse-args.mjs";
+import { serverCommandEnv } from "./lib/server-command.mjs";
 import { baselineLines, parseBaseline, withBaseline } from "./lib/baseline.mjs";
 import {
   affectedFamilies,
@@ -100,39 +102,6 @@ function out(value) {
 
 function usage(message, example) {
   throw new CliError(message, { code: 2, hint: example });
-}
-
-function parseArgs(argv) {
-  const positional = [];
-  const flags = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === "--") {
-      positional.push(...argv.slice(i + 1));
-      break;
-    }
-    if (arg.startsWith("--")) {
-      const eq = arg.indexOf("=");
-      if (eq > 0) {
-        flags[arg.slice(2, eq)] = arg.slice(eq + 1);
-      } else {
-        const key = arg.slice(2);
-        const next = argv[i + 1];
-        if (next === undefined || next.startsWith("--")) flags[key] = true;
-        else {
-          // --artifact may repeat; every other flag keeps its last value.
-          flags[key] =
-            key === "artifact" && flags[key] !== undefined
-              ? [].concat(flags[key], next)
-              : next;
-          i += 1;
-        }
-      }
-    } else {
-      positional.push(arg);
-    }
-  }
-  return { positional, flags };
 }
 
 function intFlag(value, fallback) {
@@ -242,10 +211,10 @@ async function localLink(run) {
   const { localSignInLink } = await import(
     pathToFileURL(join(repoRoot, "front", "launch.mjs")).href
   );
-  const link = localSignInLink(launcherEnvFor(saved, process.env, PASS_ENV), {
-    host: "127.0.0.1",
-    port: Number(new URL(run.baseUrl).port),
-  });
+  const link = localSignInLink(
+    launcherEnvFor(saved, process.env, PASS_ENV, run.serverEnv),
+    { host: "127.0.0.1", port: Number(new URL(run.baseUrl).port) },
+  );
   if (!link)
     throw new CliError("This run's front is not on loopback; no local link.", {
       code: 3,
@@ -677,6 +646,18 @@ async function cmdLaunch({ flags }) {
       );
     }
   }
+  // Another implementation of the agent-server API, run in place of uvx
+  // (scripts/dev-safe.mjs OH_AGENT_SERVER_COMMAND). Checked before the build
+  // and the run directory, so a mistyped flag leaves nothing behind.
+  let serverCommand;
+  try {
+    serverCommand = serverCommandEnv(flags);
+  } catch (error) {
+    usage(
+      error.message,
+      `control-openhands launch --new --server-command '["mix","actor_box.serve"]' --server-dir ../actor-box`,
+    );
+  }
   if (nodeMajor() < 24) {
     throw new CliError(
       `Node >=24 is required by the launcher; this is ${process.version}.`,
@@ -700,7 +681,11 @@ async function cmdLaunch({ flags }) {
       },
     );
   }
-  const uvx = spawnSync("uvx", ["--version"], { encoding: "utf8" });
+  // --server-command replaces the uvx-run Agent Server, and automation does
+  // not run under the front, so such a run needs no uvx.
+  const uvx = serverCommand.OH_AGENT_SERVER_COMMAND
+    ? { status: 0 }
+    : spawnSync("uvx", ["--version"], { encoding: "utf8" });
   if (uvx.status !== 0) {
     throw new CliError(
       "uvx is not on PATH; the launcher runs Agent Server and automation through it.",
@@ -837,6 +822,10 @@ async function cmdLaunch({ flags }) {
   });
   if (flags["sdk-path"])
     env.OH_AGENT_SERVER_LOCAL_PATH = resolve(flags["sdk-path"]);
+  Object.assign(env, serverCommand);
+  const serverEnv = Object.keys(serverCommand).filter(
+    (name) => !name.startsWith("OH_AGENT_SERVER_COMMAND"),
+  );
   if (flags["sdk-ref"]) env.OH_AGENT_SERVER_GIT_REF = flags["sdk-ref"];
   if (flags["automation-path"])
     env.OH_AUTOMATION_LOCAL_PATH = resolve(flags["automation-path"]);
@@ -865,7 +854,7 @@ async function cmdLaunch({ flags }) {
   const warnings = [];
   if (ignoredEnv.length)
     warnings.push(
-      `Ignored ${ignoredEnv.join(", ")} from your shell: runs are isolated. Use --sdk-version/--sdk-ref/--sdk-path, --automation-version/--automation-ref/--automation-path or --vscode.`,
+      `Ignored ${ignoredEnv.join(", ")} from your shell: runs are isolated. Use --sdk-version/--sdk-ref/--sdk-path, --server-command, --automation-version/--automation-ref/--automation-path or --vscode.`,
     );
 
   // 4. Ports. The editor port is reserved only when this checkout's launcher
@@ -935,6 +924,8 @@ async function cmdLaunch({ flags }) {
     launcherArgs,
     startedAt: new Date().toISOString(),
     pins: defaults().versions,
+    // Names launch --server-env set: restart keeps them over the shell's.
+    ...(serverEnv.length ? { serverEnv } : {}),
     overrides: Object.fromEntries(
       Object.entries(env).filter(([k]) =>
         /^(OH_(AGENT_SERVER_|AUTOMATION_|CANVAS_ENABLE_VSCODE$)|MARS_WEB$)/.test(
@@ -1062,7 +1053,7 @@ function spawnLauncher(run) {
   const saved = JSON.parse(
     readFileSync(join(priv, "launcher-env.json"), "utf8"),
   );
-  const env = launcherEnvFor(saved, process.env, PASS_ENV);
+  const env = launcherEnvFor(saved, process.env, PASS_ENV, run.serverEnv);
   env.OH_SECRET_KEY = readFileSync(join(priv, "encryption-key"), "utf8");
   if (saved.TMUX_TMPDIR) env.TMUX_TMPDIR = tmuxDirFor(run.dir);
   // A run launched before lanUrl needed it gets it on its next restart.
@@ -1356,7 +1347,10 @@ async function cmdRestart({ flags }) {
   );
   const next = portsAfterRestart(
     run.ports,
-    editorOffset(repoRoot, launcherEnvFor(saved, process.env, PASS_ENV)),
+    editorOffset(
+      repoRoot,
+      launcherEnvFor(saved, process.env, PASS_ENV, run.serverEnv),
+    ),
   );
   if (next.added !== undefined && (await portOpen(next.added)))
     throw new CliError(
@@ -5241,6 +5235,7 @@ Examples:
                          [--no-browser] [--timeout SEC] [--sdk-path DIR | --sdk-ref REF | --sdk-version V]
                          [--automation-path DIR | --automation-ref REF | --automation-version V] [--run-id ID] [--vscode]
                          [--lock-to-cloud URL]
+                         [--server-command JSON [--server-dir DIR] [--server-env NAME=VALUE ...]]
 
 Builds the checkout when build/verify-revision.txt does not match HEAD, then
 starts bin/agent-canvas.mjs with a private HOME, state dir and encryption key
@@ -5272,6 +5267,14 @@ Idempotent: an alive current run is reused unless --new is given.
   export OH_VERIFY_RUN=$(control-openhands launch --new --print-run)
 Every other command uses --run, else $OH_VERIFY_RUN, else the only live run;
 with several live runs it refuses to guess (several agents on one machine).
+--server-command runs another implementation of the agent-server API instead
+of the Python one (so not with --sdk-*, and without needing uvx): a JSON array
+(program and arguments) the launcher starts with --host and --port appended,
+in --server-dir when given (OH_AGENT_SERVER_COMMAND,
+OH_AGENT_SERVER_COMMAND_DIR). --server-env NAME=VALUE
+(repeatable) adds a variable that server needs, such as its toolchain's
+settings; HOME is the run's private one, so a tool that keeps state there
+needs its own path. These are saved with the run and kept on restart.
 Backend versions, VS Code and the bridge come only from the flags:
 OH_AGENT_SERVER_*, OH_AUTOMATION_*, OH_CANVAS_ENABLE_VSCODE and MARS_WEB in your
 shell are not forwarded (launch warns). TZ is forwarded: TZ=America/Sao_Paulo
@@ -5289,6 +5292,8 @@ Examples:
   control-openhands launch
   control-openhands launch --sdk-path ../software-agent-sdk --build always
   control-openhands launch --new --lock-to-cloud https://app.all-hands.dev
+  control-openhands launch --new --server-command '["mix","actor_box.serve"]' \\
+    --server-dir ../actor-box --server-env MIX_HOME=$HOME/.mix --server-env ELIXIR_ERL_OPTIONS=+fnu
 `,
   doctor: `control-openhands doctor [--skip-ui]
 
