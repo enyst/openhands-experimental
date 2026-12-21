@@ -8,7 +8,7 @@
   "agentServerSource": {
     "_comment": "Launchers install the agent server from this fork at this commit by default: the front needs an agent server that takes its sign-in tokens, which no PyPI release does. OH_AGENT_SERVER_GIT_REF picks another commit or branch of the same fork; OH_AGENT_SERVER_VERSION or OH_AGENT_SERVER_LOCAL_PATH still win.",
     "repo": "https://github.com/enyst/openhands-agent-server",
-    "ref": "d4ad53b80c95e5f9da9a0c26752dc1ac9e656792d4a0054b48666b7c844fcf81"
+    "ref": "1e5f91bde2988393420fb8669ccc128281b2f1937aa7ad49ba9e459c4b4cd2cc"
   },
   "compatibility": {
     "minimumAgentServer": "1.64.0"

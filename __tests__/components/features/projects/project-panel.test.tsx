@@ -108,9 +108,9 @@ describe("ProjectPanel", () => {
 
     const [first] = within(agents).getAllByTestId("project-panel-file");
     await userEvent.click(within(first).getAllByRole("button")[0]);
-    expect(
-      await within(first).findByTestId("project-file-preview"),
-    ).toHaveTextContent("text");
+    // A Markdown file renders as a document once the viewer has loaded.
+    const preview = await within(first).findByTestId("project-file-preview");
+    await waitFor(() => expect(preview).toHaveTextContent("text"));
 
     await userEvent.click(
       within(first).getByTestId("project-panel-file-attach"),

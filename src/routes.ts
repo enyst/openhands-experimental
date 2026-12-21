@@ -22,6 +22,8 @@ export default [
     route("extensions/:extensionName/*", "routes/canvas-extension-page.tsx"),
     route("mcp", "routes/mcp.tsx"),
     route("projects/:projectId", "routes/project.tsx"),
+    route("projects/:projectId/files/:name", "routes/project-file.tsx"),
+    route("channels/:channelName", "routes/channel.tsx"),
     route("settings", "routes/settings.tsx", [
       index("routes/settings-index.tsx"),
       route("llm", "routes/llm-settings.tsx"),

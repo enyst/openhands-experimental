@@ -20,6 +20,7 @@ import {
   CUSTOMIZE_PATH,
   usePinnedHomeRoute,
 } from "#/hooks/use-pinned-home-route";
+import { SidebarChannelsSection } from "./sidebar-channels";
 import { SidebarCollapsedIconSlot } from "./sidebar-collapsed-icon-slot";
 import { SidebarNavLink } from "./sidebar-nav-link";
 import { I18nKey } from "#/i18n/declaration";
@@ -355,6 +356,8 @@ export function SidebarRailBody({
       {projectsEnabled && !collapsed && !inProject ? (
         <SidebarProjectsSection />
       ) : null}
+
+      {projectsEnabled && !collapsed ? <SidebarChannelsSection /> : null}
 
       <SidebarConversationList collapsed={collapsed} />
 

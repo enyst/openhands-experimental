@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Upload } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
-import ProjectsService, {
+import {
   isArchivedProject,
   projectIdKey,
   type ProjectArtifact,
@@ -16,6 +16,10 @@ import {
   useProjectConversations,
 } from "#/hooks/query/use-projects";
 import { useAttachProjectFile } from "#/hooks/mutation/use-attach-project-file";
+import DocumentsService, {
+  currentVersion,
+} from "#/api/projects-service/documents-service.api";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { ProjectFilePreview } from "#/components/features/projects/project-files";
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import { formatTimeDelta } from "#/utils/format-time-delta";
@@ -97,13 +101,19 @@ export function ProjectPanelFiles({ projectId }: { projectId: string }) {
   const { data: board } = useProjectConversations(projectId);
   // An archived project's files stay to read: no uploads.
   const { data: project } = useProject(projectId);
-  const readOnly = !!project && isArchivedProject(project);
+  const isReadMember = useIsReadMember();
+  const readOnly = isReadMember || (!!project && isArchivedProject(project));
   const [open, setOpen] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const attach = useAttachProjectFile(projectId);
 
   const upload = useMutation({
-    mutationFn: (file: File) => ProjectsService.uploadArtifact(projectId, file),
+    mutationFn: (file: File) =>
+      DocumentsService.uploadArtifact(
+        projectId,
+        file,
+        currentVersion(artifacts, file.name),
+      ),
     meta: { disableToast: true },
     onSuccess: (artifact) => setOpen(artifact.name),
     onSettled: () =>

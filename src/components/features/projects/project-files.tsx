@@ -1,7 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, Trash2, Upload } from "lucide-react";
+import { Download, MessageSquareText, Trash2, Upload } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { NavigationLink } from "#/components/shared/navigation-link";
@@ -20,6 +20,12 @@ import {
   useProject,
 } from "#/hooks/query/use-projects";
 import { projectArtifactKind } from "#/utils/project-artifact-kind";
+import { projectFilePath } from "#/utils/project-paths";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
+import DocumentsService, {
+  currentVersion,
+  type ArtifactThread,
+} from "#/api/projects-service/documents-service.api";
 import { downloadBlob } from "#/utils/utils";
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import { formatTimeDelta } from "#/utils/format-time-delta";
@@ -159,6 +165,69 @@ function MediaPreview({
   );
 }
 
+// Tiptap stays out of the project and conversation chunks until a Markdown
+// file is opened.
+const MarkdownDocument = React.lazy(() =>
+  import("#/components/features/documents/markdown-document").then((m) => ({
+    default: m.MarkdownDocument,
+  })),
+);
+
+/** A Markdown file rendered as a document; comments are on its own page. */
+function MarkdownPreview({
+  projectId,
+  artifact,
+}: {
+  projectId: string;
+  artifact: ProjectArtifact;
+}) {
+  const { t } = useTranslation("openhands");
+  const { data, isError } = useProjectArtifactText(
+    projectId,
+    artifact.name,
+    artifact.updated_at,
+  );
+  return (
+    <div
+      data-testid="project-file-preview"
+      data-kind="markdown"
+      className={`${PREVIEW_BOX} flex flex-col gap-2 px-4 py-3`}
+    >
+      <NavigationLink
+        to={projectFilePath(projectId, artifact.name)}
+        data-testid="project-file-open"
+        className="inline-flex w-fit items-center gap-1 text-xs text-link underline"
+      >
+        <MessageSquareText width={12} height={12} aria-hidden />
+        {t(I18nKey.DOCUMENTS$OPEN_WITH_COMMENTS)}
+      </NavigationLink>
+      {data !== undefined ? (
+        <React.Suspense
+          fallback={
+            <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>
+          }
+        >
+          <MarkdownDocument
+            markdown={data}
+            threads={NO_THREADS}
+            activeThreadId={null}
+            onSelectThread={() => {}}
+            onLocated={() => {}}
+          />
+        </React.Suspense>
+      ) : (
+        <p className="text-sm text-muted">
+          {isError
+            ? t(I18nKey.PROJECTS$FILE_PREVIEW_FAILED)
+            : t(I18nKey.PROJECTS$LOADING)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const NO_THREADS: ArtifactThread[] = [];
+
 export function ProjectFilePreview({
   projectId,
   artifact,
@@ -168,6 +237,9 @@ export function ProjectFilePreview({
 }) {
   const { t } = useTranslation("openhands");
   const kind = projectArtifactKind(artifact.name);
+  if (kind === "text" && /\.(md|markdown)$/i.test(artifact.name)) {
+    return <MarkdownPreview projectId={projectId} artifact={artifact} />;
+  }
   if (kind === "text") {
     return <TextPreview projectId={projectId} artifact={artifact} />;
   }
@@ -205,12 +277,19 @@ export function ProjectFiles({
   const { data: artifacts, isError } = useProjectArtifacts(projectId);
   // An archived project's files stay to read: no uploads, no deletes.
   const { data: project } = useProject(projectId);
-  const readOnly = !!project && isArchivedProject(project);
+  // Read members (Guest included) see every file and change none.
+  const isReadMember = useIsReadMember();
+  const readOnly = isReadMember || (!!project && isArchivedProject(project));
   const [open, setOpen] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const upload = useMutation({
-    mutationFn: (file: File) => ProjectsService.uploadArtifact(projectId, file),
+    mutationFn: (file: File) =>
+      DocumentsService.uploadArtifact(
+        projectId,
+        file,
+        currentVersion(artifacts, file.name),
+      ),
     meta: { disableToast: true },
     onSuccess: (artifact) => setOpen(artifact.name),
     onSettled: () =>
@@ -325,6 +404,24 @@ export function ProjectFiles({
                 <span className="flex flex-wrap gap-x-3 text-xs text-muted">
                   <Provenance artifact={artifact} titles={titles} />
                   <span>{formatTimeDelta(artifact.updated_at)}</span>
+                  {artifact.version ? (
+                    <span>
+                      {t(I18nKey.DOCUMENTS$VERSION, {
+                        version: artifact.version,
+                      })}
+                    </span>
+                  ) : null}
+                  {artifact.channel ? (
+                    <span data-testid="project-file-channel">
+                      # {artifact.channel}
+                    </span>
+                  ) : null}
+                  <NavigationLink
+                    to={projectFilePath(projectId, artifact.name)}
+                    className="text-link underline"
+                  >
+                    {t(I18nKey.DOCUMENTS$OPEN)}
+                  </NavigationLink>
                 </span>
               </div>
               <button
