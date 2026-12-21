@@ -1,0 +1,38 @@
+{
+  "originalBefore": {
+    "url": "http://127.0.0.1:17000/conversations/d497a2e8-3334-4a93-bc9c-640115992629",
+    "width": 390,
+    "model": "openai/qa-stub",
+    "modelEndpoint": "http://127.0.0.1:54649/v1",
+    "profileNames": [
+      "qa-local-queue-desktop",
+      "qa-local-queue-phone",
+      "qa-local-send-now-desktop",
+      "qa-local-send-now-phone"
+    ],
+    "queueEnabled": false
+  },
+  "isolatedDuringTest": {
+    "url": "http://127.0.0.1:17020/settings/experimental",
+    "width": 1440,
+    "model": "openai/qa-stub",
+    "modelEndpoint": "http://127.0.0.1:51485/v1",
+    "profileNames": [
+      "qa-recipe-isolation"
+    ],
+    "queueEnabled": true
+  },
+  "originalAfter": {
+    "url": "http://127.0.0.1:17000/conversations/d497a2e8-3334-4a93-bc9c-640115992629",
+    "width": 390,
+    "model": "openai/qa-stub",
+    "modelEndpoint": "http://127.0.0.1:54649/v1",
+    "profileNames": [
+      "qa-local-queue-desktop",
+      "qa-local-queue-phone",
+      "qa-local-send-now-desktop",
+      "qa-local-send-now-phone"
+    ],
+    "queueEnabled": false
+  }
+}

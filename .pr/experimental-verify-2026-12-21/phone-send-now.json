@@ -1,0 +1,79 @@
+{
+  "viewport": {
+    "ok": true,
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "loadedBuild": {
+    "ok": true,
+    "value": "faf66e30de018f3f"
+  },
+  "sendNowBounds": {
+    "ok": true,
+    "box": {
+      "x": 301,
+      "y": 619,
+      "width": 24,
+      "height": 24
+    },
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "insideViewport": true,
+    "overflow": {
+      "scrollWidth": 24,
+      "clientWidth": 24,
+      "scrollHeight": 24,
+      "clientHeight": 24
+    },
+    "pageHorizontalOverflow": false
+  },
+  "beforeClick": {
+    "ok": true,
+    "total": 9,
+    "pages": 1,
+    "more": false,
+    "count": 0,
+    "events": []
+  },
+  "durableMessage": {
+    "ok": true,
+    "total": 16,
+    "pages": 1,
+    "more": false,
+    "count": 1,
+    "events": [
+      {
+        "kind": "MessageEvent",
+        "source": "user",
+        "text": "QA send this now",
+        "ts": "2026-12-21T22:26:56.421722",
+        "matches": 1,
+        "excerpts": [
+          "ser\",\"content\":[{\"cache_prompt\":false,\"type\":\"text\",\"text\":\"QA send this now\"}],\"thinking_blocks\":[]},\"activated_skills\":[],\"extended_co"
+        ]
+      }
+    ]
+  },
+  "localFixtureRequestOrder": [
+    {
+      "call": 0,
+      "tool": "title",
+      "hasSendNow": false
+    },
+    {
+      "call": 1,
+      "tool": "terminal",
+      "hasSendNow": false
+    },
+    {
+      "call": 2,
+      "tool": "finish",
+      "hasSendNow": true
+    }
+  ],
+  "pageErrors": 0
+}

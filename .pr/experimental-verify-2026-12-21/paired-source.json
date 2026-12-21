@@ -1,0 +1,28 @@
+{
+  "sourcePins": {
+    "canvas": "e274d4204c3d8d793733139a4f78a3c5d777f195fa87a6b92c5777d6d0e6083a",
+    "serverAndSdk": "de3d177354eee28fa64856d030c73cfb8cee488bc88b8f02f7d1c1ec26d66d9d"
+  },
+  "loadedCanvasBuild": "faf66e30de018f3f",
+  "versions": {
+    "agentServer": "1.67.0",
+    "sdk": "1.67.0"
+  },
+  "minimumServerVersion": "1.64.0",
+  "doctorPassed": [
+    "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/openhands-experimental/bin/agent-canvas.",
+    "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/openhands-experimental/bin/agent-canvas.",
+    "port ingress:17000 listening: open",
+    "port agentServer:17001 listening: open",
+    "port frontend:17003 listening: open",
+    "served build matches this checkout's build inputs: served=faf66e30de018f3f run=faf66e30de018f3f revision=e274d4204c3d",
+    "checkout build inputs unchanged since launch: launch=faf66e30de018f3f now=faf66e30de018f3f",
+    "unauthenticated API rejected: status=401",
+    "authenticated settings readable: status=200",
+    "agent-server reachable: version=1.67.0",
+    "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+    "automation off (not run behind the front): status=404",
+    "UI loads without page errors: markers=telemetry-consent-form,loading-spinner pageErrors=0 testidsInDom=3 (hidden included)"
+  ],
+  "automation": "Configured off in this Experimental launcher"
+}
