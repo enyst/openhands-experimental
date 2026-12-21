@@ -22,10 +22,8 @@ import {
 import { projectArtifactKind } from "#/utils/project-artifact-kind";
 import { projectFilePath } from "#/utils/project-paths";
 import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
-import DocumentsService, {
-  currentVersion,
-  type ArtifactThread,
-} from "#/api/projects-service/documents-service.api";
+import { useArtifactUpload } from "#/components/features/documents/use-artifact-upload";
+import { type ArtifactThread } from "#/api/projects-service/documents-service.api";
 import { downloadBlob } from "#/utils/utils";
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import { formatTimeDelta } from "#/utils/format-time-delta";
@@ -283,20 +281,9 @@ export function ProjectFiles({
   const [open, setOpen] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
-  const upload = useMutation({
-    mutationFn: (file: File) =>
-      DocumentsService.uploadArtifact(
-        projectId,
-        file,
-        currentVersion(artifacts, file.name),
-      ),
-    meta: { disableToast: true },
-    onSuccess: (artifact) => setOpen(artifact.name),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) }),
-    onError: (error) =>
-      displayApiErrorToast(error, t(I18nKey.PROJECTS$UPLOAD_FAILED)),
-  });
+  const upload = useArtifactUpload(projectId, artifacts, (artifact) =>
+    setOpen(artifact.name),
+  );
 
   const download = useMutation({
     mutationFn: async (name: string) => {
@@ -365,7 +352,7 @@ export function ProjectFiles({
           data-testid="project-file-input"
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) upload.mutate(file);
+            if (file) upload.start(file);
             // eslint-disable-next-line no-param-reassign
             event.target.value = "";
           }}
@@ -475,6 +462,7 @@ export function ProjectFiles({
           onConfirm={() => remove.mutate(confirmingDelete)}
         />
       ) : null}
+      {upload.confirmation}
     </section>
   );
 }

@@ -9,6 +9,7 @@ import ProjectsService, {
   type ProjectArtifact,
 } from "#/api/projects-service/projects-service.api";
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
+import DocumentsService from "#/api/projects-service/documents-service.api";
 import * as utils from "#/utils/utils";
 import {
   artifactMediaType,
@@ -37,7 +38,7 @@ const artifact = (
 });
 
 const ARTIFACTS = [
-  artifact("notes.md", "2026-11-16T10:00:00Z"),
+  artifact("notes.md", "2026-11-16T10:00:00Z", { version: 3 }),
   artifact("chart.png", "2026-11-16T11:00:00Z", {
     source: "agent",
     conversation_id: "bb000000000040008000000000000001",
@@ -120,6 +121,32 @@ describe("ProjectFiles", () => {
     );
     await waitFor(() =>
       expect(screen.queryByTestId("confirmation-modal")).toBeNull(),
+    );
+  });
+
+  it("asks before a file replaces a newer version, and saves on that version", async () => {
+    const upload = vi
+      .spyOn(DocumentsService, "uploadArtifact")
+      .mockImplementation(async (_id, file) => artifact(file.name, "now"));
+    wrap(<ProjectFiles projectId={PROJECT_ID} titles={new Map()} />);
+    await row("notes.md");
+    const input = screen.getByTestId("project-file-input");
+
+    const fresh = new File(["new"], "fresh.md");
+    await userEvent.upload(input, fresh);
+    await waitFor(() =>
+      expect(upload).toHaveBeenCalledWith(PROJECT_ID, fresh, undefined),
+    );
+
+    const edited = new File(["edited"], "notes.md");
+    await userEvent.upload(input, edited);
+    expect(upload).toHaveBeenCalledTimes(1);
+    const modal = screen.getByTestId("confirmation-modal");
+    expect(modal).toHaveTextContent("DOCUMENTS$REPLACE_CONFIRM");
+
+    await userEvent.click(within(modal).getByTestId("confirm-button"));
+    await waitFor(() =>
+      expect(upload).toHaveBeenLastCalledWith(PROJECT_ID, edited, 3),
     );
   });
 

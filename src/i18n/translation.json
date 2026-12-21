@@ -52450,5 +52450,41 @@
     "uk": "Ви переглядаєте старішу версію. Коментарі додаються до поточної.",
     "ca": "Esteu veient una versió anterior. Els comentaris van a l'actual.",
     "id": "Anda melihat versi lama. Komentar ditambahkan pada versi saat ini."
+  },
+  "DOCUMENTS$REPLACE_CONFIRM": {
+    "en": "{{name}} is at version {{version}} now. Your file becomes version {{next}}. If you edited an earlier version, the changes made since are lost: open version {{version}} first to keep them.",
+    "ja": "{{name}} は現在バージョン {{version}} です。あなたのファイルはバージョン {{next}} になります。以前のバージョンを編集した場合、その後の変更は失われます。残すには先にバージョン {{version}} を開いてください。",
+    "zh-CN": "{{name}} 当前为第 {{version}} 版。你的文件将成为第 {{next}} 版。如果你编辑的是更早的版本,之后的更改将会丢失:请先打开第 {{version}} 版以保留它们。",
+    "zh-TW": "{{name}} 目前為第 {{version}} 版。你的檔案將成為第 {{next}} 版。如果你編輯的是較早的版本,之後的變更將會遺失:請先開啟第 {{version}} 版以保留它們。",
+    "ko-KR": "{{name}}은(는) 현재 버전 {{version}}입니다. 파일은 버전 {{next}}이(가) 됩니다. 이전 버전을 편집했다면 그 이후의 변경 사항은 사라집니다. 유지하려면 먼저 버전 {{version}}을(를) 여세요.",
+    "no": "{{name}} er nå på versjon {{version}}. Filen din blir versjon {{next}}. Hvis du redigerte en tidligere versjon, går endringene som er gjort siden tapt: åpne versjon {{version}} først for å beholde dem.",
+    "it": "{{name}} è ora alla versione {{version}}. Il tuo file diventa la versione {{next}}. Se hai modificato una versione precedente, le modifiche fatte da allora vanno perse: apri prima la versione {{version}} per conservarle.",
+    "pt": "{{name}} está agora na versão {{version}}. Seu arquivo se torna a versão {{next}}. Se você editou uma versão anterior, as alterações feitas desde então serão perdidas: abra a versão {{version}} primeiro para mantê-las.",
+    "es": "{{name}} está ahora en la versión {{version}}. Tu archivo pasa a ser la versión {{next}}. Si editaste una versión anterior, se pierden los cambios hechos desde entonces: abre primero la versión {{version}} para conservarlos.",
+    "ar": "{{name}} الآن في الإصدار {{version}}. سيصبح ملفك الإصدار {{next}}. إذا عدّلت إصدارًا أقدم، فستضيع التغييرات التي أُجريت منذ ذلك الحين: افتح الإصدار {{version}} أولًا للاحتفاظ بها.",
+    "fr": "{{name}} est maintenant en version {{version}}. Votre fichier devient la version {{next}}. Si vous avez modifié une version antérieure, les changements faits depuis sont perdus : ouvrez d'abord la version {{version}} pour les garder.",
+    "tr": "{{name}} şu anda {{version}}. sürümde. Dosyanız {{next}}. sürüm olur. Daha eski bir sürümü düzenlediyseniz, o zamandan beri yapılan değişiklikler kaybolur: korumak için önce {{version}}. sürümü açın.",
+    "de": "{{name}} ist jetzt bei Version {{version}}. Deine Datei wird Version {{next}}. Wenn du eine frühere Version bearbeitet hast, gehen die Änderungen seitdem verloren: Öffne zuerst Version {{version}}, um sie zu behalten.",
+    "uk": "{{name}} зараз має версію {{version}}. Ваш файл стане версією {{next}}. Якщо ви редагували попередню версію, зміни, зроблені відтоді, буде втрачено: спершу відкрийте версію {{version}}, щоб їх зберегти.",
+    "ca": "{{name}} és ara a la versió {{version}}. El teu fitxer passa a ser la versió {{next}}. Si has editat una versió anterior, es perden els canvis fets des de llavors: obre primer la versió {{version}} per conservar-los.",
+    "id": "{{name}} sekarang berada di versi {{version}}. File Anda menjadi versi {{next}}. Jika Anda mengedit versi sebelumnya, perubahan sejak itu akan hilang: buka versi {{version}} terlebih dahulu untuk menyimpannya."
+  },
+  "DOCUMENTS$REPLACE": {
+    "en": "Replace",
+    "ja": "置き換える",
+    "zh-CN": "替换",
+    "zh-TW": "取代",
+    "ko-KR": "바꾸기",
+    "no": "Erstatt",
+    "it": "Sostituisci",
+    "pt": "Substituir",
+    "es": "Reemplazar",
+    "ar": "استبدال",
+    "fr": "Remplacer",
+    "tr": "Değiştir",
+    "de": "Ersetzen",
+    "uk": "Замінити",
+    "ca": "Substitueix",
+    "id": "Ganti"
   }
 }

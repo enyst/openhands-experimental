@@ -57,10 +57,54 @@ function rangeAt(
   return { from, to: last + 1 };
 }
 
+function sharedEnd(a: string, b: string): number {
+  let n = 0;
+  while (
+    n < a.length &&
+    n < b.length &&
+    a[a.length - 1 - n] === b[b.length - 1 - n]
+  ) {
+    n += 1;
+  }
+  return n;
+}
+
+function sharedStart(a: string, b: string): number {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n += 1;
+  return n;
+}
+
+/** Every place the quote is, exactly, else ignoring whitespace differences. */
+function candidates(
+  text: string,
+  quote: string,
+): { start: number; length: number }[] {
+  const found: { start: number; length: number }[] = [];
+  for (
+    let at = text.indexOf(quote);
+    at >= 0;
+    at = text.indexOf(quote, at + 1)
+  ) {
+    found.push({ start: at, length: quote.length });
+  }
+  if (found.length) return found;
+  const words = quote.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return found;
+  const pattern = new RegExp(words.map(escapeRegExp).join("\\s+"), "g");
+  for (const match of text.matchAll(pattern)) {
+    found.push({ start: match.index, length: match[0].length });
+  }
+  return found;
+}
+
 /**
- * Where an anchor's quote is in a document: with its context first, then the
- * quote alone, then ignoring differences in whitespace. `null` means the
- * quoted text is gone, and the thread is outdated.
+ * Where an anchor's quote is in a document. With its whole context it is
+ * that place; otherwise each place the quote is (ignoring whitespace changes
+ * if it is not there exactly) is scored by how much of the context around it
+ * survived, and the best one wins. `null` means the quote is gone, or is in
+ * several places that the context cannot tell apart: the thread is then
+ * outdated rather than shown on the wrong passage.
  */
 export function findAnchor(
   index: TextIndex,
@@ -77,12 +121,23 @@ export function findAnchor(
       anchor.quote.length,
     );
   }
-  const alone = text.indexOf(anchor.quote);
-  if (alone >= 0) return rangeAt(index, alone, anchor.quote.length);
-  const words = anchor.quote.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return null;
-  const match = new RegExp(words.map(escapeRegExp).join("\\s+")).exec(text);
-  return match ? rangeAt(index, match.index, match[0].length) : null;
+  const found = candidates(text, anchor.quote);
+  if (found.length === 1) {
+    return rangeAt(index, found[0].start, found[0].length);
+  }
+  const scored = found
+    .map((c) => ({
+      ...c,
+      score:
+        sharedEnd(text.slice(0, c.start), anchor.prefix) +
+        sharedStart(text.slice(c.start + c.length), anchor.suffix),
+    }))
+    .sort((a, b) => b.score - a.score);
+  const [best, next] = scored;
+  if (!best || best.score === 0 || next?.score === best.score) {
+    return null;
+  }
+  return rangeAt(index, best.start, best.length);
 }
 
 /**

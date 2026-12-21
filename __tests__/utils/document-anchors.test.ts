@@ -62,6 +62,31 @@ describe("comment anchors", () => {
     ).toBeNull();
   });
 
+  it("follow the surviving context when the whole context changed", () => {
+    const v1 = docOf("Plan\n\nCheck the sunrise twice.\n");
+    const v1Index = textIndex(v1);
+    const start = v1Index.positions[v1Index.text.indexOf("sunrise")];
+    const anchor = anchorForSelection(v1, start, start + "sunrise".length);
+    editor?.destroy();
+    const v2 = docOf(
+      "Plan\n\nIgnore the sunrise here.\n\nCheck the sunrise twice!\n",
+    );
+
+    const range = anchor && findAnchor(textIndex(v2), anchor);
+
+    expect(range && v2.textBetween(range.from - 10, range.to)).toBe(
+      "Check the sunrise",
+    );
+  });
+
+  it("find nothing when the context cannot tell repeated quotes apart", () => {
+    const index = textIndex(docOf("A sunrise.\n\nA sunrise.\n"));
+
+    expect(
+      findAnchor(index, { quote: "sunrise", prefix: "x ", suffix: " y" }),
+    ).toBeNull();
+  });
+
   it("are made from a selection inside one block only", () => {
     const doc = docOf("First block.\n\nSecond block.\n");
     // "block" in the first paragraph, which starts at position 1.
