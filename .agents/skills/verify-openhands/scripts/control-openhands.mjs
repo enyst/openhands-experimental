@@ -35,7 +35,6 @@ import {
   portsAfterRestart,
   runPorts,
 } from "./lib/launcher-env.mjs";
-import { serverCommandEnv } from "./lib/server-command.mjs";
 import { baselineLines, parseBaseline, withBaseline } from "./lib/baseline.mjs";
 import {
   affectedFamilies,
@@ -121,11 +120,9 @@ function parseArgs(argv) {
         const next = argv[i + 1];
         if (next === undefined || next.startsWith("--")) flags[key] = true;
         else {
-          // --artifact and --server-env may repeat; every other flag keeps
-          // its last value.
+          // --artifact may repeat; every other flag keeps its last value.
           flags[key] =
-            (key === "artifact" || key === "server-env") &&
-            flags[key] !== undefined
+            key === "artifact" && flags[key] !== undefined
               ? [].concat(flags[key], next)
               : next;
           i += 1;
@@ -840,16 +837,6 @@ async function cmdLaunch({ flags }) {
   });
   if (flags["sdk-path"])
     env.OH_AGENT_SERVER_LOCAL_PATH = resolve(flags["sdk-path"]);
-  // Another implementation of the agent-server API, run in place of uvx
-  // (scripts/dev-safe.mjs OH_AGENT_SERVER_COMMAND).
-  try {
-    Object.assign(env, serverCommandEnv(flags));
-  } catch (error) {
-    usage(
-      error.message,
-      `control-openhands launch --new --server-command '["mix","actor_box.serve"]' --server-dir ../actor-box`,
-    );
-  }
   if (flags["sdk-ref"]) env.OH_AGENT_SERVER_GIT_REF = flags["sdk-ref"];
   if (flags["automation-path"])
     env.OH_AUTOMATION_LOCAL_PATH = resolve(flags["automation-path"]);
@@ -878,7 +865,7 @@ async function cmdLaunch({ flags }) {
   const warnings = [];
   if (ignoredEnv.length)
     warnings.push(
-      `Ignored ${ignoredEnv.join(", ")} from your shell: runs are isolated. Use --sdk-version/--sdk-ref/--sdk-path, --server-command, --automation-version/--automation-ref/--automation-path or --vscode.`,
+      `Ignored ${ignoredEnv.join(", ")} from your shell: runs are isolated. Use --sdk-version/--sdk-ref/--sdk-path, --automation-version/--automation-ref/--automation-path or --vscode.`,
     );
 
   // 4. Ports. The editor port is reserved only when this checkout's launcher
@@ -5254,7 +5241,6 @@ Examples:
                          [--no-browser] [--timeout SEC] [--sdk-path DIR | --sdk-ref REF | --sdk-version V]
                          [--automation-path DIR | --automation-ref REF | --automation-version V] [--run-id ID] [--vscode]
                          [--lock-to-cloud URL]
-                         [--server-command JSON [--server-dir DIR] [--server-env NAME=VALUE ...]]
 
 Builds the checkout when build/verify-revision.txt does not match HEAD, then
 starts bin/agent-canvas.mjs with a private HOME, state dir and encryption key
@@ -5286,13 +5272,6 @@ Idempotent: an alive current run is reused unless --new is given.
   export OH_VERIFY_RUN=$(control-openhands launch --new --print-run)
 Every other command uses --run, else $OH_VERIFY_RUN, else the only live run;
 with several live runs it refuses to guess (several agents on one machine).
---server-command runs another implementation of the agent-server API instead
-of the Python one: a JSON array (program and arguments) the launcher starts
-with --host and --port appended, in --server-dir when given
-(OH_AGENT_SERVER_COMMAND, OH_AGENT_SERVER_COMMAND_DIR). --server-env NAME=VALUE
-(repeatable) adds a variable that server needs, such as its toolchain's
-settings; HOME is the run's private one, so a tool that keeps state there
-needs its own path. These are saved with the run and kept on restart.
 Backend versions, VS Code and the bridge come only from the flags:
 OH_AGENT_SERVER_*, OH_AUTOMATION_*, OH_CANVAS_ENABLE_VSCODE and MARS_WEB in your
 shell are not forwarded (launch warns). TZ is forwarded: TZ=America/Sao_Paulo
@@ -5310,8 +5289,6 @@ Examples:
   control-openhands launch
   control-openhands launch --sdk-path ../software-agent-sdk --build always
   control-openhands launch --new --lock-to-cloud https://app.all-hands.dev
-  control-openhands launch --new --server-command '["mix","actor_box.serve"]' \\
-    --server-dir ../actor-box --server-env MIX_HOME=$HOME/.mix --server-env ELIXIR_ERL_OPTIONS=+fnu
 `,
   doctor: `control-openhands doctor [--skip-ui]
 
