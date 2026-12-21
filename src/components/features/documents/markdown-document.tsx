@@ -110,8 +110,13 @@ export function MarkdownDocument({
     extensions: [
       StarterKit.configure({ link: { openOnClick: true } }),
       TableKit,
-      TaskList,
-      TaskItem.configure({ nested: true }),
+      // Prose styles a list item's paragraphs as blocks, which would put a
+      // task's checkbox on its own line.
+      TaskList.configure({ HTMLAttributes: { class: "list-none ps-0" } }),
+      TaskItem.configure({
+        nested: true,
+        HTMLAttributes: { class: "flex items-baseline gap-2 [&_p]:my-0" },
+      }),
       Image,
       Markdown,
       CommentHighlights,
