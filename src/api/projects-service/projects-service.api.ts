@@ -15,7 +15,7 @@ import {
   type CreateProjectRequest,
   type NewProjectCoordinator,
   type Project as ClientProject,
-  type ProjectArtifact,
+  type ProjectArtifact as ClientProjectArtifact,
   type ProjectAttention,
   type ProjectConversation,
   type ProjectConversationsResponse,
@@ -98,8 +98,21 @@ export interface ProjectUsage {
 
 export const supportsProjectEndings = (project: Project) =>
   "archived_at" in project;
+/**
+ * An artifact record with what the server adds for versions and channels.
+ * TODO: from the client's type after an SDK release with them.
+ */
+export type ProjectArtifact = ClientProjectArtifact & {
+  /** Counts saves that changed the bytes, from 1. */
+  version?: number;
+  /** `member:<id>` or `conversation:<id>`: who saved this version. */
+  by?: string | null;
+  by_name?: string | null;
+  /** The channel it is filed in, if any. */
+  channel?: string | null;
+};
+
 export type {
-  ProjectArtifact,
   ProjectAttention,
   ProjectConversation,
   ProjectMemoryFile,
