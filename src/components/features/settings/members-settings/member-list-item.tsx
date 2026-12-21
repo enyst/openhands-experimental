@@ -56,11 +56,10 @@ function MemberStatus({ member }: { member: Member }) {
   }
   return (
     <span data-testid="member-status" className="text-muted">
-      {member.last_seen
-        ? t(I18nKey.MEMBERS$LAST_SEEN, {
-            when: formatRelativeTime(member.last_seen, i18n.language, t),
-          })
-        : t(I18nKey.MEMBERS$NEVER_SIGNED_IN)}
+      {member.last_seen &&
+        t(I18nKey.MEMBERS$LAST_SEEN, {
+          when: formatRelativeTime(member.last_seen, i18n.language, t),
+        })}
     </span>
   );
 }

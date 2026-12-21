@@ -106,7 +106,7 @@ describe("Members settings", () => {
     ).toHaveTextContent("MEMBERS$SIGNED_IN");
     expect(
       within(rowFor("Grace")).getByTestId("member-status"),
-    ).toHaveTextContent("MEMBERS$NEVER_SIGNED_IN");
+    ).toBeEmptyDOMElement();
     expect(within(rowFor("Ada")).getByText("ada")).toHaveAttribute(
       "href",
       "https://github.com/ada",

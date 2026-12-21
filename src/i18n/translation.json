@@ -50255,24 +50255,6 @@
     "ca": "Vist per última vegada {{when}}",
     "id": "Terakhir terlihat {{when}}"
   },
-  "MEMBERS$NEVER_SIGNED_IN": {
-    "en": "Never signed in",
-    "ja": "未サインイン",
-    "zh-CN": "从未登录",
-    "zh-TW": "從未登入",
-    "ko-KR": "로그인한 적 없음",
-    "no": "Aldri logget inn",
-    "it": "Mai connesso",
-    "pt": "Nunca entrou",
-    "es": "Nunca ha iniciado sesión",
-    "ar": "لم يسجّل الدخول قط",
-    "fr": "Jamais connecté",
-    "tr": "Hiç oturum açmadı",
-    "de": "Nie angemeldet",
-    "uk": "Ще не входив",
-    "ca": "Mai ha iniciat la sessió",
-    "id": "Belum pernah masuk"
-  },
   "MEMBERS$DISABLED": {
     "en": "Disabled",
     "ja": "無効",
