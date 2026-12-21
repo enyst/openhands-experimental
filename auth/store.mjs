@@ -224,6 +224,22 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       );
   }
 
+  /** For an agent, the names of people with an open invite are taken too. */
+  function agentNameTaken(name, agentId = null) {
+    return (
+      nameTaken(name, agentId) ||
+      q(
+        `SELECT display FROM invites WHERE display IS NOT NULL
+         AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
+      )
+        .all(now())
+        .map((row) => JSON.parse(row.display))
+        .some(({ login, name: invited }) =>
+          [login, invited].some((taken) => readsAs(taken) === readsAs(name)),
+        )
+    );
+  }
+
   /** A person's profile name, or their login when someone has that name. */
   const personName = ({ name, login }, memberId) =>
     (name && !nameTaken(name, memberId) ? name : login) || null;
@@ -415,11 +431,11 @@ export function openMemberStore({ dir, file, now = Date.now }) {
           isAgentId(id) &&
           row.status === "disabled" &&
           nextStatus === "active" &&
-          nameTaken(row.display_name, id)
+          agentNameTaken(row.display_name, id)
         ) {
           throw new StoreError(
             "conflict",
-            `Another member is called ${row.display_name} now.`,
+            `The name ${row.display_name} is taken by someone else now.`,
           );
         }
         const losesWrite =
@@ -726,12 +742,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
         );
       }
       return transaction(() => {
-        const invited = this.listInvites().some(({ display }) =>
-          [display?.login, display?.name].some(
-            (taken) => readsAs(taken) === readsAs(label),
-          ),
-        );
-        if (invited || nameTaken(label)) {
+        if (agentNameTaken(label)) {
           throw new StoreError(
             "conflict",
             `The name ${label} is taken. Pick another, so people can tell who is who.`,

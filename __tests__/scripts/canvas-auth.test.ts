@@ -829,6 +829,12 @@ describe("agent keys", () => {
       return [response.status, (await response.json()).error?.code];
     };
 
+    const makeSpare = async () => {
+      const spare = await makeKey(engel, "read", "Spare");
+      await disableAgent(engel, spare);
+      return spare;
+    };
+
     for (const taken of [
       "Engel",
       "ENYST",
@@ -843,11 +849,23 @@ describe("agent keys", () => {
     // the name; the old one cannot come back beside it.
     await disableAgent(engel, grumpy);
     expect(await named("Grumpy")).toEqual([201, undefined]);
-    const back = await engel.patch(
-      `/auth/members/${encodeURIComponent(grumpy.member.id)}`,
-      { status: "active" },
-    );
-    expect(back.status).toBe(409);
+    const enable = (agent: { member: { id: string } }) =>
+      engel.patch(`/auth/members/${encodeURIComponent(agent.member.id)}`, {
+        status: "active",
+      });
+    expect((await enable(grumpy)).status).toBe(409);
+
+    // Nor can it come back under the name of someone invited meanwhile.
+    const juniper = await makeKey(engel, "read", "juniper-lane");
+    await disableAgent(engel, juniper);
+    await invite(engel, {
+      role: "read",
+      for_provider: "github",
+      for_subject: String(MALLORY.id),
+      display: { login: "juniper-lane", name: null },
+    });
+    expect((await enable(juniper)).status).toBe(409);
+    expect((await enable(await makeSpare())).status).toBe(200);
   });
 
   it("never counts an agent as the last writer, so the last person can't be replaced by a key", async () => {
