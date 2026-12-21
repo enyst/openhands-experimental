@@ -4,7 +4,6 @@ import { createUserMessageEvent, renderWithProviders } from "test-utils";
 import { membersService } from "#/api/members-service/members-service.api";
 import type { MemberSession } from "#/api/members-service/members-service.types";
 import { Messages } from "#/components/conversation-events/chat/messages";
-import { useEventStore } from "#/stores/use-event-store";
 import type { MessageEvent } from "#/types/agent-server/core";
 
 const prompt = (
@@ -24,8 +23,6 @@ const show = async (events: MessageEvent[], me: string | null) => {
       signInAvailable: me !== null,
       member: me === null ? null : { id: me },
     } as MemberSession);
-  useEventStore.getState().clearEvents();
-  useEventStore.getState().addEvents(events);
   renderWithProviders(<Messages messages={events} allEvents={events} />);
   await waitFor(() =>
     expect(screen.getAllByTestId("user-message")).toHaveLength(events.length),
@@ -42,12 +39,12 @@ const names = () =>
 describe("Prompt author names", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("names every sender, an agent too, once several have prompted", async () => {
+  it("names other members and agents, not the viewer", async () => {
     await show(
       [prompt("a", engel), prompt("b", vasco), prompt("c", agent)],
       "1",
     );
-    await waitFor(() => expect(names()).toEqual(["Engel", "Vasco", "Grumpy"]));
+    await waitFor(() => expect(names()).toEqual(["Vasco", "Grumpy"]));
   });
 
   it("names the only sender to someone else reading along", async () => {
