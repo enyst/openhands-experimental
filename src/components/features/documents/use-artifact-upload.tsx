@@ -53,15 +53,21 @@ export function useArtifactUpload(
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) }),
-    onError: (error, { file }) => {
+    onError: (error, { file, base }) => {
       setReplacing(null);
-      // Someone saved while the writer was deciding: say so in words, not
-      // with the server's message, which is written for agents.
-      if (error instanceof HttpError && error.status === 409) {
+      // Someone saved while the writer was deciding on a replace: say so in
+      // words, not with the server's message, which is written for agents.
+      // Other conflicts (such as a name differing only in case) keep the
+      // server's message.
+      const current =
+        error instanceof HttpError && error.status === 409
+          ? currentVersionOf(error)
+          : undefined;
+      if (base !== undefined && current !== undefined) {
         displayErrorToast(
           t(I18nKey.DOCUMENTS$REPLACE_STALE, {
             name: file.name,
-            version: currentVersionOf(error) ?? "?",
+            version: current,
           }),
         );
         return;

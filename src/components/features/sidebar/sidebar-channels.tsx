@@ -12,6 +12,13 @@ import { projectsQueryRoot } from "#/hooks/query/use-projects";
 import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { useNavigation } from "#/context/navigation-context";
 import { channelPath } from "#/utils/project-paths";
+
+/**
+ * Channel names match without regard to case, as on the server (Python's
+ * casefold); upper then lower case also folds letters such as "ß".
+ */
+const foldName = (value: string) =>
+  decodeURIComponent(value).toUpperCase().toLowerCase();
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import { hoverRevealActionClassName } from "#/utils/hover-reveal-classes";
 import { cn } from "#/utils/utils";
@@ -92,7 +99,7 @@ export function SidebarChannelsSection() {
     // Deleting the channel on screen leaves its page with nothing to show.
     onSuccess: (_, name) => {
       const path = getCurrentPath?.() ?? currentPath;
-      if (decodeURIComponent(path) === decodeURIComponent(channelPath(name))) {
+      if (foldName(path) === foldName(channelPath(name))) {
         navigate("/");
       }
     },

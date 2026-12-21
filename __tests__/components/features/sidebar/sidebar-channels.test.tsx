@@ -118,4 +118,41 @@ describe("Channels in the sidebar", () => {
     await waitFor(() => expect(remove).toHaveBeenCalledWith("People team"));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/"));
   });
+
+  it("matches the open channel without regard to case", async () => {
+    vi.spyOn(DocumentsService, "listChannels").mockResolvedValue([
+      { name: "People team", artifact_count: 1 },
+    ]);
+    vi.spyOn(DocumentsService, "deleteChannel").mockResolvedValue(undefined);
+    renderChannels("/channels/people%20TEAM");
+
+    await userEvent.click(await screen.findByTestId("sidebar-channel-delete"));
+    await userEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByTestId(
+        "confirm-button",
+      ),
+    );
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/"));
+  });
+
+  it("stays on another channel's page", async () => {
+    vi.spyOn(DocumentsService, "listChannels").mockResolvedValue([
+      { name: "People team", artifact_count: 1 },
+    ]);
+    const remove = vi
+      .spyOn(DocumentsService, "deleteChannel")
+      .mockResolvedValue(undefined);
+    renderChannels("/channels/Launch");
+
+    await userEvent.click(await screen.findByTestId("sidebar-channel-delete"));
+    await userEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByTestId(
+        "confirm-button",
+      ),
+    );
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("People team"));
+    expect(navigate).not.toHaveBeenCalledWith("/");
+  });
 });

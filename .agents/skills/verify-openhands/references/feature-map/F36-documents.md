@@ -71,14 +71,16 @@ a real LLM; the other recipes need none.
   the reply and `Resolved by verify harness`.
 
 - **Agent loop (`F36.agent-loop`).** With a comment open that asks for a change
-  and names a channel, `control-openhands conversation send <coordinator id>
+  and names a channel, keep the document open in one tab and, from another
+  shell, `control-openhands conversation send <coordinator id>
   --prompt 'Read plan.md, address its open comments yourself (do not start a
   worker): save the edited file with write_artifact on the version you read
   and in the channel the comment asks for, then reply to and resolve each
   comment.' --wait`. Without a reload, within 15 s the version select gains
-  version N+1, `testid=project-file-saved-by` reads `Saved by Coordinator`,
+  version N+1, `testid=project-file-saved-by` reads `Saved by <the coordinator
+  conversation's title>` (`Coordinator` for a new project),
   the channel select names the channel, and **Show resolved** shows the reply
-  and `Resolved by Coordinator`. Reopening that thread marks it outdated when
+  and `Resolved by` that same title. Reopening that thread marks it outdated when
   its quote is gone from the new text.
 
 - **Replace asks first (`F36.replace`).** On the project page upload `plan.md`
@@ -91,10 +93,12 @@ a real LLM; the other recipes need none.
   current base: write a multipart body with a `base_version` field set to N
   and a `file` part, then `control-openhands api POST
   /api/projects/<id>/artifacts --write --data-file <body> --content-type
-  'multipart/form-data; boundary=<boundary>'` (`200`, version N+1; keep CRLF
+  'multipart/form-data; boundary=<boundary>'` (`201`, version N+1; keep CRLF
   line ends). Now `browser click 'testid=confirm-button'`: a toast reads
   `changed while you were deciding: it is at version N+1 now`, and the row
   and the document still show version N+1 with the other writer's text.
+  A conflict that is not a replace (a new upload `PLAN.md` beside `plan.md`)
+  opens no dialog and keeps the server's message.
 
 - **Channels (`F36.channels`).** `browser click 'testid=sidebar-new-channel'`,
   fill `testid=sidebar-new-channel-input` with `People team`, `browser press
@@ -106,7 +110,8 @@ a real LLM; the other recipes need none.
   `plan.md` with its project. Open the channel page, `browser hover
   'testid=sidebar-channel'` (the delete button shows only on hover), then
   `testid=sidebar-channel-delete` and `testid=confirm-button`: the channel is
-  gone, the URL is `/`, and the document's channel select reads `None`.
+  gone, the URL is `/` (also when the open URL differs in case, such as
+  `/channels/people%20team`; deleting another channel keeps the page), and the document's channel select reads `None`.
 
 - **Inline code (`F36.inline-code`).** Put `` `npm test` `` in the file; on the
   document `browser eval` of `getComputedStyle(document.querySelector('[data-testid=markdown-document] code'), '::before').content`

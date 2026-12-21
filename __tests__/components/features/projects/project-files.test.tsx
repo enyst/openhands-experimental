@@ -177,6 +177,26 @@ describe("ProjectFiles", () => {
     );
   });
 
+  it("keeps the server's message for a conflict that is not a replace", async () => {
+    const stale = vi.spyOn(toastHandlers, "displayErrorToast");
+    const api = vi.spyOn(toastHandlers, "displayApiErrorToast");
+    vi.spyOn(DocumentsService, "uploadArtifact").mockRejectedValue(
+      new HttpError(409, "Conflict", {
+        detail: "An artifact named NOTES.md differs only in case",
+      }),
+    );
+    wrap(<ProjectFiles projectId={PROJECT_ID} titles={new Map()} />);
+    await row("notes.md");
+
+    await userEvent.upload(
+      screen.getByTestId("project-file-input"),
+      new File(["other"], "NOTES.md"),
+    );
+
+    await waitFor(() => expect(api).toHaveBeenCalled());
+    expect(stale).not.toHaveBeenCalledWith("DOCUMENTS$REPLACE_STALE");
+  });
+
   it("previews an image in an img and a PDF in a frame", async () => {
     wrap(<ProjectFiles projectId={PROJECT_ID} titles={new Map()} />);
 
