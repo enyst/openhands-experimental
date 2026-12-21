@@ -1,23 +1,21 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Upload } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
-import ProjectsService, {
+import {
   isArchivedProject,
   projectIdKey,
   type ProjectArtifact,
 } from "#/api/projects-service/projects-service.api";
-import { useActiveBackend } from "#/contexts/active-backend-context";
 import {
-  projectsQueryRoot,
   useProjectArtifacts,
   useProject,
   useProjectConversations,
 } from "#/hooks/query/use-projects";
 import { useAttachProjectFile } from "#/hooks/mutation/use-attach-project-file";
+import { useArtifactUpload } from "#/components/features/documents/use-artifact-upload";
+import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { ProjectFilePreview } from "#/components/features/projects/project-files";
-import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import { formatTimeDelta } from "#/utils/format-time-delta";
 import { cn } from "#/utils/utils";
 import { ProjectPanelGroup } from "./project-panel-group";
@@ -91,26 +89,19 @@ function FileRow({
  */
 export function ProjectPanelFiles({ projectId }: { projectId: string }) {
   const { t } = useTranslation("openhands");
-  const queryClient = useQueryClient();
-  const { backend } = useActiveBackend();
   const { data: artifacts, isError } = useProjectArtifacts(projectId);
   const { data: board } = useProjectConversations(projectId);
   // An archived project's files stay to read: no uploads.
   const { data: project } = useProject(projectId);
-  const readOnly = !!project && isArchivedProject(project);
+  const isReadMember = useIsReadMember();
+  const readOnly = isReadMember || (!!project && isArchivedProject(project));
   const [open, setOpen] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const attach = useAttachProjectFile(projectId);
 
-  const upload = useMutation({
-    mutationFn: (file: File) => ProjectsService.uploadArtifact(projectId, file),
-    meta: { disableToast: true },
-    onSuccess: (artifact) => setOpen(artifact.name),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) }),
-    onError: (error) =>
-      displayApiErrorToast(error, t(I18nKey.PROJECTS$UPLOAD_FAILED)),
-  });
+  const upload = useArtifactUpload(projectId, artifacts, (artifact) =>
+    setOpen(artifact.name),
+  );
 
   const titles = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -180,7 +171,7 @@ export function ProjectPanelFiles({ projectId }: { projectId: string }) {
         data-testid="project-panel-file-input"
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) upload.mutate(file);
+          if (file) upload.start(file);
           // eslint-disable-next-line no-param-reassign
           event.target.value = "";
         }}
@@ -207,6 +198,7 @@ export function ProjectPanelFiles({ projectId }: { projectId: string }) {
       >
         {rows(fromUser, () => t(I18nKey.PROJECTS$FILE_FROM_YOU))}
       </ProjectPanelGroup>
+      {upload.confirmation}
     </div>
   );
 }
