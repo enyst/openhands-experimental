@@ -359,7 +359,7 @@ function startAgentServer(config) {
       String(config.agentServerPort),
     ],
     {
-      cwd: safeConfig.workspacesPath,
+      cwd: agentServerCmd.cwd ?? safeConfig.workspacesPath,
       env: agentServerEnv,
       color: c.blue,
     },

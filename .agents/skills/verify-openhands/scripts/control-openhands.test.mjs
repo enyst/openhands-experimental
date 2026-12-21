@@ -31,6 +31,7 @@ import {
   runPorts,
 } from "./lib/launcher-env.mjs";
 import { redactStorage, redactStorageValue } from "./lib/redact-storage.mjs";
+import { serverCommandEnv } from "./lib/server-command.mjs";
 import { baselineLines, parseBaseline, withBaseline } from "./lib/baseline.mjs";
 import {
   affectedFamilies,
@@ -3435,4 +3436,50 @@ test("every run names a non-loopback plain-HTTP origin on its ingress port", () 
     encoding: "utf8",
   });
   assert.match(onboard.stdout, /--stay/);
+});
+
+test("launch --server-command maps to the launcher's OH_AGENT_SERVER_COMMAND", () => {
+  assert.deepEqual(serverCommandEnv({}), {});
+  assert.deepEqual(
+    serverCommandEnv({
+      "server-command": '["mix","actor_box.serve"]',
+      "server-dir": "/srv/actor-box",
+      "server-env": ["MIX_HOME=/root/.mix", "ELIXIR_ERL_OPTIONS=+fnu"],
+    }),
+    {
+      OH_AGENT_SERVER_COMMAND: '["mix","actor_box.serve"]',
+      OH_AGENT_SERVER_COMMAND_DIR: "/srv/actor-box",
+      MIX_HOME: "/root/.mix",
+      ELIXIR_ERL_OPTIONS: "+fnu",
+    },
+  );
+  // One --server-env arrives as a string; a value may hold "=".
+  assert.deepEqual(
+    serverCommandEnv({ "server-command": '["srv"]', "server-env": "A=b=c" }),
+    { OH_AGENT_SERVER_COMMAND: '["srv"]', A: "b=c" },
+  );
+  assert.equal(
+    serverCommandEnv({ "server-command": '["srv"]', "server-dir": "rel" })
+      .OH_AGENT_SERVER_COMMAND_DIR,
+    resolve("rel"),
+  );
+  for (const command of ["mix serve", "[]", '[""]', '["a", 2]', true])
+    assert.throws(
+      () => serverCommandEnv({ "server-command": command }),
+      /JSON array of non-empty strings/,
+    );
+  assert.throws(
+    () => serverCommandEnv({ "server-dir": "/srv" }),
+    /go with --server-command/,
+  );
+  for (const pair of ["NOEQUALS", "=x", "1A=x"])
+    assert.throws(
+      () => serverCommandEnv({ "server-command": '["srv"]', "server-env": pair }),
+      /NAME=VALUE/,
+    );
+  for (const pair of ["HOME=/tmp", "OH_SECRET_KEY=x", "TMUX_TMPDIR=/tmp"])
+    assert.throws(
+      () => serverCommandEnv({ "server-command": '["srv"]', "server-env": pair }),
+      /cannot set/,
+    );
 });
