@@ -61,9 +61,8 @@ export const interruptConversation = async (conversationId: string) => {
   ).interruptConversation(conversationId);
 };
 
-// TODO: use ConversationClient.removeQueuedMessage / sendQueuedMessageNow
-// once an agent server release with queued messages
-// (OpenHands/software-agent-sdk#7596) is out.
+// Messages an earlier Canvas queued on the experimental Agent Server (its
+// server queue). This Canvas queues in the browser, so it only drains those.
 const queuedMessagePath = (conversationId: string, queuedMessageId: string) =>
   `/api/conversations/${encodeURIComponent(conversationId)}/queued_messages/${encodeURIComponent(queuedMessageId)}`;
 

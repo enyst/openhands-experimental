@@ -21,6 +21,11 @@ import { ModelMessages } from "./model-messages";
 import { useModelStore } from "#/stores/model-store";
 import { useGoalStore } from "#/stores/goal-store";
 import { useMessageDeliveryStore } from "#/stores/message-delivery-store";
+import { addQueuedDraft, type QueuedDraft } from "#/utils/queued-drafts";
+import {
+  useSendQueuedMessages,
+  type QueuedDeliveryResult,
+} from "#/hooks/chat/use-send-queued-messages";
 import { InteractiveChatBox } from "./interactive-chat-box";
 import { AgentState } from "#/types/agent-state";
 import { useFilteredEvents } from "#/hooks/use-filtered-events";
@@ -156,6 +161,9 @@ export function ChatInterface({
   );
   const markPendingMessageError = useOptimisticUserMessageStore(
     (state) => state.markPendingMessageError,
+  );
+  const removePendingMessage = useOptimisticUserMessageStore(
+    (state) => state.removePendingMessage,
   );
   const pendingMessages = useOptimisticUserMessageStore(
     (state) => state.pendingMessages,
@@ -550,7 +558,7 @@ export function ChatInterface({
     originalFiles: File[],
   ) => {
     // Read before the first await: the composer clears it right after submit.
-    const delivery = useMessageDeliveryStore.getState().next ?? undefined;
+    const { queueNext } = useMessageDeliveryStore.getState();
     // Handle /new command for V1 conversations
     if (content.trim() === "/new") {
       if (!conversationId) {
@@ -603,8 +611,6 @@ export function ChatInterface({
     const promises = images.map((image) => convertImageToBase64(image));
     const imageUrls = await Promise.all(promises);
 
-    const timestamp = new Date().toISOString();
-
     const { skipped_files: skippedFiles, uploaded_files: uploadedFiles } =
       files.length > 0
         ? await uploadFiles({ conversationId: conversationId!, files })
@@ -623,59 +629,115 @@ export function ChatInterface({
     const prompt =
       uploadedFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
 
+    if (queueNext && isAgentRunning && conversationId) {
+      // Held in this browser until the agent finishes its turn; the queue
+      // above the composer shows it, and useSendQueuedMessages sends it.
+      const queued = addQueuedDraft(conversationId, {
+        text: content,
+        prompt,
+        imageUrls,
+        fileUrls: uploadedFiles,
+      });
+      if (!queued) {
+        // Not stored: give the message back to the composer.
+        const composer = useConversationStore.getState();
+        composer.addImages(originalImages);
+        composer.addFiles(originalFiles);
+        composer.setMessageToSend(content, "conversation");
+        displayErrorToast(t(I18nKey.CHAT_INTERFACE$QUEUE_SAVE_FAILED));
+        return;
+      }
+      // Uploads may have taken a while: clear the composer and its saved
+      // draft only if they still hold what was submitted, not a newer draft.
+      if (getConversationDraftRevision(conversationId) === draftRevision) {
+        setConversationState(
+          conversationId,
+          { draftMessage: null },
+          draftRevision ?? undefined,
+        );
+        setMessageToSend("");
+      }
+      return;
+    }
+
+    await deliverMessage({
+      text: content,
+      prompt,
+      imageUrls,
+      fileUrls: uploadedFiles,
+      draftRevision,
+    });
+  };
+
+  /**
+   * Send a prepared message: a "sending" bubble at once, then the request.
+   * Used for messages sent now and for queued ones whose turn has come. A
+   * queued one leaves the composer alone (the user may be typing) and, when
+   * the request fails, drops its bubble: the queue keeps it and shows why.
+   */
+  const deliverMessage = async ({
+    text,
+    prompt,
+    imageUrls,
+    fileUrls,
+    draftRevision,
+    fromQueue = false,
+  }: {
+    text: string;
+    prompt: string;
+    imageUrls: string[];
+    fileUrls: string[];
+    draftRevision?: string | null;
+    fromQueue?: boolean;
+  }): Promise<QueuedDeliveryResult> => {
+    const timestamp = new Date().toISOString();
     // Enqueue the message into the local pending queue with status "sending"
     // so the user immediately sees it in the chat with a faded treatment. The
     // entry is removed when the WebSocket echoes back the corresponding
     // `UserMessageEvent`. If the API call to send the message fails, the entry
     // is flipped to "error" with a retry link.
-    // A queued message waits in the queue above the composer until the turn
-    // ends, so it gets no "sending" bubble (that one times out after a while).
-    const queueing = delivery === "queue" && isAgentRunning;
-    const pendingId = queueing
-      ? null
-      : enqueuePendingMessage({
-          conversationId: conversationId!,
-          // `text` is what the user sees in the bubble; `content` is what we
-          // actually hand to the server (the prompt may include an appended
-          // "Files uploaded: …" block) and is what the echo will be matched
-          // against. They're different when there are file attachments.
-          text: content,
-          content: prompt,
-          draftRevision,
-          imageUrls,
-          fileUrls: uploadedFiles,
-          timestamp,
-        });
-    // Its echo comes only when its turn starts, so clear its saved draft now.
-    if (queueing) setConversationState(conversationId!, { draftMessage: null });
+    const pendingId = enqueuePendingMessage({
+      conversationId: conversationId!,
+      // `text` is what the user sees in the bubble; `content` is what we
+      // actually hand to the server (the prompt may include an appended
+      // "Files uploaded: …" block) and is what the echo will be matched
+      // against. They're different when there are file attachments.
+      text,
+      content: prompt,
+      draftRevision,
+      imageUrls,
+      fileUrls,
+      timestamp,
+    });
     // Submitting a new prompt should always pull the chat back to the
     // latest message even if the user had scrolled up. This also re-arms
     // autoScroll so the streamed agent reply auto-follows.
     scrollDomToBottom();
-    setMessageToSend("");
+    if (!fromQueue) setMessageToSend("");
 
     try {
-      await send(
-        createChatMessage(
-          prompt,
-          imageUrls,
-          uploadedFiles,
-          timestamp,
-          delivery,
-        ),
+      const result = await send(
+        createChatMessage(prompt, imageUrls, fileUrls, timestamp),
       );
       const errors = useErrorMessageStore.getState();
       if (errors.errorCode === STARTUP_UPLOAD_ERROR_CODE)
         errors.removeErrorMessage();
+      return { ok: true, held: result.queued };
     } catch (sendError) {
       const sendErrorMessage =
         sendError instanceof Error
           ? sendError.message
           : t(I18nKey.CHAT_INTERFACE$FAILED_TO_SEND_MESSAGE);
-      if (pendingId) markPendingMessageError(pendingId, sendErrorMessage);
-      else displayErrorToast(sendErrorMessage);
+      if (fromQueue) removePendingMessage(pendingId);
+      else markPendingMessageError(pendingId, sendErrorMessage);
+      return { ok: false, error: sendErrorMessage };
     }
   };
+
+  const deliverQueuedDraft = (draft: QueuedDraft) =>
+    deliverMessage({ ...draft, fromQueue: true });
+
+  useSendQueuedMessages(conversationId, deliverQueuedDraft);
 
   // Auto-scroll to bottom when new messages arrive — but only if the user is
   // already pinned to the bottom. Scrolling up to load older events also
@@ -951,6 +1013,7 @@ export function ChatInterface({
               <QueuedMessages
                 conversationId={conversationId}
                 inputRef={composerInputRef}
+                onSendNow={deliverQueuedDraft}
               />
             )}
             {recoveryAgentState === AgentState.RUNNING &&

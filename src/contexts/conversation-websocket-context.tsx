@@ -972,8 +972,9 @@ export function ConversationWebSocketProvider({
             if (isGoalConversationStateUpdateEvent(event) && conversationId) {
               useGoalStore.getState().setStatus(conversationId, event.value);
             }
-            // The connect snapshot and live updates carry the queue; a
-            // replayed update is an older copy of it, so it is skipped.
+            // Messages an earlier Canvas queued on the server (its server
+            // queue): shown until they drain. A replayed update is an older
+            // copy of the queue, so it is skipped.
             if (conversationId && !isReplay) {
               const queue = queueFromStateUpdate(event);
               if (queue) {
@@ -1700,7 +1701,6 @@ export function ConversationWebSocketProvider({
             {
               role: "user",
               content: message.content,
-              ...(message.delivery ? { delivery: message.delivery } : {}),
             },
             { run: true },
           );
