@@ -18,8 +18,10 @@ Source: `src/routes/project-file.tsx`, `src/routes/channel.tsx`, `src/components
 - `F36.versions`: uploading the same name again makes version N+1 (unchanged bytes make none); the version select lists every version newest first, picking an older one renders it, and threads whose quote is not in the shown text are marked outdated.
 - `F36.comment`: selecting text inside one paragraph or cell opens the composer with the quote; posting adds a thread, the quote is highlighted, and clicking the highlight focuses the thread. Replies join the thread; **Resolve** hides it (shown again under **Show resolved (N)** with `Resolved by <name>`) and **Reopen** brings it back.
 - `F36.agent-loop`: asked to address the comments, a project conversation's `read_artifact` shows `<open_comments count=N>`; it saves a new version with `base_version`, replies and resolves; the open page picks the change up on focus or within 15 s, without a reload.
-- `F36.stale`: a save whose base is not the current version is refused with `409` and the file is unchanged; the agent's tool reports it in plain words.
-- `F36.channels`: the sidebar's **Channels** section (below Projects, and inside a project) lists channels with their artifact counts; **+** creates one and opens `/channels/<name>`, which lists its artifacts across projects with links to each document; delete asks first and leaves the artifacts in their projects without a channel. A document's channel select files it into one channel or none.
+- `F36.replace`: uploading a file over an existing name asks first, naming the version it would replace (`… is at version N now …`); **Cancel** keeps the file as it is and **Replace** saves version N+1 on that version.
+- `F36.stale`: a save whose base is not the current version is refused with `409` and the file is unchanged; the page says so in words (`… changed while you were deciding: it is at version N now. Nothing was replaced. …`), and the agent's tool reports it in plain words.
+- `F36.channels`: the sidebar's **Channels** section (below Projects, and inside a project) lists channels with their artifact counts; **+** creates one and opens `/channels/<name>`, which lists its artifacts across projects with links to each document; delete asks first and leaves the artifacts in their projects without a channel; deleting the channel whose page is open goes back to `/`. A document's channel select files it into one channel or none.
+- `F36.inline-code`: inline code renders as code, without the typography plugin's backticks around it.
 - `F36.reader`: a read member sees the same documents, versions, threads and channels, with no comment composer, reply, resolve, upload, delete, channel select, **+** or channel delete; with no channels the section is hidden for them.
 
 ## How to get to it (user POV)
@@ -42,7 +44,9 @@ a real LLM; the other recipes need none.
 - **Open and versions (`F36.open`, `F36.versions`).** `control-openhands login
   --link`, create a project (`F32.create`) and on its page upload `plan.md`
   twice with different text (`browser upload 'testid=project-file-input'
-  <file>`). The row reads `Version 2`; `browser click 'testid=project-file-open'
+  <file>`); the second upload opens `testid=confirmation-modal` reading `plan.md
+  is at version 1 now`, and `browser click 'testid=confirm-button'` saves it.
+  The row reads `Version 2`; `browser click 'testid=project-file-open'
   --expect-url '/files/plan.md$'`. `testid=markdown-document` shows the second
   text, `testid=project-file-version` reads `Version 2 (current)` and offers
   version 1, and `testid=project-file-saved-by` reads `Saved by This computer`.
@@ -66,14 +70,31 @@ a real LLM; the other recipes need none.
   `testid=document-threads` reads `Comments · 0`, and **Show resolved** shows
   the reply and `Resolved by verify harness`.
 
-- **Agent loop (`F36.agent-loop`).** Ask the coordinator `Read plan.md, address
-  its open comments, save it, then reply to and resolve each one.` Within 15 s
-  the version select gains version 3, `Saved by` names the coordinator, and
-  the thread is resolved by it with its reply.
+- **Agent loop (`F36.agent-loop`).** With a comment open that asks for a change
+  and names a channel, `control-openhands conversation send <coordinator id>
+  --prompt 'Read plan.md, address its open comments yourself (do not start a
+  worker): save the edited file with write_artifact on the version you read
+  and in the channel the comment asks for, then reply to and resolve each
+  comment.' --wait`. Without a reload, within 15 s the version select gains
+  version N+1, `testid=project-file-saved-by` reads `Saved by Coordinator`,
+  the channel select names the channel, and **Show resolved** shows the reply
+  and `Resolved by Coordinator`. Reopening that thread marks it outdated when
+  its quote is gone from the new text.
 
-- **Stale save (`F36.stale`).** Upload `plan.md` through the API with
-  `base_version=1` while version 2 is current: `409` with the current record;
-  the page still shows version 2.
+- **Replace asks first (`F36.replace`).** On the project page upload `plan.md`
+  again: `testid=confirmation-modal` reads `is at version N now`.
+  `testid=cancel-button` closes it and the row still reads `Version N`; upload
+  again and `testid=confirm-button` makes it `Version N+1`.
+
+- **Stale save (`F36.stale`).** Upload `plan.md` and leave the replace dialog
+  open on version N. Meanwhile save another version through the API with the
+  current base: write a multipart body with a `base_version` field set to N
+  and a `file` part, then `control-openhands api POST
+  /api/projects/<id>/artifacts --write --data-file <body> --content-type
+  'multipart/form-data; boundary=<boundary>'` (`200`, version N+1; keep CRLF
+  line ends). Now `browser click 'testid=confirm-button'`: a toast reads
+  `changed while you were deciding: it is at version N+1 now`, and the row
+  and the document still show version N+1 with the other writer's text.
 
 - **Channels (`F36.channels`).** `browser click 'testid=sidebar-new-channel'`,
   fill `testid=sidebar-new-channel-input` with `People team`, `browser press
@@ -82,9 +103,14 @@ a real LLM; the other recipes need none.
   channel yet.`. On the document `browser select
   'testid=artifact-channel-select' 'People team'`: `testid=sidebar-channels`
   reads `People team` `1`, and the channel page lists `testid=channel-file`
-  `plan.md` with its project. `testid=sidebar-channel-delete` then
-  `testid=confirm-button` removes it; the document's channel select reads
-  `None`.
+  `plan.md` with its project. Open the channel page, `browser hover
+  'testid=sidebar-channel'` (the delete button shows only on hover), then
+  `testid=sidebar-channel-delete` and `testid=confirm-button`: the channel is
+  gone, the URL is `/`, and the document's channel select reads `None`.
+
+- **Inline code (`F36.inline-code`).** Put `` `npm test` `` in the file; on the
+  document `browser eval` of `getComputedStyle(document.querySelector('[data-testid=markdown-document] code'), '::before').content`
+  is `none`.
 
 - **Read member (`F36.reader`).** `control-openhands login --role read` and
   open the document: `browser count` of `testid=artifact-channel-select`,
@@ -100,5 +126,6 @@ a real LLM; the other recipes need none.
   dblclick on a whole list item hits its centre, often past the text).
 - The document refreshes on focus and every 15 s; wait rather than reload.
 - Only `.md` and `.markdown` take comments; other files keep the F32 preview.
+- The sidebar channel row's delete button is hidden until hover; hover first.
 - `login --link` shows the usage-data consent modal on the first page; confirm
   it before clicking in the page.

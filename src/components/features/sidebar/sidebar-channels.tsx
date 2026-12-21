@@ -85,9 +85,17 @@ export function SidebarChannelsSection() {
   const canWrite = !useIsReadMember();
   const [adding, setAdding] = React.useState(false);
   const [deleting, setDeleting] = React.useState<string | null>(null);
+  const { navigate, getCurrentPath, currentPath } = useNavigation();
   const remove = useMutation({
     mutationFn: (name: string) => DocumentsService.deleteChannel(name),
     meta: { disableToast: true },
+    // Deleting the channel on screen leaves its page with nothing to show.
+    onSuccess: (_, name) => {
+      const path = getCurrentPath?.() ?? currentPath;
+      if (decodeURIComponent(path) === decodeURIComponent(channelPath(name))) {
+        navigate("/");
+      }
+    },
     onSettled: () => {
       setDeleting(null);
       queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) });

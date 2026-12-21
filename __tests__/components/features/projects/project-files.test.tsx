@@ -11,6 +11,8 @@ import ProjectsService, {
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
 import DocumentsService from "#/api/projects-service/documents-service.api";
 import * as utils from "#/utils/utils";
+import * as toastHandlers from "#/utils/custom-toast-handlers";
+import { HttpError } from "@openhands/typescript-client";
 import {
   artifactMediaType,
   projectArtifactKind,
@@ -147,6 +149,31 @@ describe("ProjectFiles", () => {
     await userEvent.click(within(modal).getByTestId("confirm-button"));
     await waitFor(() =>
       expect(upload).toHaveBeenLastCalledWith(PROJECT_ID, edited, 3),
+    );
+  });
+
+  it("says in words when another save came first, and replaces nothing", async () => {
+    const toast = vi.spyOn(toastHandlers, "displayErrorToast");
+    vi.spyOn(DocumentsService, "uploadArtifact").mockRejectedValue(
+      new HttpError(409, "Conflict", {
+        detail: { message: "changed", current: { version: 4 } },
+      }),
+    );
+    wrap(<ProjectFiles projectId={PROJECT_ID} titles={new Map()} />);
+    await row("notes.md");
+
+    await userEvent.upload(
+      screen.getByTestId("project-file-input"),
+      new File(["edited"], "notes.md"),
+    );
+    await userEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByTestId(
+        "confirm-button",
+      ),
+    );
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("DOCUMENTS$REPLACE_STALE"),
     );
   });
 

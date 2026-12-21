@@ -182,7 +182,9 @@ export function MarkdownDocument({
     <div
       data-testid="markdown-document"
       className={cn(
-        "prose prose-sm max-w-none text-foreground",
+        // Typography quotes inline code with backticks; the document shows
+        // code as code, like the Markdown it came from, not wrapped in marks.
+        "prose prose-sm max-w-none text-foreground prose-code:before:content-none prose-code:after:content-none",
         !isLightTheme && "prose-invert",
       )}
       onMouseUp={readSelection}
