@@ -25,6 +25,8 @@ export type ChatMessagePendingStatus = "sending" | "error";
 interface ChatMessageProps {
   type: SourceType;
   message: string;
+  /** A line above the text, inside the bubble. */
+  header?: React.ReactNode;
   actions?: Array<{
     icon: React.ReactNode;
     onClick: () => void;
@@ -45,6 +47,7 @@ interface ChatMessageProps {
 export function ChatMessage({
   type,
   message,
+  header,
   children,
   actions,
   isFromPlanningAgent = false,
@@ -239,6 +242,7 @@ export function ChatMessage({
         />
       </div>
 
+      {header}
       {renderedMessageContent}
 
       {canStopPendingMessage ? (
