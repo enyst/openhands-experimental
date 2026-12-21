@@ -1,0 +1,188 @@
+{
+  "viewport": {
+    "ok": true,
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    }
+  },
+  "loadedBuild": {
+    "ok": true,
+    "value": "faf66e30de018f3f"
+  },
+  "queueMenuBounds": {
+    "ok": true,
+    "box": {
+      "x": 987,
+      "y": 832,
+      "width": 246,
+      "height": 37
+    },
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "insideViewport": true,
+    "overflow": {
+      "scrollWidth": 246,
+      "clientWidth": 246,
+      "scrollHeight": 37,
+      "clientHeight": 37
+    },
+    "pageHorizontalOverflow": false
+  },
+  "heldBeforeDelivery": {
+    "ok": true,
+    "total": 9,
+    "pages": 1,
+    "more": false,
+    "count": 0,
+    "events": []
+  },
+  "editRestoredComposer": {
+    "ok": true,
+    "text": "QA held second"
+  },
+  "removedDraft": {
+    "ok": true,
+    "state": "detached"
+  },
+  "firstAfterReload": {
+    "ok": true,
+    "state": "visible"
+  },
+  "editedAfterReload": {
+    "ok": true,
+    "state": "visible"
+  },
+  "serverDeliveredMessages": {
+    "ok": true,
+    "total": 30,
+    "pages": 1,
+    "more": false,
+    "count": 3,
+    "events": [
+      {
+        "kind": "MessageEvent",
+        "source": "user",
+        "text": "QA desktop initial turn",
+        "ts": "2026-12-21T22:17:15.483789"
+      },
+      {
+        "kind": "MessageEvent",
+        "source": "user",
+        "text": "QA held first",
+        "ts": "2026-12-21T22:18:34.470321"
+      },
+      {
+        "kind": "MessageEvent",
+        "source": "user",
+        "text": "QA edited second",
+        "ts": "2026-12-21T22:18:35.386303"
+      }
+    ]
+  },
+  "localFixtureRequestOrder": [
+    {
+      "call": 0,
+      "response": "title",
+      "user": [
+        {
+          "type": "text",
+          "text": "Generate a title (maximum 50 characters) for a conversation that starts with this message:\n\nQA desktop initial turn"
+        }
+      ]
+    },
+    {
+      "call": 1,
+      "response": "terminal",
+      "user": [
+        {
+          "type": "text",
+          "text": "QA desktop initial turn"
+        }
+      ]
+    },
+    {
+      "call": 2,
+      "response": "finish",
+      "user": [
+        {
+          "type": "text",
+          "text": "QA desktop initial turn"
+        }
+      ]
+    },
+    {
+      "call": 3,
+      "response": "finish",
+      "user": [
+        {
+          "type": "text",
+          "text": "QA held first"
+        }
+      ]
+    },
+    {
+      "call": 4,
+      "response": "finish",
+      "user": [
+        {
+          "type": "text",
+          "text": "QA edited second"
+        }
+      ]
+    }
+  ],
+  "queueDrained": {
+    "ok": true,
+    "state": "detached"
+  },
+  "pageErrors": 0,
+  "browserHttpErrors": [
+    [
+      "GET",
+      "/api/automation/health",
+      404
+    ],
+    [
+      "GET",
+      "/api/automation/sdk-version",
+      404
+    ],
+    [
+      "GET",
+      "/api/automation/v1/capabilities",
+      404
+    ],
+    [
+      "POST",
+      "/api/automation/v1/telemetry/consent",
+      404
+    ]
+  ],
+  "queueSettingApi": [
+    {
+      "key": "message_queue",
+      "label": "Queue messages",
+      "description": "While the agent works, send a message when it finishes its turn instead of after its current step (Alt+Enter, or the menu next to Send). Queued messages wait above the message box in this browser, where you can edit, send or remove them.",
+      "enabled": false
+    },
+    {
+      "key": "message_queue",
+      "label": "Queue messages",
+      "description": "While the agent works, send a message when it finishes its turn instead of after its current step (Alt+Enter, or the menu next to Send). Queued messages wait above the message box in this browser, where you can edit, send or remove them.",
+      "enabled": true
+    },
+    {
+      "key": "message_queue",
+      "label": "Queue messages",
+      "description": "While the agent works, send a message when it finishes its turn instead of after its current step (Alt+Enter, or the menu next to Send). Queued messages wait above the message box in this browser, where you can edit, send or remove them.",
+      "enabled": false
+    }
+  ],
+  "settingAfterReload": {
+    "ok": true,
+    "state": "attached"
+  }
+}

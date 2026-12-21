@@ -234,7 +234,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F02 | [App shell, sidebar and command menu](F02-app-shell.md) | rail and phone drawer, collapse, home pinning, getting-started checklist, command menu, toasts | every page; `Control+k` / `Meta+k` | baseline; LLM for checklist progress | 31 |
 | F03 | [Home and starting work](F03-home.md) | home composer, workspace picker, plugin picker, recommended automations rail, no-LLM banner | `/`, **New Chat**, command menu | runs before and after `llm preset`; fixture repo | 48 |
 | F04 | [Conversation list and folders](F04-conversation-list.md) | sidebar list, View presets, workspace folders, tags, rename/pin/archive/delete, load more | sidebar on every page | several conversations; fixture repos | 47 |
-| F05 | [Composer, slash commands and plan mode](F05-composer.md) | send, drafts, attachments, model pill, slash commands, `/goal`, plan mode, dictation | home and conversation composer | LLM | 31 |
+| F05 | [Composer, slash commands and plan mode](F05-composer.md) | send, drafts, attachments, model pill, slash commands, `/goal`, plan mode, dictation | home and conversation composer | LLM | 32 |
 | F06 | [Agent activity](F06-agent-activity.md) | messages, tool events, thinking, empty state, confirmation mode, stop/resume, errors, branching | `/conversations/<id>` | LLM | 45 |
 | F07 | [Conversation page, header and menu](F07-conversation-page.md) | title rename, status menu, ⋯ menu (skills, hooks, tools, export, download, cost, stop, delete), git bar, overview | sidebar row, URL, `/panel` | LLM; fixture repo; Cloud items blocked | 27 |
 | F08 | [Workspace drawer: files and changes](F08-workspace-files-and-changes.md) | Files tab, Commits and uncommitted changes, diff viewer, file links in chat | panel toggle, file links | LLM; fixture repo | 35 |
@@ -267,7 +267,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F35 | [Conversation inbox](F35-inbox.md) | attention groups, counts, manual resolve and reopen | Sidebar conversation list, including phone drawer | paired inbox-capable server | 2 |
 | F36 | [Project documents and channels](F36-documents.md) | Markdown documents with versions and authors, comments on quoted text, agent replies and resolves, stale saves refused, channels in the sidebar and their pages, read-member view | **Open** on a project file, `/projects/<id>/files/<name>`, sidebar Channels and its +, `/channels/<name>` | `projects` flag; Agent Server with the document routes (enyst/openhands-agent-server#64); real LLM for the agent loop | 7 |
 
-36 families, 1005 sub-features. `control-openhands map ids` lists every ID with its file.
+36 families, 1006 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 
