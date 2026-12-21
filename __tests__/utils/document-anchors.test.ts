@@ -87,6 +87,21 @@ describe("comment anchors", () => {
     ).toBeNull();
   });
 
+  it("find nothing when a copy of the passage has the same context", () => {
+    const passage = "Keep this passage short and plain, please.";
+    const index = textIndex(
+      docOf(`Copied section\n\n${passage}\n\nOriginal section\n\n${passage}\n`),
+    );
+
+    expect(
+      findAnchor(index, {
+        quote: "passage",
+        prefix: "section\nKeep this ",
+        suffix: " short and plain, please.",
+      }),
+    ).toBeNull();
+  });
+
   it("are made from a selection inside one block only", () => {
     const doc = docOf("First block.\n\nSecond block.\n");
     // "block" in the first paragraph, which starts at position 1.

@@ -99,8 +99,8 @@ function candidates(
 }
 
 /**
- * Where an anchor's quote is in a document. With its whole context it is
- * that place; otherwise each place the quote is (ignoring whitespace changes
+ * Where an anchor's quote is in a document. With its whole context, in one
+ * place only, it is that place; otherwise each place the quote is (ignoring whitespace changes
  * if it is not there exactly) is scored by how much of the context around it
  * survived, and the best one wins. `null` means the quote is gone, or is in
  * several places that the context cannot tell apart: the thread is then
@@ -111,10 +111,11 @@ export function findAnchor(
   anchor: CommentAnchor,
 ): { from: number; to: number } | null {
   const { text } = index;
-  const withContext = text.indexOf(
-    `${anchor.prefix}${anchor.quote}${anchor.suffix}`,
-  );
+  const whole = `${anchor.prefix}${anchor.quote}${anchor.suffix}`;
+  const withContext = text.indexOf(whole);
   if (withContext >= 0) {
+    // A copy of the passage with the same context is indistinguishable.
+    if (text.indexOf(whole, withContext + 1) >= 0) return null;
     return rangeAt(
       index,
       withContext + anchor.prefix.length,
