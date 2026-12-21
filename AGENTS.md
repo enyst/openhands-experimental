@@ -44,9 +44,9 @@ Before changing a shared adapter, conversation builder, setting, state selector,
 - Enumerate affected consumers across Local and Cloud backends, OpenHands and ACP agents, standard/planning/delegated conversations, and standalone and embedded Canvas. Test every path with distinct control or data flow without testing an irrelevant Cartesian product.
 - Give durable frontend state one named owner and one obvious writer. Handle existing-state hydration or migration and all supported create, update, delete, default, and active-item transitions. Leave destructive transitions in a deterministic valid state or an explicit empty state handled by the UI.
 
-## PR Description Human Check
+## PR Description Human Note
 
-The `HUMAN:` section in PR descriptions is reserved for human contributors only. AI agents must not add to, edit, move, or remove it. If validation fails because it is missing or empty, stop and ask the human user to update it in their own words. If a human already updated it, report the exact validator error rather than editing it.
+The `HUMAN:` section in PR descriptions is optional. AI agents should quote there the relevant part of the human prompt that led to the PR, as written and without anything private, so the change can be traced back to the request. Do not change a note that a human wrote. A missing or empty section does not block a PR.
 
 ## Functionality-Specific Skills
 

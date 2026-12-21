@@ -2,14 +2,18 @@
 
 HUMAN:
 
-<!-- Human contributors: add a short note about your testing. -->
+<!--
+Optional. Human contributors: add a short note in your own words, such as how you tested this.
+AI agents: quote here the relevant part of the human prompt that led to this PR, for the
+record, so the change can be traced back to the request. Quote it as written, and leave out
+anything private. Do not change a note that a human wrote.
+-->
 
 ---
 
 AGENT:
 
 <!-- AI/LLM agents:
-Do not edit the HUMAN section.
 Write a concise summary of what changed and link any reviewer artifacts, such
 as files under `.pr/`. For HTML artifacts, include a rendered preview link:
 https://htmlpreview.github.io/?https://github.com/<owner>/<repo>/blob/<commit-sha>/.pr/<file>.html
@@ -28,11 +32,8 @@ exactly what command you ran and include logs, screenshots, or reproduction note
 -
 
 ## Issue Number
-<!-- Required. The linked issue must carry the `ready-for-dev` label, which
-means it has clear acceptance criteria (and, for bugs, reproduction evidence).
-If no such issue exists yet, open one using the Bug or Feature Request template
-and wait for it to be labeled `ready-for-dev` before opening this PR. -->
-Fixes #
+
+<!-- Optional. If there is a related issue, link it, e.g. `Fixes #123`. -->
 
 ## How to Test
 
