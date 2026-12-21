@@ -17,6 +17,11 @@ Source: `src/routes/project-file.tsx`, `src/routes/channel.tsx`, `src/components
 - `F36.open`: a Markdown file's row on the project page (F32 files) shows `Version N` and its channel, and **Open** leads to `/projects/<project id>/files/<name>`: the document rendered (headings, lists, tables, task lists, images), the version select, `Saved by <member or conversation>`, the channel select, **Download version N**, and the comment threads beside it.
 - `F36.versions`: uploading the same name again makes version N+1 (unchanged bytes make none); the version select lists every version newest first, picking an older one renders it, and threads whose quote is not in the shown text are marked outdated.
 - `F36.comment`: selecting text inside one paragraph or cell opens the composer with the quote; posting adds a thread, the quote is highlighted, and clicking the highlight focuses the thread. Replies join the thread; **Resolve** hides it (shown again under **Show resolved (N)** with `Resolved by <name>`) and **Reopen** brings it back.
+- `F36.names`: comments, replies, `Resolved by` and `Saved by` name who did it:
+  a member by their GitHub profile name (their login when they have none, or
+  when another member has that name), an agent with a key by the name it got on
+  the Members page (F34.agent-keys; no two share one), and a project
+  conversation by its title. The name is the one they had at the time.
 - `F36.agent-loop`: asked to address the comments, a project conversation's `read_artifact` shows `<open_comments count=N>`; it saves a new version with `base_version`, replies and resolves; the open page picks the change up on focus or within 15 s, without a reload.
 - `F36.stale`: a save whose base is not the current version is refused with `409` and the file is unchanged; the agent's tool reports it in plain words.
 - `F36.channels`: the sidebar's **Channels** section (below Projects, and inside a project) lists channels with their artifact counts; **+** creates one and opens `/channels/<name>`, which lists its artifacts across projects with links to each document; delete asks first and leaves the artifacts in their projects without a channel. A document's channel select files it into one channel or none.
@@ -57,6 +62,13 @@ a real LLM; the other recipes need none.
   `testid=document-thread-resolve` hides the thread;
   `testid=document-show-resolved` shows it with `Resolved by`, and
   `testid=document-thread-reopen` brings it back.
+
+- **Names (`F36.names`).** On a run with F33's sign-in stand-in, signed in as
+  `qa-writer`, comment as above, then reply with an agent key (next recipe;
+  `node "$SI" key write` prints the agent's name): `browser text
+  'testid=document-thread'` has `QA Writer` over the comment and the agent's
+  name over the reply, and `testid=project-file-saved-by` reads `Saved by QA
+  Writer`.
 
 - **Agent reply and resolve without an LLM (`F36.agent-loop`, partial).** As
   the harness's agent key: `control-openhands api POST
