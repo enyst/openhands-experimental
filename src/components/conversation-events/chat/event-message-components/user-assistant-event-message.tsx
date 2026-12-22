@@ -10,6 +10,7 @@ import {
   MessageEditedMark,
   useMessageEdit,
 } from "../../../features/chat/message-edits";
+import { MessageAuthorName } from "../../../features/chat/message-author";
 import { ImageCarousel } from "../../../features/images/image-carousel";
 import { parseMessageFromEvent } from "../event-content-helpers/parse-message-from-event";
 import { CriticResultDisplay } from "./critic-result-display";
@@ -190,6 +191,10 @@ function UserAssistantEventMessageComponent({
       <ChatMessage
         type={event.source}
         message={displayMessage}
+        header={
+          event.author &&
+          !event.sender && <MessageAuthorName author={event.author} />
+        }
         isFromPlanningAgent={isFromPlanningAgent}
         actions={actions}
         timestamp={event.timestamp}
