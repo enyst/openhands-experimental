@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "controls": 11,
+  "unnamed": 0,
+  "byFamily": {},
+  "list": [],
+  "note": "Candidates, not defects: each is a control with a literal test id that no map file mentions. Operate it in a bullet (what it does, and what it does on a second use), or confirm a recipe already reaches it by role or label. `unowned` files belong to no family's Source: line."
+}

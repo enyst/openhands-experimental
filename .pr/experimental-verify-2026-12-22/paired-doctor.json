@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "passed": [
+    "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/openhands-experimental/bin/agent-canvas.",
+    "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/openhands-experimental/bin/agent-canvas.",
+    "port ingress:18800 listening: open",
+    "port agentServer:18801 listening: open",
+    "port frontend:18803 listening: open",
+    "served build matches this checkout's build inputs: served=ee4b2a3a874273be run=ee4b2a3a874273be revision=8a7e8e3e6746",
+    "checkout build inputs unchanged since launch: launch=ee4b2a3a874273be now=ee4b2a3a874273be",
+    "unauthenticated API rejected: status=401",
+    "authenticated settings readable: status=200",
+    "agent-server reachable: version=1.67.0",
+    "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+    "automation off (not run behind the front): status=404",
+    "UI loads without page errors: markers=none pageErrors=0 testidsInDom=0 (hidden included)"
+  ],
+  "failed": []
+}

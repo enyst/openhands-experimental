@@ -1,0 +1,16 @@
+{
+  "build": "ee4b2a3a874273be",
+  "viewport": "phone",
+  "dimensions": {
+    "width": 390,
+    "height": 844
+  },
+  "version": 1,
+  "download": {
+    "time": "2026-12-22T22:08:22.565Z",
+    "filename": "1797977302557-plan.md",
+    "bytes": 46,
+    "content": "# QA NIGHTLY V1\n\nunique nightly first version\n"
+  },
+  "matchesFixture": true
+}
