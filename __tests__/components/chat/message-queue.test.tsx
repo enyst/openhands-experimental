@@ -18,7 +18,6 @@ import {
 import { useConversationStore } from "#/stores/conversation-store";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useEventStore, type OHEvent } from "#/stores/use-event-store";
-import { useQueuedMessagesStore } from "#/stores/queued-messages-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { hasOpenQuestion } from "#/utils/decision-closures";
 import {
@@ -30,12 +29,6 @@ import {
   type QueuedDraft,
 } from "#/utils/queued-drafts";
 import { getConversationState } from "#/utils/conversation-local-storage";
-
-const serverRoutes = vi.hoisted(() => ({
-  removeQueuedMessage: vi.fn(async () => {}),
-  sendQueuedMessageNow: vi.fn(async () => {}),
-}));
-vi.mock("#/hooks/mutation/conversation-mutation-utils", () => serverRoutes);
 
 const state = vi.hoisted(() => ({
   queueOn: true,
@@ -83,15 +76,6 @@ beforeEach(() => {
   useConversationStore.setState(useConversationStore.getInitialState());
   useConversationStateStore.setState({ executionStatusByConversation: {} });
   useEventStore.setState({ events: [] });
-  useQueuedMessagesStore.setState({ byConversation: {} });
-  serverRoutes.removeQueuedMessage.mockClear();
-  serverRoutes.sendQueuedMessageNow.mockClear();
-});
-
-const serverQueued = (id: string, text: string) => ({
-  id,
-  message: { role: "user" as const, content: [{ type: "text", text }] },
-  queued_at: "2026-12-15T10:00:00",
 });
 
 describe("queued drafts in local storage", () => {
@@ -319,27 +303,6 @@ describe("<QueuedMessages />", () => {
       I18nKey.CHAT_INTERFACE$QUEUED_FAILED,
     );
     expect(screen.getByTestId("queued-message-send-now")).toBeEnabled();
-  });
-
-  it("shows messages an earlier Canvas queued on the server, to send now or remove", async () => {
-    const user = userEvent.setup();
-    useQueuedMessagesStore
-      .getState()
-      .setQueue(CONV, [
-        serverQueued("s1", "old one"),
-        serverQueued("s2", "old two"),
-      ]);
-    renderQueue();
-    const rows = screen.getAllByTestId("server-queued-message");
-    expect(rows.map((row) => row.textContent)).toEqual(["old one", "old two"]);
-    await user.click(
-      rows[0].querySelector('[data-testid="server-queued-message-send-now"]')!,
-    );
-    expect(serverRoutes.sendQueuedMessageNow).toHaveBeenCalledWith(CONV, "s1");
-    await user.click(
-      rows[1].querySelector('[data-testid="server-queued-message-remove"]')!,
-    );
-    expect(serverRoutes.removeQueuedMessage).toHaveBeenCalledWith(CONV, "s2");
   });
 
   it("offers Send now and Remove for a send it could not confirm", async () => {
@@ -641,17 +604,6 @@ describe("useSendQueuedMessages", () => {
     await flush();
     expect(sent()).toEqual([]);
     expect(queuedTexts()).toEqual(["later"]);
-  });
-
-  it("waits for messages an earlier Canvas queued on the server", async () => {
-    useQueuedMessagesStore
-      .getState()
-      .setQueue(CONV, [serverQueued("s1", "old")]);
-    addQueuedDraft(CONV, draft("later"));
-    setStatus(ExecutionStatus.FINISHED);
-    const { sent } = mount();
-    await flush();
-    expect(sent()).toEqual([]);
   });
 
   it("holds the queue while the switch is off", async () => {

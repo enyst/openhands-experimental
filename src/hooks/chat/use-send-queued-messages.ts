@@ -4,7 +4,6 @@ import { useIsExperimentalFeatureEnabled } from "#/hooks/query/use-experimental-
 import { MESSAGE_QUEUE_FEATURE_KEY } from "#/hooks/use-message-queue-available";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useConversationStore } from "#/stores/conversation-store";
-import { useQueuedMessages } from "#/stores/queued-messages-store";
 import { useEventStore, type OHEvent } from "#/stores/use-event-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { isMessageEvent } from "#/types/agent-server/type-guards";
@@ -150,9 +149,6 @@ export function useSendQueuedMessages(
 ) {
   const enabled = useIsExperimentalFeatureEnabled(MESSAGE_QUEUE_FEATURE_KEY);
   const queue = useQueuedDrafts(conversationId);
-  // Experimental repository only: messages an earlier Canvas queued on the
-  // Agent Server go first; the server sends them itself as turns end.
-  const serverQueued = useQueuedMessages(conversationId ?? undefined).length;
   const events = useEventStore((s) => s.events);
   const status = useConversationStateStore((s) =>
     conversationId
@@ -211,7 +207,6 @@ export function useSendQueuedMessages(
 
     if (
       !enabled ||
-      serverQueued > 0 ||
       queue.length === 0 ||
       queue.some((q) => q.sending) ||
       !status ||
@@ -238,7 +233,6 @@ export function useSendQueuedMessages(
     status,
     isHistoryReady,
     planMode,
-    serverQueued,
     tick,
   ]);
 }
