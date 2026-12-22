@@ -47,6 +47,18 @@ a real LLM; the other recipes need none.
   text, `testid=project-file-version` reads `Version 2 (current)` and offers
   version 1, and `testid=project-file-saved-by` reads `Saved by This computer`.
 
+- **Download the selected document version (`F36.versions`).** Use a
+  disposable `plan.md` with different, recognizable text in each version.
+  Confirm **Replace** on the second upload, then open the row’s **Open** link.
+  On both `browser viewport desktop` and `browser viewport phone`, select
+  version 1 with `browser select 'testid=project-file-version' 1` and wait for
+  its text in `testid=markdown-document`. Click
+  `testid=project-file-download-version` (labeled **Download version 1**).
+  Wait for a new download with `browser downloads --last 1 --inspect
+  --contains '<version 1 text>'`. The path ends in `-plan.md` and the saved
+  contents match the version 1 fixture. Repeat for version 2 with its own
+  text and **Download version 2**. Record distinct evidence for each viewport.
+
 - **Comment (`F36.comment`).** Put a bold word in the file, then `browser
   dblclick 'testid=markdown-document >> strong'` selects it and
   `testid=document-comment-composer` shows the quote. Fill its textbox and
