@@ -520,9 +520,12 @@ export function useChatInputLlmProfileState(): ChatInputLlmProfileState {
         markHomeModelPick(backend.id, orgId);
         // A home pick edits the org's agent profile or activates the LLM
         // profile org-wide, both of which a cloud member can only 403 on.
-        // Hold a member's pick for the next home launch (sent as
-        // `llm_profile`).
-        if (!canManageOrgProfiles) {
+        // Hold a member's pick, and a Cloud owner's pick that would activate
+        // the org-wide default, for the next home launch (sent as `llm_profile`).
+        if (
+          !canManageOrgProfiles ||
+          (backend.kind === "cloud" && !(ownsHomeLlm && activeAgentProfile))
+        ) {
           setHomeLlmProfile(profileName);
           return;
         }
@@ -544,6 +547,7 @@ export function useChatInputLlmProfileState(): ChatInputLlmProfileState {
     },
     [
       backend.id,
+      backend.kind,
       orgId,
       canManageOrgProfiles,
       canSwitchProfile,
