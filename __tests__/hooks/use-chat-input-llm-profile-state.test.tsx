@@ -119,6 +119,7 @@ vi.mock("#/hooks/query/use-experimental-features", async (importOriginal) => ({
 // eslint-disable-next-line import/first
 import {
   clearPendingHomeModelPick,
+  markHomeModelPick,
   hasPendingHomeModelPick,
   useChatInputLlmProfileState,
 } from "#/hooks/use-chat-input-llm-profile-state";
@@ -985,6 +986,7 @@ describe("useChatInputLlmProfileState", () => {
     },
   ])("$description", ({ conversationId, pick, expected }) => {
     useOptionalConversationIdMock.mockReturnValue({ conversationId });
+    markHomeModelPick("b1", null);
     modelStoreState = { ...modelStoreState, homeLlmProfile: pick };
 
     const { result } = renderState();
