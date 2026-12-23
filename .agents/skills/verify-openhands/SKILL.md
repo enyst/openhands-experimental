@@ -97,6 +97,12 @@ control-openhands stop                         # stops only this run; evidence s
   two backends). `--sdk-version`, `--sdk-ref` or
   `--sdk-path` (and the `--automation-*` equivalents) choose other backends;
   record them. Version variables exported in your shell are not forwarded.
+  `--server-command '["mix","actor_box.serve"]' --server-dir ../actor-box`
+  runs another implementation of the agent-server API instead, with
+  `--server-env NAME=VALUE` (repeatable) for what its toolchain needs; see
+  `control-openhands help launch`. Such a run needs no uvx, also when
+  `launch` reuses it, and `service` finds its agent-server by the port the
+  launcher gave it, whatever its language.
   The block includes the VS Code editor port (`ports.vscode`) only when the
   checkout's launcher sets VS Code up (the port is reserved even if the
   agent-server has no editor binary and nothing listens there). Where that is opt-in (#17660), `--vscode`
