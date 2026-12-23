@@ -1,6 +1,7 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { HttpError } from "@openhands/typescript-client";
 import { I18nKey } from "#/i18n/declaration";
 import { ConfirmationModal } from "#/components/shared/modals/confirmation-modal";
 import DocumentsService, {
@@ -9,7 +10,18 @@ import DocumentsService, {
 import type { ProjectArtifact } from "#/api/projects-service/projects-service.api";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { projectsQueryRoot } from "#/hooks/query/use-projects";
-import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
+import {
+  displayApiErrorToast,
+  displayErrorToast,
+} from "#/utils/custom-toast-handlers";
+
+/** The version a refused save names as current, when the server sent one. */
+function currentVersionOf(error: HttpError): number | undefined {
+  const body = error.response as
+    { detail?: { current?: { version?: unknown } | null } } | undefined;
+  const version = body?.detail?.current?.version;
+  return typeof version === "number" ? version : undefined;
+}
 
 /**
  * Uploading a file into a project. A new name is saved at once. A file over
@@ -41,8 +53,25 @@ export function useArtifactUpload(
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) }),
-    onError: (error) => {
+    onError: (error, { file, base }) => {
       setReplacing(null);
+      // Someone saved while the writer was deciding on a replace: say so in
+      // words, not with the server's message, which is written for agents.
+      // Other conflicts (such as a name differing only in case) keep the
+      // server's message.
+      const current =
+        error instanceof HttpError && error.status === 409
+          ? currentVersionOf(error)
+          : undefined;
+      if (base !== undefined && current !== undefined) {
+        displayErrorToast(
+          t(I18nKey.DOCUMENTS$REPLACE_STALE, {
+            name: file.name,
+            version: current,
+          }),
+        );
+        return;
+      }
       displayApiErrorToast(error, t(I18nKey.PROJECTS$UPLOAD_FAILED));
     },
   });

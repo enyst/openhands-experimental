@@ -11,6 +11,8 @@ import ProjectsService, {
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
 import DocumentsService from "#/api/projects-service/documents-service.api";
 import * as utils from "#/utils/utils";
+import * as toastHandlers from "#/utils/custom-toast-handlers";
+import { HttpError } from "@openhands/typescript-client";
 import {
   artifactMediaType,
   projectArtifactKind,
@@ -148,6 +150,51 @@ describe("ProjectFiles", () => {
     await waitFor(() =>
       expect(upload).toHaveBeenLastCalledWith(PROJECT_ID, edited, 3),
     );
+  });
+
+  it("says in words when another save came first, and replaces nothing", async () => {
+    const toast = vi.spyOn(toastHandlers, "displayErrorToast");
+    vi.spyOn(DocumentsService, "uploadArtifact").mockRejectedValue(
+      new HttpError(409, "Conflict", {
+        detail: { message: "changed", current: { version: 4 } },
+      }),
+    );
+    wrap(<ProjectFiles projectId={PROJECT_ID} titles={new Map()} />);
+    await row("notes.md");
+
+    await userEvent.upload(
+      screen.getByTestId("project-file-input"),
+      new File(["edited"], "notes.md"),
+    );
+    await userEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByTestId(
+        "confirm-button",
+      ),
+    );
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("DOCUMENTS$REPLACE_STALE"),
+    );
+  });
+
+  it("keeps the server's message for a conflict that is not a replace", async () => {
+    const stale = vi.spyOn(toastHandlers, "displayErrorToast");
+    const api = vi.spyOn(toastHandlers, "displayApiErrorToast");
+    vi.spyOn(DocumentsService, "uploadArtifact").mockRejectedValue(
+      new HttpError(409, "Conflict", {
+        detail: "An artifact named NOTES.md differs only in case",
+      }),
+    );
+    wrap(<ProjectFiles projectId={PROJECT_ID} titles={new Map()} />);
+    await row("notes.md");
+
+    await userEvent.upload(
+      screen.getByTestId("project-file-input"),
+      new File(["other"], "NOTES.md"),
+    );
+
+    await waitFor(() => expect(api).toHaveBeenCalled());
+    expect(stale).not.toHaveBeenCalledWith("DOCUMENTS$REPLACE_STALE");
   });
 
   it("previews an image in an img and a PDF in a frame", async () => {

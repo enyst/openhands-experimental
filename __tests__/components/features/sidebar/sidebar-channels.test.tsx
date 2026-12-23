@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -18,7 +18,7 @@ vi.mock("#/hooks/query/use-member-sign-in", async (importOriginal) => ({
 
 const navigate = vi.fn();
 
-function renderChannels() {
+function renderChannels(currentPath = "/conversations") {
   return render(
     <QueryClientProvider
       client={
@@ -28,7 +28,7 @@ function renderChannels() {
       <MemoryRouter>
         <NavigationProvider
           value={{
-            currentPath: "/conversations",
+            currentPath,
             conversationId: null,
             isNavigating: false,
             navigate,
@@ -97,5 +97,67 @@ describe("Channels in the sidebar", () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId("sidebar-new-channel")).toBeNull();
     expect(screen.queryByTestId("sidebar-channel-delete")).toBeNull();
+  });
+
+  it("leaves the page of a channel once it is deleted", async () => {
+    vi.spyOn(DocumentsService, "listChannels").mockResolvedValue([
+      { name: "People team", artifact_count: 1 },
+    ]);
+    const remove = vi
+      .spyOn(DocumentsService, "deleteChannel")
+      .mockResolvedValue(undefined);
+    renderChannels("/channels/People%20team");
+
+    await userEvent.click(await screen.findByTestId("sidebar-channel-delete"));
+    await userEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByTestId(
+        "confirm-button",
+      ),
+    );
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("People team"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/"));
+  });
+
+  it.each([
+    "/channels/people%20TEAM",
+    "/channels/people%20TEAM/",
+    "/%63hannels/People%20team",
+    "/channels/%20People%20team%20",
+  ])("leaves the deleted channel at %s", async (path) => {
+    vi.spyOn(DocumentsService, "listChannels").mockResolvedValue([
+      { name: "People team", artifact_count: 1 },
+    ]);
+    vi.spyOn(DocumentsService, "deleteChannel").mockResolvedValue(undefined);
+    renderChannels(path);
+
+    await userEvent.click(await screen.findByTestId("sidebar-channel-delete"));
+    await userEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByTestId(
+        "confirm-button",
+      ),
+    );
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/"));
+  });
+
+  it("stays on another channel's page", async () => {
+    vi.spyOn(DocumentsService, "listChannels").mockResolvedValue([
+      { name: "People team", artifact_count: 1 },
+    ]);
+    const remove = vi
+      .spyOn(DocumentsService, "deleteChannel")
+      .mockResolvedValue(undefined);
+    renderChannels("/channels/Launch");
+
+    await userEvent.click(await screen.findByTestId("sidebar-channel-delete"));
+    await userEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByTestId(
+        "confirm-button",
+      ),
+    );
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("People team"));
+    expect(navigate).not.toHaveBeenCalledWith("/");
   });
 });

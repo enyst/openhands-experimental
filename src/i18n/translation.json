@@ -52540,5 +52540,23 @@
     "uk": "Canvas не зміг підтвердити, що перше повідомлення дійшло до агента, тому не надсилатиме його повторно сам. Надішліть його зараз або видаліть; якщо воно дійде, то зникне з черги.",
     "ca": "Canvas no ha pogut confirmar que el primer missatge arribés a l'agent, així que no el tornarà a enviar pel seu compte. Envia'l ara o elimina'l; si arriba, surt de la cua.",
     "id": "Canvas tidak dapat memastikan pesan pertama sampai ke agen, jadi tidak akan mengirimnya ulang sendiri. Kirim sekarang atau hapus; jika sampai, pesan keluar dari antrean."
+  },
+  "DOCUMENTS$REPLACE_STALE": {
+    "en": "{{name}} changed while you were deciding: it is at version {{version}} now. Nothing was replaced. Open that version, then upload again if your file should still replace it.",
+    "ja": "確認中に {{name}} が変更され、現在はバージョン {{version}} です。何も置き換えられていません。そのバージョンを開き、それでも置き換える場合はもう一度アップロードしてください。",
+    "zh-CN": "在你确认期间 {{name}} 已被更改,现在是第 {{version}} 版。没有替换任何内容。请打开该版本;如果仍要用你的文件替换,请再次上传。",
+    "zh-TW": "在你確認期間 {{name}} 已被變更,現在是第 {{version}} 版。沒有取代任何內容。請開啟該版本;如果仍要以你的檔案取代,請再次上傳。",
+    "ko-KR": "확인하는 동안 {{name}}이(가) 변경되어 현재 버전 {{version}}입니다. 아무것도 바뀌지 않았습니다. 해당 버전을 열어 보고, 그래도 바꿔야 하면 다시 업로드하세요.",
+    "no": "{{name}} ble endret mens du bestemte deg: den er nå på versjon {{version}}. Ingenting ble erstattet. Åpne den versjonen, og last opp igjen hvis filen din fortsatt skal erstatte den.",
+    "it": "{{name}} è cambiato mentre decidevi: ora è alla versione {{version}}. Non è stato sostituito nulla. Apri quella versione, poi carica di nuovo se il tuo file deve ancora sostituirla.",
+    "pt": "{{name}} mudou enquanto você decidia: agora está na versão {{version}}. Nada foi substituído. Abra essa versão e envie novamente se o seu arquivo ainda deve substituí-la.",
+    "es": "{{name}} cambió mientras decidías: ahora está en la versión {{version}}. No se reemplazó nada. Abre esa versión y vuelve a subir tu archivo si aún debe reemplazarla.",
+    "ar": "تغيّر {{name}} أثناء اتخاذك القرار: أصبح الآن في الإصدار {{version}}. لم يُستبدل شيء. افتح ذلك الإصدار، ثم ارفع ملفك مجددًا إذا كان لا يزال يجب أن يحل محله.",
+    "fr": "{{name}} a changé pendant que vous décidiez : il est maintenant en version {{version}}. Rien n'a été remplacé. Ouvrez cette version, puis téléversez à nouveau si votre fichier doit toujours la remplacer.",
+    "tr": "Siz karar verirken {{name}} değişti: şu anda {{version}}. sürümde. Hiçbir şey değiştirilmedi. O sürümü açın, dosyanız yine de onun yerine geçmeliyse tekrar yükleyin.",
+    "de": "{{name}} hat sich geändert, während du entschieden hast: Es ist jetzt bei Version {{version}}. Nichts wurde ersetzt. Öffne diese Version und lade erneut hoch, wenn deine Datei sie trotzdem ersetzen soll.",
+    "uk": "{{name}} змінився, поки ви вирішували: зараз це версія {{version}}. Нічого не замінено. Відкрийте цю версію й завантажте файл знову, якщо він усе ж має її замінити.",
+    "ca": "{{name}} ha canviat mentre decidies: ara és a la versió {{version}}. No s'ha substituït res. Obre aquesta versió i torna a pujar el fitxer si encara l'ha de substituir.",
+    "id": "{{name}} berubah saat Anda memutuskan: sekarang berada di versi {{version}}. Tidak ada yang diganti. Buka versi itu, lalu unggah lagi jika file Anda tetap harus menggantinya."
   }
 }

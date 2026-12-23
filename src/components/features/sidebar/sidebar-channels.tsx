@@ -11,7 +11,7 @@ import { useChannels } from "#/hooks/query/use-documents";
 import { projectsQueryRoot } from "#/hooks/query/use-projects";
 import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { useNavigation } from "#/context/navigation-context";
-import { channelPath } from "#/utils/project-paths";
+import { CHANNELS_PATH, channelPath } from "#/utils/project-paths";
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import { hoverRevealActionClassName } from "#/utils/hover-reveal-classes";
 import { cn } from "#/utils/utils";
@@ -21,6 +21,23 @@ import {
   SIDEBAR_ROW_INTERACTIVE_CLASS,
   sidebarNavRowClassName,
 } from "./sidebar-layout";
+
+function isOpenChannel(path: string, name: string) {
+  // The router accepts trailing slashes and the server trims the channel name.
+  const route = path.replace(/\/+$/, "");
+  const separator = route.lastIndexOf("/");
+  try {
+    return (
+      decodeURIComponent(route.slice(0, separator)).toLowerCase() ===
+        CHANNELS_PATH &&
+      decodeURIComponent(route.slice(separator + 1))
+        .trim()
+        .toLowerCase() === name.toLowerCase()
+    );
+  } catch {
+    return false;
+  }
+}
 
 function NewChannelInput({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation("openhands");
@@ -85,9 +102,17 @@ export function SidebarChannelsSection() {
   const canWrite = !useIsReadMember();
   const [adding, setAdding] = React.useState(false);
   const [deleting, setDeleting] = React.useState<string | null>(null);
+  const { navigate, getCurrentPath, currentPath } = useNavigation();
   const remove = useMutation({
     mutationFn: (name: string) => DocumentsService.deleteChannel(name),
     meta: { disableToast: true },
+    // Deleting the channel on screen leaves its page with nothing to show.
+    onSuccess: (_, name) => {
+      const path = getCurrentPath?.() ?? currentPath;
+      if (isOpenChannel(path, name)) {
+        navigate("/");
+      }
+    },
     onSettled: () => {
       setDeleting(null);
       queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) });
