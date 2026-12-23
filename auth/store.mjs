@@ -127,6 +127,14 @@ const NEVER = Number.MAX_SAFE_INTEGER;
 
 export const isAgentId = (id) => String(id).startsWith(AGENT_PREFIX);
 
+/** How a name reads to people: letter case and extra spaces don't count. */
+const readsAs = (name) =>
+  String(name ?? "")
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
 /**
  * @param {{ dir?: string, file?: string, now?: () => number }} options
  */
@@ -195,6 +203,46 @@ export function openMemberStore({ dir, file, now = Date.now }) {
       last_seen: lastSeen(row.id),
     };
   }
+
+  /**
+   * Whether another member goes by this name, or has it as their GitHub
+   * login. A name says who wrote something, so it may stand for one member
+   * only. A disabled agent gives its name up: its key is gone for good, and
+   * the agent that replaces it may keep the name.
+   */
+  function nameTaken(name, memberId = null) {
+    return q(
+      `SELECT m.display_name, i.display_login FROM members m
+       LEFT JOIN identities i ON i.member_id = m.id
+       WHERE m.id IS NOT ? AND (m.status = 'active' OR m.id NOT LIKE '${AGENT_PREFIX}%')`,
+    )
+      .all(memberId)
+      .some((row) =>
+        [row.display_name, row.display_login].some(
+          (taken) => readsAs(taken) === readsAs(name),
+        ),
+      );
+  }
+
+  /** For an agent, the names of people with an open invite are taken too. */
+  function agentNameTaken(name, agentId = null) {
+    return (
+      nameTaken(name, agentId) ||
+      q(
+        `SELECT display FROM invites WHERE display IS NOT NULL
+         AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
+      )
+        .all(now())
+        .map((row) => JSON.parse(row.display))
+        .some(({ login, name: invited }) =>
+          [login, invited].some((taken) => readsAs(taken) === readsAs(name)),
+        )
+    );
+  }
+
+  /** A person's profile name, or their login when someone has that name. */
+  const personName = ({ name, login }, memberId) =>
+    (name && !nameTaken(name, memberId) ? name : login) || null;
 
   /** People with write: agents and Guest never keep an instance open. */
   function activeWriters() {
@@ -267,7 +315,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
            avatar_url = COALESCE(?, avatar_url), email = COALESCE(?, email), updated_at = ?
            WHERE id = ?`,
         ).run(
-          name || login || null,
+          personName({ name, login }, memberId),
           avatarUrl ?? null,
           email ?? null,
           t,
@@ -305,7 +353,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
           avatarUrl ?? null,
           now(),
           `github:${subject}`,
-          name || login,
+          personName({ name, login }, row.member_id),
           row.member_id,
         );
       });
@@ -378,6 +426,17 @@ export function openMemberStore({ dir, file, now = Date.now }) {
         const nextStatus = status ?? row.status;
         if (nextRole === row.role && nextStatus === row.status) {
           return describe(row);
+        }
+        if (
+          isAgentId(id) &&
+          row.status === "disabled" &&
+          nextStatus === "active" &&
+          agentNameTaken(row.display_name, id)
+        ) {
+          throw new StoreError(
+            "conflict",
+            `The name ${row.display_name} is taken by someone else now.`,
+          );
         }
         const losesWrite =
           !isAgentId(row.id) &&
@@ -668,7 +727,8 @@ export function openMemberStore({ dir, file, now = Date.now }) {
      * People sign in, agents use keys: an agent is a member with no sign-in
      * identity, and its key is a session that does not expire. Disabling the
      * agent or changing its role ends the key (generation), like any session.
-     * The key is shown once; only its hash is kept.
+     * The key is shown once; only its hash is kept. Its name is its own: no
+     * other member, and nobody with an open invite, goes by it.
      */
     createAgent({ name, role }) {
       if (!ROLES.includes(role)) {
@@ -682,6 +742,12 @@ export function openMemberStore({ dir, file, now = Date.now }) {
         );
       }
       return transaction(() => {
+        if (agentNameTaken(label)) {
+          throw new StoreError(
+            "conflict",
+            `The name ${label} is taken. Pick another, so people can tell who is who.`,
+          );
+        }
         const id = `${AGENT_PREFIX}${randomUUID()}`;
         const secret = `${KEY_PREFIX}${newSecret()}`;
         const t = now();

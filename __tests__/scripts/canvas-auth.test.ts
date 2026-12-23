@@ -814,6 +814,60 @@ describe("agent keys", () => {
     ).toEqual([["Engel", "Grumpy", "write"]]);
   });
 
+  it("gives an agent a name of its own: no member, GitHub login, open invite or other active agent has it", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    await invite(engel, {
+      role: "read",
+      for_provider: "github",
+      for_subject: String(ROSA.id),
+      display: { login: ROSA.login, name: "Rosa Diaz" },
+    });
+    const grumpy = await makeKey(engel, "write", "Grumpy");
+    const named = async (name: string) => {
+      const response = await engel.post("/auth/agents", { name, role: "read" });
+      return [response.status, (await response.json()).error?.code];
+    };
+
+    const makeSpare = async () => {
+      const spare = await makeKey(engel, "read", "Spare");
+      await disableAgent(engel, spare);
+      return spare;
+    };
+
+    for (const taken of [
+      "Engel",
+      "ENYST",
+      "Guest",
+      "rosa",
+      "rosa  diaz",
+      " grumpy ",
+    ]) {
+      expect(await named(taken), taken).toEqual([409, "conflict"]);
+    }
+    // A disabled agent's key is gone for good, so its replacement may keep
+    // the name; the old one cannot come back beside it.
+    await disableAgent(engel, grumpy);
+    expect(await named("Grumpy")).toEqual([201, undefined]);
+    const enable = (agent: { member: { id: string } }) =>
+      engel.patch(`/auth/members/${encodeURIComponent(agent.member.id)}`, {
+        status: "active",
+      });
+    expect((await enable(grumpy)).status).toBe(409);
+
+    // Nor can it come back under the name of someone invited meanwhile.
+    const juniper = await makeKey(engel, "read", "juniper-lane");
+    await disableAgent(engel, juniper);
+    await invite(engel, {
+      role: "read",
+      for_provider: "github",
+      for_subject: String(MALLORY.id),
+      display: { login: "juniper-lane", name: null },
+    });
+    expect((await enable(juniper)).status).toBe(409);
+    expect((await enable(await makeSpare())).status).toBe(200);
+  });
+
   it("never counts an agent as the last writer, so the last person can't be replaced by a key", async () => {
     const host = await startHost();
     const engel = await signedInWriter(host);
@@ -1053,6 +1107,31 @@ describe("members", () => {
         ],
       });
     });
+  });
+
+  it("shows a person by their GitHub login when another member already has their profile name", async () => {
+    const host = await startHost();
+    const engel = await signedInWriter(host);
+    const created = await invite(engel, {
+      role: "write",
+      for_provider: "github",
+      for_subject: String(ROSA.id),
+    });
+    const rosa = browser(host);
+
+    await rosa.signIn(
+      "github",
+      { ...ROSA, name: ENGEL.name },
+      { invite: created.secret },
+    );
+    await engel.signIn("github", ENGEL);
+
+    const nameOf = async (who: ReturnType<typeof browser>) =>
+      (await (await who.get("/auth/me")).json()).member.display_name;
+    expect([await nameOf(rosa), await nameOf(engel)]).toEqual([
+      "rosa",
+      "Engel",
+    ]);
   });
 
   it("goes on to the next member when one GitHub lookup times out", async () => {

@@ -73,8 +73,8 @@
  *
  * signs qa-writer in on the second device, makes an agent member with that
  * role on the Members page's route (POST /auth/agents, name `verify harness
- * (<role>)`) and keeps its key in the run's private folder
- * (`agent-key-<role>`). `control-openhands` then sends the write key, as
+ * (<role> <random>)`, since a name is one agent's only) and keeps its key in
+ * the run's private folder (`agent-key-<role>`). `control-openhands` then sends the write key, as
  * `Authorization: Bearer`, wherever it sent the run's session key (API calls,
  * doctor); the stand-in's stop deletes both files.
  * The secret is never printed.
@@ -86,6 +86,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -418,7 +419,11 @@ async function makeAgentKey(options, role) {
       "X-OH-Auth": "1",
       Origin: base,
     },
-    body: JSON.stringify({ name: `verify harness (${role})`, role }),
+    // Names are unique, and an earlier key's agent may still be there.
+    body: JSON.stringify({
+      name: `verify harness (${role} ${randomBytes(3).toString("hex")})`,
+      role,
+    }),
   });
   if (res.status !== 201)
     throw new Error(`POST /auth/agents answered ${res.status}`);
