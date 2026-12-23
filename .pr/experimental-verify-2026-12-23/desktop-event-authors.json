@@ -1,0 +1,17 @@
+[
+  {
+    "name": "QA Writer",
+    "id": "member:974d763e-f7ae-4a9e-8a93-2929b1aa2134",
+    "sender": null
+  },
+  {
+    "name": "verify harness (write 81d452)",
+    "id": "member:agent:0c952c1c-fcc1-4121-9014-132b4fd93097",
+    "sender": null
+  },
+  {
+    "name": "Dana Example",
+    "id": "qa:external-reader",
+    "sender": null
+  }
+]

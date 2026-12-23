@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "value": {
+    "viewport": [
+      1440,
+      1000
+    ],
+    "build": "a9e2a12acfbf88c8",
+    "assets": [
+      "/assets/manifest-377d8652.js",
+      "/assets/entry.client-pc24XcaN.js",
+      "/assets/rolldown-runtime-9C0vUP4u.js",
+      "/assets/vendor~entry.client-BMViud5G.js",
+      "/assets/vendor-motion-DWyZCxme.js"
+    ],
+    "me": {
+      "name": "QA Writer",
+      "role": "write"
+    },
+    "prompts": [
+      {
+        "prompt": "QA writer prompt",
+        "visible": true,
+        "author": null
+      },
+      {
+        "prompt": "QA bridge prompt",
+        "visible": true,
+        "author": "verify harness (write 81d452)"
+      },
+      {
+        "prompt": "QA relayed prompt",
+        "visible": true,
+        "author": "Dana Example"
+      }
+    ]
+  }
+}

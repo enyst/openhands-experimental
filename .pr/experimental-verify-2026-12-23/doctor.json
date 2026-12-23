@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "run": "/workspace/verify-2026-12-23/canvas-runs/tonight",
+  "baseUrl": "http://127.0.0.1:18800",
+  "failed": [],
+  "warnings": [
+    "LLM configured: model=gpt-5.6 without an API key: `control-openhands llm preset deepseek`"
+  ],
+  "passed": [
+    "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/verify-2026-12-23/canvas/bin/agent-canva",
+    "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/verify-2026-12-23/canvas/bin/agent-canva",
+    "port ingress:18800 listening: open",
+    "port agentServer:18801 listening: open",
+    "port frontend:18803 listening: open",
+    "served build matches this checkout's build inputs: served=a9e2a12acfbf88c8 run=a9e2a12acfbf88c8 revision=e5a46331471d",
+    "checkout build inputs unchanged since launch: launch=a9e2a12acfbf88c8 now=a9e2a12acfbf88c8",
+    "unauthenticated API rejected: status=401",
+    "authenticated settings readable: status=200",
+    "agent-server reachable: version=1.67.0",
+    "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+    "automation off (not run behind the front): status=404",
+    "UI loads without page errors: markers=none pageErrors=0 testidsInDom=0 (hidden included)"
+  ]
+}
