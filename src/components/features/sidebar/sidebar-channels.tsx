@@ -11,14 +11,7 @@ import { useChannels } from "#/hooks/query/use-documents";
 import { projectsQueryRoot } from "#/hooks/query/use-projects";
 import { useIsReadMember } from "#/hooks/query/use-member-sign-in";
 import { useNavigation } from "#/context/navigation-context";
-import { channelPath } from "#/utils/project-paths";
-
-/**
- * Channel names match without regard to case, as on the server (Python's
- * casefold); upper then lower case also folds letters such as "ß".
- */
-const foldName = (value: string) =>
-  decodeURIComponent(value).toUpperCase().toLowerCase();
+import { CHANNELS_PATH, channelPath } from "#/utils/project-paths";
 import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
 import { hoverRevealActionClassName } from "#/utils/hover-reveal-classes";
 import { cn } from "#/utils/utils";
@@ -28,6 +21,23 @@ import {
   SIDEBAR_ROW_INTERACTIVE_CLASS,
   sidebarNavRowClassName,
 } from "./sidebar-layout";
+
+function isOpenChannel(path: string, name: string) {
+  // The router accepts trailing slashes and the server trims the channel name.
+  const route = path.replace(/\/+$/, "");
+  const separator = route.lastIndexOf("/");
+  try {
+    return (
+      decodeURIComponent(route.slice(0, separator)).toLowerCase() ===
+        CHANNELS_PATH &&
+      decodeURIComponent(route.slice(separator + 1))
+        .trim()
+        .toLowerCase() === name.toLowerCase()
+    );
+  } catch {
+    return false;
+  }
+}
 
 function NewChannelInput({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation("openhands");
@@ -99,7 +109,7 @@ export function SidebarChannelsSection() {
     // Deleting the channel on screen leaves its page with nothing to show.
     onSuccess: (_, name) => {
       const path = getCurrentPath?.() ?? currentPath;
-      if (foldName(path) === foldName(channelPath(name))) {
+      if (isOpenChannel(path, name)) {
         navigate("/");
       }
     },

@@ -119,12 +119,17 @@ describe("Channels in the sidebar", () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/"));
   });
 
-  it("matches the open channel without regard to case", async () => {
+  it.each([
+    "/channels/people%20TEAM",
+    "/channels/people%20TEAM/",
+    "/%63hannels/People%20team",
+    "/channels/%20People%20team%20",
+  ])("leaves the deleted channel at %s", async (path) => {
     vi.spyOn(DocumentsService, "listChannels").mockResolvedValue([
       { name: "People team", artifact_count: 1 },
     ]);
     vi.spyOn(DocumentsService, "deleteChannel").mockResolvedValue(undefined);
-    renderChannels("/channels/people%20TEAM");
+    renderChannels(path);
 
     await userEvent.click(await screen.findByTestId("sidebar-channel-delete"));
     await userEvent.click(
