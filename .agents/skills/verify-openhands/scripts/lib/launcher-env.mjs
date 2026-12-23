@@ -9,10 +9,12 @@ import { pathToFileURL } from "node:url";
 // launch. Machine-scoped values (PATH, proxy, CA bundles: the pass-through
 // names) come from the current shell, because they can change between
 // sessions: a restart that replayed a stale proxy port could no longer reach
-// the model provider.
-export function launcherEnvFor(saved, current, passNames) {
+// the model provider. `keep` names saved values the shell must not replace:
+// what launch --server-env set explicitly (a toolchain PATH, say).
+export function launcherEnvFor(saved, current, passNames, keep = []) {
   const env = { ...saved };
   for (const name of passNames) {
+    if (keep.includes(name)) continue;
     if (current[name] !== undefined) env[name] = current[name];
     else delete env[name];
   }

@@ -202,8 +202,11 @@ export function ChatMessage({
       )}
     >
       <div
+        data-testid="chat-message-actions"
         className={cn(
-          "absolute -top-2.5 -right-2.5 z-10",
+          // The chat column clips horizontal overflow on narrow screens.
+          // Keep the action bar inside the bubble below md.
+          "absolute -top-2.5 right-0 md:-right-2.5 z-10",
           !isHovering || pendingStatus === "sending" ? "hidden" : "flex",
           "items-center gap-1",
         )}

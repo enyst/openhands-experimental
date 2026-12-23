@@ -267,6 +267,20 @@ describe("ChatMessage", () => {
     expect(screen.getByTestId("copy-to-clipboard")).toBeVisible();
   });
 
+  it.each(["user", "agent"] as const)(
+    "keeps the %s message's hover actions inside the bubble below md",
+    async (type) => {
+      const user = userEvent.setup();
+      render(<ChatMessage type={type} message="Hello" />);
+      await user.hover(screen.getByTestId(`${type}-message`));
+      const actions = screen.getByTestId("chat-message-actions");
+      expect(actions).toHaveClass("right-0", "md:-right-2.5");
+      expect(actions).not.toHaveClass("-right-2.5");
+      await user.click(screen.getByTestId("copy-to-clipboard"));
+      expect(await navigator.clipboard.readText()).toBe("Hello");
+    },
+  );
+
   it("should copy content to clipboard", async () => {
     const user = userEvent.setup();
     render(<ChatMessage type="user" message="Hello, World!" />);

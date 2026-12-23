@@ -17,6 +17,11 @@ Source: `src/routes/project-file.tsx`, `src/routes/channel.tsx`, `src/components
 - `F36.open`: a Markdown file's row on the project page (F32 files) shows `Version N` and its channel, and **Open** leads to `/projects/<project id>/files/<name>`: the document rendered (headings, lists, tables, task lists, images), the version select, `Saved by <member or conversation>`, the channel select, **Download version N**, and the comment threads beside it.
 - `F36.versions`: uploading the same name again makes version N+1 (unchanged bytes make none); the version select lists every version newest first, picking an older one renders it, and threads whose quote is not in the shown text are marked outdated.
 - `F36.comment`: selecting text inside one paragraph or cell opens the composer with the quote; posting adds a thread, the quote is highlighted, and clicking the highlight focuses the thread. Replies join the thread; **Resolve** hides it (shown again under **Show resolved (N)** with `Resolved by <name>`) and **Reopen** brings it back.
+- `F36.names`: comments, replies, `Resolved by` and `Saved by` name who did it:
+  a member by their GitHub profile name (their login when they have none, or
+  when another member has that name), an agent with a key by the name it got on
+  the Members page (F34.agent-keys; no two share one), and a project
+  conversation by its title. The name is the one they had at the time.
 - `F36.agent-loop`: asked to address the comments, a project conversation's `read_artifact` shows `<open_comments count=N>`; it saves a new version with `base_version`, replies and resolves; the open page picks the change up on focus or within 15 s, without a reload.
 - `F36.replace`: uploading a file over an existing name asks first, naming the version it would replace (`… is at version N now …`); **Cancel** keeps the file as it is and **Replace** saves version N+1 on that version.
 - `F36.stale`: a save whose base is not the current version is refused with `409` and the file is unchanged; the page says so in words (`… changed while you were deciding: it is at version N now. Nothing was replaced. …`), and the agent's tool reports it in plain words.
@@ -51,6 +56,18 @@ a real LLM; the other recipes need none.
   text, `testid=project-file-version` reads `Version 2 (current)` and offers
   version 1, and `testid=project-file-saved-by` reads `Saved by This computer`.
 
+- **Download the selected document version (`F36.versions`).** Use a
+  disposable `plan.md` with different, recognizable text in each version.
+  Confirm **Replace** on the second upload, then open the row’s **Open** link.
+  On both `browser viewport desktop` and `browser viewport phone`, select
+  version 1 with `browser select 'testid=project-file-version' 1` and wait for
+  its text in `testid=markdown-document`. Click
+  `testid=project-file-download-version` (labeled **Download version 1**).
+  Wait for a new download with `browser downloads --last 1 --inspect
+  --contains '<version 1 text>'`. The path ends in `-plan.md` and the saved
+  contents match the version 1 fixture. Repeat for version 2 with its own
+  text and **Download version 2**. Record distinct evidence for each viewport.
+
 - **Comment (`F36.comment`).** Put a bold word in the file, then `browser
   dblclick 'testid=markdown-document >> strong'` selects it and
   `testid=document-comment-composer` shows the quote. Fill its textbox and
@@ -61,6 +78,13 @@ a real LLM; the other recipes need none.
   `testid=document-thread-resolve` hides the thread;
   `testid=document-show-resolved` shows it with `Resolved by`, and
   `testid=document-thread-reopen` brings it back.
+
+- **Names (`F36.names`).** On a run with F33's sign-in stand-in, signed in as
+  `qa-writer`, comment as above, then reply with an agent key (next recipe;
+  `node "$SI" key write` prints the agent's name): `browser text
+  'testid=document-thread'` has `QA Writer` over the comment and the agent's
+  name over the reply, and `testid=project-file-saved-by` reads `Saved by QA
+  Writer`.
 
 - **Agent reply and resolve without an LLM (`F36.agent-loop`, partial).** As
   the harness's agent key: `control-openhands api POST
