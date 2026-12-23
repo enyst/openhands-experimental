@@ -108,31 +108,55 @@ Preconditions:
 - **Writer, bridge and outside author (`F33.prompt-author`).** Use the paired
   Server with [#74](https://github.com/enyst/openhands-agent-server/pull/74),
   the sign-in stand-in, trusted member tokens and `key write`. Give `qa-reader`
-  a read invite as in `F33.read-member-no-setup`. Run once at `browser viewport
-  desktop` and again at `browser viewport phone`, with a new conversation and
-  fresh browser profiles at each size. Create the conversation over
-  `POST /api/conversations` using the writer's stand-in session (`WC`), a
-  disposable `LocalWorkspace`, and a placeholder model (no initial message,
-  `autotitle: false`, `tools: []`, model base URL `http://127.0.0.1:9/v1`).
-  Post to `/api/conversations/<id>/events` three times with `run: false` and
-  distinct text. Use `WC` with its local `Origin` for `QA writer prompt`,
-  the bridge's bearer key (`W`) for `QA bridge prompt`, and the same key with
-  `X-OpenHands-On-Behalf-Of: id=qa%3Aexternal-reader&name=Dana+Example` for
-  `QA relayed prompt`. Each POST succeeds. The author of the third stored
-  `MessageEvent` is `{id: "qa:external-reader", name: "Dana Example"}`.
-  The second retains the bridge identity, and `sender` is null for all three.
-  Sign in separately as `qa-writer` and `qa-reader`. Open the conversation,
-  `browser reload`, and wait for `testid=user-message >> has-text=QA relayed prompt`.
+  a read invite as in `F33.read-member-no-setup`. Use a new conversation and a
+  new workspace for each viewport. `BASE_URL` is the run's `baseUrl`, `WC` is
+  the writer's stand-in cookie, `W` is the bridge key, and `SIZE` is `desktop`
+  or `phone`. Run this setup once per size.
+
+  ```sh
+  WORKSPACE="$OH_VERIFY_RUN/workspace/qa-author-$SIZE"
+  mkdir -p "$WORKSPACE"
+  writer_call() {
+    curl -fsS -H "Cookie: $WC" -H "Origin: $BASE_URL" -H 'X-OH-Auth: 1' \
+      -H 'Content-Type: application/json' "$@"
+  }
+  bridge_call() {
+    curl -fsS -H "Authorization: Bearer $W" -H 'Content-Type: application/json' "$@"
+  }
+  prompt_body() {
+    jq -nc --arg text "$1" '{content:[{type:"text",text:$text}],run:false}'
+  }
+  BODY=$(jq -nc --arg dir "$WORKSPACE" '{workspace:{kind:"LocalWorkspace",working_dir:$dir},agent_settings:{agent_kind:"openhands",llm:{model:"openai/qa-placeholder",api_key:"qa-placeholder",base_url:"http://127.0.0.1:9/v1",num_retries:0},tools:[]},autotitle:false}')
+  CID=$(writer_call "$BASE_URL/api/conversations" -d "$BODY" | jq -er .id)
+  EVENTS="$BASE_URL/api/conversations/$CID/events"
+  writer_call "$EVENTS" -d "$(prompt_body 'QA writer prompt')" | jq -e '.success == true'
+  bridge_call "$EVENTS" -d "$(prompt_body 'QA bridge prompt')" | jq -e '.success == true'
+  bridge_call "$EVENTS" -H 'X-OpenHands-On-Behalf-Of: id=qa%3Aexternal-reader&name=Dana+Example' \
+    -d "$(prompt_body 'QA relayed prompt')" | jq -e '.success == true'
+  writer_call "$EVENTS/search?source=user" | jq '[.items[] | select(.kind == "MessageEvent") | {author,sender}]'
+  ```
+
+  The three stored authors are the writer, the bridge, and
+  `{id: "qa:external-reader", name: "Dana Example"}`. `sender` is null for all
+  three. For each viewer, run `control-openhands browser reset`, then
+  `control-openhands browser viewport "$SIZE"`. Select `qa-writer` or
+  `qa-reader` with `node "$SI" as <person>`, navigate to `/`, and click **Sign in
+  with GitHub**. Use the invite URL in place of `/` for the reader's first sign-in.
+  Run `control-openhands onboard --skip`, then `control-openhands browser goto
+  "/conversations/$CID"` and `control-openhands browser reload`. Wait for
+  `testid=user-message >> has-text=QA relayed prompt`.
+
   Inspect `testid=message-author` **inside each prompt's `testid=user-message`**.
   The writer sees `[no label, <bridge name>, Dana Example]`. The reader sees
-  `[QA Writer, <bridge name>, Dana Example]`. Capture each viewer and viewport
-  separately, including the loaded build and the three visible prompts.
+  `[QA Writer, <bridge name>, Dana Example]`. For each viewer and viewport,
+  capture the three visible prompts and the loaded build using the page's
+  `/verify-revision.txt` response and loaded application asset names.
   In the run-private `auth_log.jsonl` compare the three `POST` rows for
   `params.conversation_id` and the `/api/conversations/{conversation_id}/events`
   route. The writer row identifies `QA Writer`. Both bridge rows retain the
   bridge's `subject` and `name`. Only the relayed row has `on_behalf_of`, which
   contains the outside author's ID and display name. Save a projection of
-  those fields only. No Slack account or service is needed.
+  those fields only. This recipe requires neither Slack nor a model provider.
 - **Exit filter for readers (`F33.reader-exit-filter`).** After `trust` and `node "$SI" key write` / `key read` (`W`, `RK` as in `F33.agent-keys`). A stand-in model in the Workers AI shape on a free port, which calls anything with `sk-synthetic` a secret: a `python3` `BaseHTTPRequestHandler` on `127.0.0.1:18975` whose `POST` answers `{"success":true,"result":{"answers":{"leak":{"type":"noul","noul":P}}}}`, with `P` `0.95` when `json.dumps(body["state"])` contains `sk-synthetic` and `0.02` otherwise, and `401` unless `Authorization` is `Bearer stand-in-token`. Off first: `grep 'exit filter' "$OH_VERIFY_RUN/private/stack.log" | tail -1` has `the exit filter is off`. In Settings → Application as a Writer, check the disabled switch and keyring guidance. Reader and Guest have no switch and receive 403 for status and changes. Provision with the run's bus (`export DBUS_SESSION_BUS_ADDRESS=$(jq -r .DBUS_SESSION_BUS_ADDRESS "$OH_VERIFY_RUN/private/launcher-env.json")`), `echo http://127.0.0.1:18975/run | node auth/secrets.mjs set exit-filter-url`, `echo stand-in-token | node auth/secrets.mjs set exit-filter-token`, `node auth/secrets.mjs status` lists both `stored`, `control-openhands restart`. As a Writer, confirm Configured · Off, the Cloudflare disclosure and the outage notice. Turn the check on, reload, verify Active on this host, then switch off and verify Off after restart. Turn it back on and restart for the remaining checks. The log now has `the exit filter checks what readers get, with 127.0.0.1:18975.` Plant a token where readers can read it: `POST /api/profiles/leak-demo` with `$W` and `{"llm":{"model":"openai/gpt-4o","api_key":"sk-placeholder","base_url":"https://proxy.test/v1?key=sk-synthetic-0123456789abcdef"}}` (`201`), then `POST /api/profiles/leak-demo/activate` (`200`). `GET /api/settings` with `$W` shows that `base_url`; with `$RK` it is the `503` `held_back` body, and a Guest cookie (`F33.guest`) gets the same `503`; `tail -n 1 "$OH_VERIFY_RUN/private/state/audit.jsonl"` includes `exit_filter.held` with `transport` set to `http`, `score` 0.95 and a generated request ID. Audit checks assume a fresh rate window. Expect no raw route, IP or payload. `GET /api/conversations/count` with `$RK` is `200`. In the browser as Guest, `/` opens (Home with the `Read access` note) and Settings → LLM shows `Failed to load profiles` (the profile list carries the token too; screenshot `--feature F33.reader-exit-filter --name guest-llm-settings`). Sockets, with Node's `WebSocket`: open `<ws baseUrl>/sockets/bash-events` once with `Authorization: Bearer $W` and once with `$RK`; `POST /api/bash/start_bash_command` with `$W` and `{"command":"echo hello-plain"}`: both sockets get `BashCommand` and `BashOutput`; then `{"command":"echo sk-synthetic-0123456789abcdef"}`: the writer's socket gets both events, the reader's closes with `1008` `Held back from read access`, and the held record in `audit.jsonl` has `transport` set to `socket`. Run `npx vitest run __tests__/scripts/front.test.ts -t "single deadline|multi-piece page|last frames"` with the slow synthetic stand-in. Check that expiry stops new pieces, records `unavailable` with `timeout` and no clear verdict, preserves the permitted HTTP status and exact body, and delivers queued frames in order before normal close. A positive decision completed before expiry still wins. Model down: stop the stand-in (by its PID): `GET /api/conversations/count` still answers `200` for both `$RK` and `$W`. The reader receives the same permitted count and `audit.jsonl` records `exit_filter.unavailable` for the reader. Start it again and put the profile back without the token (`POST` it again without `base_url`, then `activate`): `$RK` on `GET /api/settings` is `200`. Clean up with `secret-tool clear service openhands-agent-canvas account canvas-auth-exit-filter-url` (and `…-token`) and `restart`.
 - **Keyring secrets (`F33.keyring-secrets`).** With the stand-in's own keyring: `export DBUS_SESSION_BUS_ADDRESS=$(jq -r .DBUS_SESSION_BUS_ADDRESS "$OH_VERIFY_RUN/private/launcher-env.json")`, `node auth/secrets.mjs status` lists both entries `stored`. `secret-tool clear service openhands-agent-canvas account canvas-auth-github-client-secret`, `status` now says `github-client-secret (canvas-auth-github-client-secret): no canvas-auth-github-client-secret entry`; `control-openhands restart`; `/auth/config` `.providers` is `["google"]` and `curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: <baseUrl>' -H 'X-OH-Auth: 1' -H 'Content-Type: application/json' -d '{}' <baseUrl>/auth/github/begin` is `404`. `printf %s stand-in-secret | node auth/secrets.mjs set github-client-secret` (`github-client-secret stored in Secret Service.`), restart: both providers again, with the same `/auth/jwks.json` `kid`. In a shell without `DBUS_SESSION_BUS_ADDRESS`, `printf x | node auth/secrets.mjs set github-client-secret` exits `1` with `No keyring: there is no D-Bus session …`.
 - Afterwards stop the stand-in (`kill $(jq .pid "$OH_VERIFY_RUN/private/sign-in-standin/standin.json")`; `standin.json` gains `stoppedAt`; the `OH_CANVAS_*` sign-in keys, the bus address and the `OH_AUTH_PUBLIC_KEYS_0_*` trust leave `launcher-env.json`, and the fixture's D-Bus session and keyring end) and `control-openhands restart`, or stop the run.
