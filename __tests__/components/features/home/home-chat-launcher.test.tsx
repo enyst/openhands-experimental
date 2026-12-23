@@ -1,5 +1,11 @@
 import { useConversationLaunchStore } from "#/stores/conversation-launch-store";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
@@ -17,12 +23,14 @@ import AutomationService from "#/api/automation-service/automation-service.api";
 import WorkspacesService from "#/api/workspaces-service/workspaces-service.api";
 import SettingsService from "#/api/settings-service/settings-service.api";
 import { MOCK_DEFAULT_USER_SETTINGS } from "#/mocks/handlers";
+import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import ProfilesService from "#/api/profiles-service/profiles-service.api";
 import GitService from "#/api/git-service/git-service.api";
 import { useHomeStore } from "#/stores/home-store";
 import { HOME_PROMPT_DRAFT_KEY } from "#/hooks/chat/use-draft-persistence";
 import { useModelStore } from "#/stores/model-store";
 import {
+  useChatInputLlmProfileState,
   clearPendingHomeModelPick,
   hasPendingHomeModelPick,
   markHomeModelPick,
@@ -1216,6 +1224,7 @@ describe("HomeChatLauncher", () => {
         ],
         active_profile: null,
       });
+    markHomeModelPick(cloudBackend.backend.id, cloudBackend.orgId);
     useModelStore.setState({ homeLlmProfile: pick });
     const createSpy = vi
       .spyOn(AgentServerConversationService, "createConversation")
@@ -1473,6 +1482,70 @@ describe("HomeChatLauncher", () => {
     expect(
       screen.queryByTestId("recommended-automations-rail"),
     ).not.toBeInTheDocument();
+  });
+
+  it("uses a Cloud owner's pick once and shows the saved profile on returning Home", async () => {
+    const orgId = "org-a";
+    mockUseActiveBackend.mockReturnValue({ ...cloudBackend, orgId });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(
+      ["cloud-current-user", cloudBackend.backend.id, orgId, 0],
+      { role: "owner" },
+    );
+    vi.spyOn(AgentProfilesService, "listProfiles").mockResolvedValue({
+      profiles: [],
+      active_agent_profile_id: null,
+    });
+    vi.spyOn(ProfilesService, "listProfiles").mockResolvedValue({
+      profiles: ["Fast", "Smart"].map((name) => ({
+        name,
+        model: name,
+        base_url: null,
+        api_key_set: true,
+      })),
+      active_profile: "Fast",
+    });
+    const createSpy = vi
+      .spyOn(AgentServerConversationService, "createConversation")
+      .mockResolvedValue(makeConversationResponse());
+    const renderPicker = () =>
+      renderHook(useChatInputLlmProfileState, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
+    const first = renderLauncher(client);
+    const picker = renderPicker();
+    await waitFor(() =>
+      expect(picker.result.current.currentProfileName).toBe("Fast"),
+    );
+    act(() => picker.result.current.selectProfile("Smart"));
+    expect(picker.result.current.currentProfileName).toBe("Smart");
+    expect(mockSwitchAndLog).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("stub-chat-submit"));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy.mock.lastCall?.[0]).toMatchObject({
+      llmProfile: "Smart",
+      suppressRouterAtStart: true,
+    });
+    await waitFor(() =>
+      expect(hasPendingHomeModelPick(cloudBackend.backend.id, orgId)).toBe(
+        false,
+      ),
+    );
+    first.unmount();
+    picker.unmount();
+
+    renderLauncher(client);
+    const next = renderPicker();
+    expect(next.result.current.currentProfileName).toBe("Fast");
+    await user.click(screen.getByTestId("stub-chat-submit"));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2));
+    expect(createSpy.mock.lastCall?.[0]?.llmProfile).toBeUndefined();
+    expect(createSpy.mock.lastCall?.[0]?.suppressRouterAtStart).toBeUndefined();
   });
 
   it("suppresses route-at-start on a home send after a home model pick, and clears the pending pick (#19138)", async () => {

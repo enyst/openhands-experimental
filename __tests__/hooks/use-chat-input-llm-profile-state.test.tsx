@@ -119,6 +119,7 @@ vi.mock("#/hooks/query/use-experimental-features", async (importOriginal) => ({
 // eslint-disable-next-line import/first
 import {
   clearPendingHomeModelPick,
+  markHomeModelPick,
   hasPendingHomeModelPick,
   useChatInputLlmProfileState,
 } from "#/hooks/use-chat-input-llm-profile-state";
@@ -270,7 +271,7 @@ describe("useChatInputLlmProfileState", () => {
       );
     });
 
-    it("activates a home pick instead of editing the activated agent profile", async () => {
+    it("holds an owner's home pick instead of activating it org-wide", async () => {
       const { result } = renderState();
       // Until the instance config arrives the pill still names "Smart".
       await waitFor(() =>
@@ -279,8 +280,10 @@ describe("useChatInputLlmProfileState", () => {
 
       result.current.selectProfile("Smart");
 
-      expect(switchAndLog).toHaveBeenCalledWith(null, "Smart");
+      expect(setHomeLlmProfile).toHaveBeenCalledWith("Smart");
+      expect(switchAndLog).not.toHaveBeenCalled();
       expect(updateAgentProfileMock).not.toHaveBeenCalled();
+      expect(hasPendingHomeModelPick("b1", null)).toBe(true);
     });
   });
 
@@ -880,6 +883,19 @@ describe("useChatInputLlmProfileState", () => {
     expect(switchAndLog).toHaveBeenCalledWith(null, "Smart");
   });
 
+  it("holds a Cloud owner's home pick without an owning agent profile", () => {
+    backendKind.kind = "cloud";
+    useOptionalConversationIdMock.mockReturnValue({ conversationId: null });
+
+    const { result } = renderState();
+    result.current.selectProfile("Smart");
+
+    expect(setHomeLlmProfile).toHaveBeenCalledWith("Smart");
+    expect(switchAndLog).not.toHaveBeenCalled();
+    expect(updateAgentProfileMock).not.toHaveBeenCalled();
+    expect(hasPendingHomeModelPick("b1", null)).toBe(true);
+  });
+
   it("holds a member's home pick for the next launch instead of activating it", () => {
     // A home activate hits the org-gated endpoint, which a cloud member could
     // only 403 on; the pick is sent with the next home launch instead.
@@ -970,6 +986,7 @@ describe("useChatInputLlmProfileState", () => {
     },
   ])("$description", ({ conversationId, pick, expected }) => {
     useOptionalConversationIdMock.mockReturnValue({ conversationId });
+    markHomeModelPick("b1", null);
     modelStoreState = { ...modelStoreState, homeLlmProfile: pick };
 
     const { result } = renderState();
