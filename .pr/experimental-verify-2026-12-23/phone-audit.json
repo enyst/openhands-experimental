@@ -1,0 +1,20 @@
+[
+  {
+    "subject": "member:974d763e-f7ae-4a9e-8a93-2929b1aa2134",
+    "name": "QA Writer",
+    "on_behalf_of": null
+  },
+  {
+    "subject": "member:agent:0c952c1c-fcc1-4121-9014-132b4fd93097",
+    "name": "verify harness (write 81d452)",
+    "on_behalf_of": null
+  },
+  {
+    "subject": "member:agent:0c952c1c-fcc1-4121-9014-132b4fd93097",
+    "name": "verify harness (write 81d452)",
+    "on_behalf_of": {
+      "id": "qa:external-reader",
+      "name": "Dana Example"
+    }
+  }
+]
