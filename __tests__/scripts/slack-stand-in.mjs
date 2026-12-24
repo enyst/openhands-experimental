@@ -105,7 +105,8 @@ export async function startSlackStandIn() {
       return;
     }
     const params = Object.fromEntries(new URLSearchParams(body));
-    const fault = faults.get(method)?.shift();
+    let fault = faults.get(method)?.shift();
+    if (typeof fault === "function") fault = fault();
     if (fault === "after") {
       // Done, but the answer is lost on the way back.
       methods[method](params);
@@ -137,7 +138,7 @@ export async function startSlackStandIn() {
     reactions,
     setScopes: (value) => (scopes = value),
     revokeTokens: () => (revoked = true),
-    /** Make the next call of a method answer this, or "after" (lost answer). */
+    /** Make the next call of a method answer this, or "after" (lost answer); a function runs first. */
     failNext(method, fault) {
       faults.set(method, [...(faults.get(method) ?? []), fault]);
     },

@@ -64,7 +64,14 @@ const AUTH_ERRORS = new Set([
 /** Slack did nothing, and says so. Its other failures may have done it. */
 const NOT_DONE = new Set(["ratelimited", "service_unavailable"]);
 const MAYBE_DONE = new Set(["fatal_error", "internal_error"]);
-const NOT_SENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+const NOT_SENT = new Set([
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ENOTFOUND",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
 
 /** Call the Web API; throws DeliveryError, with Slack's own code as message. */
 export function createSlackApi({ fetchImpl = globalThis.fetch } = {}) {
@@ -102,6 +109,8 @@ export function createSlackApi({ fetchImpl = globalThis.fetch } = {}) {
 
 const nameOf = (user) =>
   user.profile?.display_name || user.profile?.real_name || user.name || user.id;
+
+const isGuest = (user) => user.is_restricted || user.is_ultra_restricted;
 
 /** The workspace and bot behind two tokens; throws a sentence for the form. */
 export async function checkSlackTokens(call, { botToken, appToken }) {
@@ -157,6 +166,11 @@ export async function findSlackPeople(call, botToken, names, known) {
     if (found.length > 1)
       throw new Error(
         `More than one person is called ${entry}. Use their member ID, from their Slack profile.`,
+      );
+    // People choose their names themselves, guests too.
+    if (isGuest(found[0]) && found[0].id.toLowerCase() !== wanted)
+      throw new Error(
+        `${entry} is a guest in this workspace. To allow them, use their member ID: ${found[0].id}.`,
       );
     return { id: found[0].id, name: entry };
   });
@@ -221,12 +235,7 @@ export function createSlackApp({
     if (list !== "everyone") return list.some(({ id }) => id === user.id);
     // Everyone in the workspace: not its guests, nor people from others
     // who share a channel with it.
-    return (
-      user.team_id === team.id &&
-      !user.is_restricted &&
-      !user.is_ultra_restricted &&
-      !user.is_stranger
-    );
+    return user.team_id === team.id && !isGuest(user) && !user.is_stranger;
   }
 
   /** A Slack message as plain text, with names for ids. */
@@ -249,7 +258,11 @@ export function createSlackApp({
       .join("\n");
   }
 
-  /** What was said in a thread before OpenHands was asked to join. */
+  /**
+   * What was said in a thread before OpenHands was asked to join, by people
+   * who may ask it themselves: anything else could steer the agent in the
+   * name of whoever asks.
+   */
   async function earlierMessages({ channel, thread_ts: thread, ts }) {
     if (!thread) return "";
     const { messages } = await call(botToken, "conversations.replies", {
@@ -259,14 +272,20 @@ export function createSlackApp({
       limit: "200",
     });
     const lines = [];
+    let leftOut = 0;
     for (const message of messages
       .filter((m) => m.ts !== ts)
       .slice(-EARLIER_MESSAGES)) {
-      const name = message.user
-        ? await personName(message.user)
-        : (message.username ?? "An app");
-      lines.push(`${name}: ${await plainText(message)}`);
+      const user =
+        message.user && (await person(message.user).catch(() => null));
+      if (user && (user.id === botId || mayAsk(user)))
+        lines.push(`${nameOf(user)}: ${await plainText(message)}`);
+      else leftOut += 1;
     }
+    if (leftOut)
+      lines.unshift(
+        `(Left out: ${leftOut} from people or apps that may not use OpenHands.)`,
+      );
     if (!lines.length) return "";
     return `Said earlier in this Slack thread, for context:\n\n${lines.join("\n")}\n\nThe message to you:\n\n`;
   }
@@ -338,7 +357,8 @@ export function createSlackApp({
       const before = first ? await earlierMessages(event).catch(() => "") : "";
       return {
         text: before + (await plainText(event)),
-        author: { id: `slack:${id}`, name: nameOf(user) },
+        // Anyone in Slack can take a member's name.
+        author: { id: `slack:${id}`, name: `${nameOf(user)} (Slack)` },
       };
     },
 

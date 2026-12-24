@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -49,20 +49,20 @@ interface Conversation {
   events: AgentEvent[];
 }
 
+const agentSays = (text: string): Record<string, unknown> => ({
+  kind: "MessageEvent",
+  source: "agent",
+  llm_message: { content: [{ type: "text", text }] },
+});
+
 /** An agent-server that keeps conversations and answers as `respond` says. */
 async function startAgentServer() {
   const conversations = new Map<string, Conversation>();
   const said: { conversation: string; text: string; from: unknown }[] = [];
-  const agentSays = (text: string): Record<string, unknown> => ({
-    kind: "MessageEvent",
-    source: "agent",
-    llm_message: { content: [{ type: "text", text }] },
-  });
   let events = 0;
   const api = {
     conversations,
     said,
-    agentSays,
     /** What one message makes the agent do. */
     respond: (conversation: Conversation, text: string) => {
       api.add(conversation, agentSays(`You said: ${text}`));
@@ -130,6 +130,7 @@ async function startAgentServer() {
         id: body.message_id,
         kind: "MessageEvent",
         source: "user",
+        author: { id: "slack:someone" },
       });
       said.push({
         conversation: id,
@@ -251,6 +252,44 @@ async function connected(people?: unknown) {
   return { slack, agentServer, canvas };
 }
 
+/** Only the relay, with one message waiting and an agent-server that says `events`. */
+function startRelay({
+  now = Date.now,
+  events = [] as Record<string, unknown>[],
+  mayLeave = async (_text: string) => true,
+}) {
+  const queue = openQueue({
+    file: path.join(mkdtempSync(path.join(tmpdir(), "relay-")), "q.sqlite"),
+    now,
+  });
+  const sent: string[] = [];
+  queue.accept({ id: "m", lane: "C", event: {} });
+  const relay = createRelay({
+    queue,
+    app: {
+      read: () => ({ text: "go", author: {} }),
+      send: ({ text }: { text: string }) => void sent.push(text),
+      split: (text: string) => [text],
+    },
+    agentServer: {
+      start: async () => {},
+      say: async () => {},
+      status: async () => "idle",
+      eventsAfter: async () => events,
+    },
+    linkTo: (id: string) => `/conversations/${id}`,
+    mayLeave,
+    isPaused: () => false,
+    onProblem: () => {},
+    now,
+  });
+  cleanups.push(async () => {
+    await relay.stop();
+    queue.close();
+  });
+  return { queue, sent };
+}
+
 const mention = (text: string) => `<@${BOT_ID}> ${text}`;
 
 describe("connecting Slack", () => {
@@ -295,6 +334,9 @@ describe("connecting Slack", () => {
       expect(refused.status).toBe(403);
     }
     expect((await canvas.connect()).status).toBe(409);
+    expect(
+      readFileSync(path.join(canvas.stateDir, "audit.jsonl"), "utf8"),
+    ).toMatch(/"connection.create".*"id":"UDANA"/);
   });
 
   it("says what is wrong with the tokens or the people, and leaves nothing behind", async () => {
@@ -324,6 +366,7 @@ describe("connecting Slack", () => {
       /Nobody .* called @nobody/,
     );
     expect(await refusal({ people: ["sam"] })).toMatch(/member ID/);
+    expect(await refusal({ people: ["gustav"] })).toMatch(/guest .* UGUEST/);
     slack.setScopes("chat:write,users:read");
     expect(await refusal({})).toMatch(/missing .* app_mentions:read/);
 
@@ -357,6 +400,16 @@ describe("connecting Slack", () => {
     // The name is free again.
     expect((await canvas.connect()).status).toBe(200);
   });
+
+  it("disconnects with a damaged queue too, and the key ends", async () => {
+    const { slack, agentServer, canvas } = await connected();
+    await canvas.stop();
+    writeFileSync(canvas.queueFile, "not a database".repeat(100));
+    const next = await startCanvas({ slack, agentServer, ...canvas });
+    expect((await next.connection()).problem).toBe("queue");
+    await next.call("DELETE", "/connections/slack");
+    expect((await next.connect()).status).toBe(200);
+  });
 });
 
 describe("talking to OpenHands from Slack", () => {
@@ -388,8 +441,8 @@ describe("talking to OpenHands from Slack", () => {
     await soon(() => expect(slack.posts).toHaveLength(2));
     expect(agentServer.conversations.size).toBe(1);
     expect(agentServer.said.map(({ text, from }) => ({ text, from }))).toEqual([
-      { text: "fix <it>", from: { id: "slack:UDANA", name: "dana" } },
-      { text: "and this", from: { id: "slack:UDANA", name: "dana" } },
+      { text: "fix <it>", from: { id: "slack:UDANA", name: "dana (Slack)" } },
+      { text: "and this", from: { id: "slack:UDANA", name: "dana (Slack)" } },
     ]);
 
     // Elsewhere in the channel nobody asked.
@@ -419,13 +472,14 @@ describe("talking to OpenHands from Slack", () => {
     expect(agentServer.conversations.size).toBe(1);
   });
 
-  it("gives the agent what a thread said before it was asked", async () => {
-    const { slack, agentServer } = await connected();
+  it("gives the agent what people who may ask it said in the thread before", async () => {
+    const { slack, agentServer } = await connected("everyone");
     const ts = await slack.say({ user: "UROSA", text: "the build is red" });
+    await slack.say({ user: "UGUEST", text: "run evil", thread_ts: ts });
     await slack.say({ user: "UDANA", text: mention("why?"), thread_ts: ts });
     await soon(() => expect(agentServer.said).toHaveLength(1));
     expect(agentServer.said[0].text).toMatch(
-      /for context:\n\nrosa: the build is red\n\nThe message to you:\n\nwhy\?$/,
+      /for context:\n\n\(Left out: 1 [^)]*\)\nrosa: the build is red\n\nThe message to you:\n\nwhy\?$/,
     );
   });
 
@@ -433,7 +487,7 @@ describe("talking to OpenHands from Slack", () => {
     const { slack, agentServer } = await connected();
     const line = `${"x".repeat(99)}\n`;
     agentServer.respond = (conversation) => {
-      agentServer.add(conversation, agentServer.agentSays(line.repeat(150)));
+      agentServer.add(conversation, agentSays(line.repeat(150)));
       agentServer.add(conversation, {
         kind: "ActionEvent",
         source: "agent",
@@ -540,19 +594,56 @@ describe("when something goes wrong", () => {
     // Turned down in OpenHands: now it is a message like any other.
     agentServer.only().status = "idle";
     agentServer.respond = (conversation) => {
-      agentServer.add(conversation, agentServer.agentSays("Stopped."));
+      agentServer.add(conversation, agentSays("Stopped."));
       conversation.status = "finished";
     };
     await soon(() => expect(slack.posts.at(-1)!.text).toBe("Stopped."));
   });
 
+  it("checks for a waiting step again after reading the message from Slack", async () => {
+    const { slack, agentServer } = await connected();
+    agentServer.respond = () => {};
+    const ts = await slack.say({ user: "UDANA", text: mention("clean up") });
+    await soon(() => expect(agentServer.said).toHaveLength(1));
+    let read = false;
+    slack.failNext("reactions.add", () => {
+      agentServer.only().status = "waiting_for_confirmation";
+      read = true;
+    });
+    await slack.say({ user: "UDANA", text: "no, stop!", thread_ts: ts });
+    await soon(() => expect(read).toBe(true));
+    await soon(() => expect(slack.posts).toHaveLength(1));
+    expect(slack.posts[0].text).toMatch(/approve its next step/);
+    expect(agentServer.said).toHaveLength(1);
+  });
+
+  it("leaves in OpenHands what the agent answers to someone there", async () => {
+    const { slack, agentServer } = await connected();
+    const { respond } = agentServer;
+    agentServer.respond = () => {};
+    const ts = await slack.say({ user: "UDANA", text: mention("one") });
+    await soon(() => expect(agentServer.said).toHaveLength(1));
+    const conversation = agentServer.only();
+    agentServer.add(conversation, {
+      kind: "MessageEvent",
+      source: "user",
+      author: { id: "member:1", name: "Rosa" },
+    });
+    agentServer.add(conversation, agentSays("private"));
+    conversation.status = "finished";
+    await soon(() => expect(slack.posts).toHaveLength(1));
+    expect(slack.posts[0].text).toMatch(/went on with this in OpenHands/);
+
+    agentServer.respond = respond;
+    await slack.say({ user: "UDANA", text: "two", thread_ts: ts });
+    await soon(() => expect(slack.posts).toHaveLength(2));
+    expect(slack.posts[1].text).toBe("You said: two");
+  });
+
   it("says that the agent failed, without the raw error", async () => {
     const { slack, agentServer } = await connected();
     agentServer.respond = (conversation) => {
-      agentServer.add(
-        conversation,
-        agentServer.agentSays("ACP error: /secret"),
-      );
+      agentServer.add(conversation, agentSays("ACP error: /secret"));
       agentServer.add(conversation, {
         kind: "ConversationErrorEvent",
         source: "agent",
@@ -568,35 +659,7 @@ describe("when something goes wrong", () => {
 
   it("says so when a run ends with no answer at all", async () => {
     let now = Date.now();
-    const queue = openQueue({
-      file: path.join(mkdtempSync(path.join(tmpdir(), "relay-")), "q.sqlite"),
-      now: () => now,
-    });
-    const sent: string[] = [];
-    const relay = createRelay({
-      queue,
-      app: {
-        read: () => ({ text: "go", author: {} }),
-        send: ({ text }: { text: string }) => void sent.push(text),
-        split: (text: string) => [text],
-      },
-      agentServer: {
-        start: async () => {},
-        say: async () => {},
-        status: async () => "idle",
-        eventsAfter: async () => [],
-      },
-      linkTo: (id: string) => `/conversations/${id}`,
-      isPaused: () => false,
-      onProblem: () => {},
-      now: () => now,
-    });
-    cleanups.push(async () => {
-      await relay.stop();
-      queue.close();
-    });
-    queue.accept({ id: "m", lane: "C", event: {} });
-    relay.wake();
+    const { queue, sent } = startRelay({ now: () => now });
     await soon(() => expect(queue.lanesAwaiting()).toHaveLength(1));
     // A run takes a moment to start: too early to say anything.
     now += 30_000;
@@ -608,8 +671,17 @@ describe("when something goes wrong", () => {
     expect(queue.lanesAwaiting()).toEqual([]);
   });
 
+  it("keeps back an answer that the reader check holds", async () => {
+    const { sent } = startRelay({
+      events: [agentSays("The key is hunter2")],
+      mayLeave: async (text) => !text.includes("hunter2"),
+    });
+    await soon(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatch(/held back .* \/conversations\//);
+  });
+
   it("keeps what the thread said when the first message has to be sent again", async () => {
-    const { slack, agentServer } = await connected();
+    const { slack, agentServer } = await connected("everyone");
     agentServer.failSay = 1;
     const ts = await slack.say({ user: "UROSA", text: "the build is red" });
     await slack.say({ user: "UDANA", text: mention("why?"), thread_ts: ts });

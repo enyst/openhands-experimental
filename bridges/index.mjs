@@ -45,6 +45,8 @@ function readPeople(value) {
  * @param {{ read: Function, write: Function, remove: Function } | null} options.keyring
  * @param {string | null} options.keyringMissing Why there is no keyring
  * @param {ReturnType<typeof import("../auth/store.mjs").openMemberStore>} options.store
+ * @param {(text: string) => Promise<boolean>} [options.mayLeave] Asked before a
+ *   reply goes out: a whole channel reads it
  * @param {string} options.publicUrl Where people open Canvas, for links
  * @param {typeof fetch} [options.fetchImpl]
  * @param {(m: string) => void} [options.log]
@@ -54,6 +56,7 @@ export function createConnections({
   keyring,
   keyringMissing,
   store,
+  mayLeave = async () => true,
   publicUrl,
   fetchImpl = globalThis.fetch,
   log = () => {},
@@ -134,6 +137,7 @@ export function createConnections({
         signal: cut.signal,
       }),
       linkTo: (id) => `${publicUrl}conversations/${id}`,
+      mayLeave,
       isPaused: () => bridge.settings.paused,
       onProblem: fail,
       log,
@@ -277,7 +281,13 @@ export function createConnections({
         try {
           keyring.write(
             SLACK_SECRETS,
-            JSON.stringify({ botToken, appToken, agentKey: secret }),
+            // The agent's id too: disconnecting must find it without the queue.
+            JSON.stringify({
+              botToken,
+              appToken,
+              agentKey: secret,
+              agentId: member.id,
+            }),
           );
           const queue = openQueue({ file });
           queue.setSettings({
@@ -295,24 +305,24 @@ export function createConnections({
           forgetSecrets();
           throw error;
         }
-        return { agent: member.id, team: team.name };
+        return { agent: member.id, team: team.name, people: allowed };
       }),
 
-    /** Change who can use it, or pause and resume. */
+    /** Change who can use it, or pause and resume. Resolves with the change. */
     update: ({ people, paused }) =>
       exclusively(async () => {
         if (!slack)
           throw new StoreError("not_found", "Slack is not connected.");
-        if (people !== undefined) {
-          const wanted = readPeople(people);
-          change({
-            people: await resolvePeople(readSecrets()?.botToken, wanted),
-          });
-        }
-        if (typeof paused === "boolean") {
-          change({ paused });
-          slack.wake?.();
-        }
+        const changes = {};
+        if (people !== undefined)
+          changes.people = await resolvePeople(
+            readSecrets()?.botToken,
+            readPeople(people),
+          );
+        if (typeof paused === "boolean") changes.paused = paused;
+        change(changes);
+        slack.wake?.();
+        return changes;
       }),
 
     /** Stop the bridge and delete its tokens, key and queue. */
@@ -320,7 +330,7 @@ export function createConnections({
       exclusively(async () => {
         if (!slack && !existsSync(file))
           throw new StoreError("not_found", "Slack is not connected.");
-        const agentId = slack?.settings.agentId;
+        const agentId = slack?.settings.agentId ?? readSecrets()?.agentId;
         await stop();
         if (agentId && store.getMember(agentId))
           store.updateMember(agentId, { status: "disabled" });

@@ -15,6 +15,7 @@
  */
 
 const TICK_MS = 1_000;
+/** Then the person is asked to send it again. A reply is never given up. */
 const MAX_ATTEMPTS = 10;
 /** How long a message waits before we ask again whether a step was approved. */
 const HOLD_MS = 5_000;
@@ -79,6 +80,7 @@ function spokenText(event, next) {
  * @param {{ read: Function, send: Function, split: (text: string) => string[] }} options.app
  * @param {ReturnType<typeof import("./agent-server.mjs").createAgentServerClient>} options.agentServer
  * @param {(conversationId: string) => string} options.linkTo
+ * @param {(text: string) => Promise<boolean>} options.mayLeave Asked before a reply goes to the app
  * @param {() => boolean} options.isPaused New messages wait while this holds
  * @param {(problem: "agent_key" | "app_token") => void} options.onProblem
  *   The relay has stopped itself: a credential no longer works
@@ -90,6 +92,7 @@ export function createRelay({
   app,
   agentServer,
   linkTo,
+  mayLeave,
   isPaused,
   onProblem,
   log = () => {},
@@ -117,25 +120,31 @@ export function createRelay({
   const approvalNotice = (lane) =>
     `The agent needs someone to approve its next step in OpenHands: ${linkTo(lane.conversation_id)}`;
 
+  /**
+   * To the agent-server, a message sent while a step waits for approval
+   * approves the step, whatever it says. So the message waits too.
+   */
+  async function heldForApproval(row, lane) {
+    if (
+      !lane?.cursor ||
+      (await agentServer.status(lane.conversation_id)) !==
+        "waiting_for_confirmation"
+    )
+      return false;
+    if (stopped) return true;
+    queue.delayMessage(row.id, HOLD_MS, false);
+    // While a reply is due, readReplies says so.
+    if (!lane.awaiting && !lane.noticed)
+      queue.advance(row.lane, { ...lane, noticed: true }, [
+        approvalNotice(lane),
+      ]);
+    return true;
+  }
+
   async function deliverMessage(row) {
     let lane = queue.getLane(row.lane);
     try {
-      // To the agent-server, a message sent while a step waits for approval
-      // approves the step, whatever it says. So it waits too.
-      if (
-        lane?.cursor &&
-        (await agentServer.status(lane.conversation_id)) ===
-          "waiting_for_confirmation"
-      ) {
-        if (stopped) return;
-        queue.delayMessage(row.id, HOLD_MS, false);
-        // While a reply is due, readReplies says so.
-        if (!lane.awaiting && !lane.noticed)
-          queue.advance(row.lane, { ...lane, noticed: true }, [
-            approvalNotice(lane),
-          ]);
-        return;
-      }
+      if (await heldForApproval(row, lane)) return;
       const message = await app.read(row.event, {
         known: Boolean(lane),
         first: !lane?.cursor,
@@ -146,7 +155,10 @@ export function createRelay({
         return;
       }
       lane ??= queue.openLane(row.lane);
-      if (!lane.cursor) await agentServer.start(lane.conversation_id);
+      if (!lane.cursor)
+        await agentServer.start(lane.conversation_id, message.author);
+      // Again: reading can take the app a while.
+      if (await heldForApproval(row, lane)) return;
       if (stopped) return;
       await agentServer.say(lane.conversation_id, { id: row.id, ...message });
       if (!stopped) queue.messageSent(row);
@@ -191,7 +203,16 @@ export function createRelay({
     const failed = `The agent stopped without an answer. See why in OpenHands: ${linkTo(lane.conversation_id)}`;
     const texts = [];
     let { replied, noticed } = lane;
+    // Whether the agent is answering the app, or someone who writes in
+    // OpenHands: that stays there. (The agent-server's own notes to the agent
+    // are user messages too, but have no author.)
+    let ours = true;
     events.forEach((event, index) => {
+      if (event.kind === "MessageEvent" && event.source === "user") {
+        if (queue.has(event.id)) ours = true;
+        else if (event.author || event.sender) ours = false;
+      }
+      if (!ours) return;
       // Only what follows the last message answers it.
       if (event.id === lane.awaiting) replied = false;
       const failure = event.kind === "ConversationErrorEvent";
@@ -203,12 +224,18 @@ export function createRelay({
     });
     // Each new step that waits is said once.
     if (events.some((event) => event.kind === "ActionEvent")) noticed = false;
-    if (status === "waiting_for_confirmation" && !noticed) {
+    if (ours && status === "waiting_for_confirmation" && !noticed) {
       noticed = true;
       texts.push(approvalNotice(lane));
     }
     let { awaiting } = lane;
-    if (
+    if (!ours) {
+      awaiting = null;
+      if (!replied)
+        texts.push(
+          `Someone went on with this in OpenHands, so the answer is there: ${linkTo(lane.conversation_id)}`,
+        );
+    } else if (
       !OPEN_STATUSES.has(status) &&
       (replied || now() - lane.active_at > NO_REPLY_MS)
     ) {
@@ -216,6 +243,14 @@ export function createRelay({
       if (!replied) texts.push(failed);
     }
     if (!events.length && !texts.length && awaiting) return;
+    const checked = await Promise.all(
+      texts.map(async (text) =>
+        (await mayLeave(text))
+          ? text
+          : `This answer was held back because it may carry a secret. A write member can see it in OpenHands: ${linkTo(lane.conversation_id)}`,
+      ),
+    );
+    if (stopped) return;
     queue.advance(
       lane.lane,
       {
@@ -225,7 +260,7 @@ export function createRelay({
         noticed,
         active_at: events.length ? now() : lane.active_at,
       },
-      texts.flatMap(app.split),
+      checked.flatMap(app.split),
     );
   }
 
@@ -236,8 +271,7 @@ export function createRelay({
       if (!stopped) queue.dropReply(row.seq);
     } catch (error) {
       if (stopped) return;
-      const again = error.kind === "auth" || error.kind === "retry";
-      if (again && row.attempts + 1 < MAX_ATTEMPTS) {
+      if (error.kind === "auth" || error.kind === "retry") {
         queue.delayReply(row.seq, error.afterMs ?? backoff(row.attempts));
       } else {
         log(`a reply was not delivered (${error.kind}): ${error.message}`);

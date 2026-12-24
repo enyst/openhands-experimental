@@ -86,9 +86,13 @@ export function createAgentServerClient({
     );
   }
 
+  const onBehalfOf = (author) => ({
+    [ON_BEHALF_OF]: new URLSearchParams(author).toString(),
+  });
+
   return {
     /** Start the conversation, unless it exists. */
-    async start(conversationId) {
+    async start(conversationId, author) {
       const [profiles, settings, folders] = await Promise.all([
         request("GET", "/agent-profiles"),
         request("GET", "/settings"),
@@ -109,6 +113,7 @@ export function createAgentServerClient({
           autotitle: true,
           ...launchPolicies(settings.conversation_settings),
         },
+        headers: onBehalfOf(author),
       });
     },
 
@@ -121,7 +126,7 @@ export function createAgentServerClient({
           run: true,
           message_id: id,
         },
-        headers: { [ON_BEHALF_OF]: new URLSearchParams(author).toString() },
+        headers: onBehalfOf(author),
       }),
 
     status: async (conversationId) =>

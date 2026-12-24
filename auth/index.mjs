@@ -350,6 +350,9 @@ export function createCanvasAuth({
     keyring,
     keyringMissing,
     store,
+    // The same check as for readers.
+    mayLeave: async (text) =>
+      !active || (await exitFilter.check({ message: text })) !== "held",
     publicUrl: `${config.publicOrigin}${config.homePath}`,
     fetchImpl,
     log,
@@ -1239,13 +1242,8 @@ export function createCanvasAuth({
         const made = await connections.connect(await readJson(req));
         writeLog.record(principal, "connection.create", { ...target, ...made });
       } else if (method === "PATCH") {
-        const { people, paused } = await readJson(req);
-        await connections.update({ people, paused });
-        writeLog.record(principal, "connection.update", {
-          ...target,
-          people,
-          paused,
-        });
+        const made = await connections.update(await readJson(req));
+        writeLog.record(principal, "connection.update", { ...target, ...made });
       } else if (method === "DELETE") {
         await connections.disconnect();
         writeLog.record(principal, "connection.delete", target);

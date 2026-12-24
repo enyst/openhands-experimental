@@ -88,6 +88,9 @@ export function openQueue({ file, now = Date.now }) {
       );
     },
 
+    /** Whether this message came from the app. */
+    has: (id) => q("SELECT 1 FROM inbox WHERE id = ?").get(id) !== undefined,
+
     /** Whether people already talk to OpenHands here, or just began to. */
     knows: (lane) =>
       q(

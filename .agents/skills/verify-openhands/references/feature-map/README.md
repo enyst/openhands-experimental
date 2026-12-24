@@ -266,9 +266,9 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F34 | [Members](F34-members.md) | member list, access changes, last write member, disable/enable, Guest on/off, sign out everywhere, GitHub and Google invites, pending invites, agent keys, read and guest views, session lost elsewhere, key-only Canvas | Settings → **Members**, command menu, `/settings/members` | F33's stand-in run; signed-in member | 16 |
 | F35 | [Conversation inbox](F35-inbox.md) | attention groups, counts, manual resolve and reopen | Sidebar conversation list, including phone drawer | paired inbox-capable server | 2 |
 | F36 | [Project documents and channels](F36-documents.md) | Markdown documents with versions and authors, comments on quoted text, agent replies and resolves, stale saves refused, channels in the sidebar and their pages, read-member view | **Open** on a project file, `/projects/<id>/files/<name>`, sidebar Channels and its +, `/channels/<name>` | `projects` flag; Agent Server with the document routes (enyst/openhands-agent-server#64); real LLM for the agent loop | 10 |
-| F37 | [Connections](F37-connections.md) | connecting Slack, asking the agent from a channel or direct message, who can use it, approvals, pause, revoked key, disconnect, read view | Settings → **Connections**, command menu, `/settings/connections`; Slack | F33's stand-in run and the Slack stand-in; LLM | 9 |
+| F37 | [Connections](F37-connections.md) | connecting Slack, asking the agent from a channel or direct message, who can use it, approvals, pause, revoked key, disconnect, read view | Settings → **Connections**, command menu, `/settings/connections`; Slack | F33's stand-in run and the Slack stand-in; LLM | 11 |
 
-37 families, 1018 sub-features. `control-openhands map ids` lists every ID with its file.
+37 families, 1020 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 
