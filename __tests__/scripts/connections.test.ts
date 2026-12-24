@@ -74,6 +74,7 @@ async function startAgentServer() {
     },
     only: () => [...conversations.values()][0],
     origin: "",
+    failSay: 0,
   };
   const server: Server = createServer(async (req, res) => {
     const answer = (status: number, body: unknown = {}) => {
@@ -118,6 +119,10 @@ async function startAgentServer() {
         items: conversation.events.slice(Math.max(from, 0)),
         next_page_id: null,
       });
+    }
+    if (api.failSay > 0) {
+      api.failSay -= 1;
+      return answer(503);
     }
     if (!conversation.events.some((event) => event.id === body.message_id)) {
       const [{ text }] = body.content;
@@ -257,7 +262,7 @@ describe("connecting Slack", () => {
         id: "slack",
         status: "connected",
         team: "QA Workshop",
-        people: [{ id: "UDANA", name: "dana" }],
+        people: ["@dana"],
         problem: null,
       },
     ]);
@@ -575,7 +580,7 @@ describe("when something goes wrong", () => {
       await relay.stop();
       queue.close();
     });
-    queue.accept({ id: "m", lane: "C", channel: "C", thread: null, event: {} });
+    queue.accept({ id: "m", lane: "C", event: {} });
     relay.wake();
     await soon(() => expect(queue.lanesAwaiting()).toHaveLength(1));
     // A run takes a moment to start: too early to say anything.
@@ -586,6 +591,15 @@ describe("when something goes wrong", () => {
     await soon(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatch(/stopped without an answer/);
     expect(queue.lanesAwaiting()).toEqual([]);
+  });
+
+  it("keeps what the thread said when the first message has to be sent again", async () => {
+    const { slack, agentServer } = await connected();
+    agentServer.failSay = 1;
+    const ts = await slack.say({ user: "UROSA", text: "the build is red" });
+    await slack.say({ user: "UDANA", text: mention("why?"), thread_ts: ts });
+    await soon(() => expect(agentServer.said).toHaveLength(1));
+    expect(agentServer.said[0].text).toContain("rosa: the build is red");
   });
 
   it("goes on in a new conversation when the old one was deleted", async () => {

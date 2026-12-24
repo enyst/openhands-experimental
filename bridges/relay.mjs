@@ -10,7 +10,7 @@
  * An app gives the relay two functions that throw DeliveryError:
  *   read(event, { known, first })  the person's message as { text, author },
  *                                  or null when it is not for the agent
- *   send({ channel, thread, text })
+ *   send({ lane, text })
  * and split(text), which cuts a reply into messages the app takes.
  */
 
@@ -123,50 +123,51 @@ export function createRelay({
       // To the agent-server, a message sent while a step waits for approval
       // approves the step, whatever it says. So it waits too.
       if (
-        lane?.started &&
+        lane?.cursor &&
         (await agentServer.status(lane.conversation_id)) ===
           "waiting_for_confirmation"
       ) {
         if (stopped) return;
-        queue.holdMessage(row.id, HOLD_MS);
+        queue.delayMessage(row.id, HOLD_MS, false);
         // While a reply is due, readReplies says so.
         if (!lane.awaiting && !lane.noticed)
-          queue.advance(lane, { ...lane, noticed: true }, [
+          queue.advance(row.lane, { ...lane, noticed: true }, [
             approvalNotice(lane),
           ]);
         return;
       }
       const message = await app.read(row.event, {
         known: Boolean(lane),
-        first: !lane?.started,
+        first: !lane?.cursor,
       });
       if (stopped) return;
       if (!message) {
         queue.finishMessage(row.id);
         return;
       }
-      lane ??= queue.openLane(row);
-      if (!lane.started) {
-        await agentServer.start(lane.conversation_id);
-        if (stopped) return;
-        queue.markStarted(row.lane);
-      }
+      lane ??= queue.openLane(row.lane);
+      if (!lane.cursor) await agentServer.start(lane.conversation_id);
+      if (stopped) return;
       await agentServer.say(lane.conversation_id, { id: row.id, ...message });
       if (!stopped) queue.messageSent(row);
     } catch (error) {
       if (stopped || refusedCredential(error)) return;
       log(`message ${row.id}: ${error.message}`);
       // The conversation was deleted or archived: go on in a new one.
-      if (lane?.started && (error.status === 404 || error.status === 410))
-        queue.openLane(row);
+      if (lane?.cursor && (error.status === 404 || error.status === 410))
+        queue.openLane(row.lane);
       const hopeless = error.status === 400 || error.status === 422;
       if (!hopeless && row.attempts + 1 < MAX_ATTEMPTS) {
-        queue.delayMessage(row.id, error.afterMs ?? backoff(row.attempts));
+        queue.delayMessage(
+          row.id,
+          error.afterMs ?? backoff(row.attempts),
+          true,
+        );
         return;
       }
       queue.finishMessage(row.id);
       queue.enqueue(
-        row,
+        row.lane,
         "OpenHands could not take this message. Please send it again later.",
       );
     }
@@ -182,7 +183,7 @@ export function createRelay({
     } catch (error) {
       if (stopped || refusedCredential(error)) return;
       if (error.status === 404 || error.status === 410)
-        queue.advance(lane, { ...lane, awaiting: null }, []);
+        queue.advance(lane.lane, { ...lane, awaiting: null }, []);
       else log(`reading replies: ${error.message}`);
       return;
     }
@@ -216,7 +217,7 @@ export function createRelay({
     }
     if (!events.length && !texts.length && awaiting) return;
     queue.advance(
-      lane,
+      lane.lane,
       {
         awaiting,
         cursor: events.at(-1)?.id ?? lane.cursor,

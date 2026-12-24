@@ -16,10 +16,7 @@ const slack: Connection = {
   id: "slack",
   status: "connected",
   team: "QA Workshop",
-  people: [
-    { id: "U1", name: "dana" },
-    { id: "U2", name: "Doe, Rosa" },
-  ],
+  people: ["dana", "U2"],
   problem: null,
 };
 
@@ -95,12 +92,13 @@ describe("Connections settings", () => {
       .mockResolvedValue({ connections: [] });
     open({ connections: [slack] });
     await user.click(await screen.findByTestId("open-slack"));
-    // A name with a comma would read as two people, so it shows as an ID.
     expect(screen.getByTestId("who-names")).toHaveValue("dana, U2");
     expect(screen.getByTestId("save-people")).toBeDisabled();
     await user.type(screen.getByTestId("who-names"), ", grace");
     await user.click(screen.getByTestId("save-people"));
-    expect(update).toHaveBeenLastCalledWith({ people: ["U1", "U2", "grace"] });
+    expect(update).toHaveBeenLastCalledWith({
+      people: ["dana", "U2", "grace"],
+    });
     await user.click(screen.getByTestId("who-everyone"));
     await user.click(screen.getByTestId("save-people"));
     expect(update).toHaveBeenLastCalledWith({ people: "everyone" });

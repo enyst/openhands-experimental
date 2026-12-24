@@ -158,11 +158,13 @@ export function createConnections({
     slack.queue.setSettings(slack.settings);
   }
 
-  /** The people allowed, as Slack knows them. */
+  /** The people allowed, by Slack ID; those allowed now are not looked up again. */
   async function resolvePeople(botToken, people) {
     if (people === "everyone") return people;
+    const allowed = slack?.settings.people;
+    const known = Array.isArray(allowed) ? allowed : [];
     try {
-      return await findSlackPeople(call, botToken, people);
+      return await findSlackPeople(call, botToken, people, known);
     } catch (error) {
       if (!(error instanceof DeliveryError)) throw error;
       throw new Error(`Slack did not list its people (${error.message}).`);
@@ -230,7 +232,14 @@ export function createConnections({
           id: "slack",
           status: status(slack),
           team: team.name,
-          ...(full ? { people, problem } : {}),
+          ...(full
+            ? {
+                people: Array.isArray(people)
+                  ? people.map((p) => p.name)
+                  : people,
+                problem,
+              }
+            : {}),
         });
       } else if (existsSync(file)) {
         connections.push({

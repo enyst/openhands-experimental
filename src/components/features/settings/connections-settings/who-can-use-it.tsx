@@ -1,8 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type {
-  AllowedPeople,
-  PeopleRequest,
-} from "#/api/members-service/members-service.types";
+import type { AllowedPeople } from "#/api/members-service/members-service.types";
 import { SettingsInput } from "#/components/features/settings/settings-input";
 import { I18nKey } from "#/i18n/declaration";
 
@@ -12,40 +9,18 @@ export interface Who {
   names: string;
 }
 
-/** A name the field can hold; an ID when the name is shared or has a comma. */
-const labelOf = (
-  person: { id: string; name: string },
-  people: { name: string }[],
-) =>
-  person.name.includes(",") ||
-  people.filter(({ name }) => name === person.name).length > 1
-    ? person.id
-    : person.name;
-
 export const toWho = (people: AllowedPeople): Who =>
   people === "everyone"
     ? { everyone: true, names: "" }
-    : {
-        everyone: false,
-        names: people.map((person) => labelOf(person, people)).join(", "),
-      };
+    : { everyone: false, names: people.join(", ") };
 
-/** What to send; `known` keeps people already allowed by their ID. */
-export function toPeopleRequest(
-  { everyone, names }: Who,
-  known: AllowedPeople = [],
-): PeopleRequest {
-  if (everyone) return "everyone";
-  const people = known === "everyone" ? [] : known;
-  return names
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean)
-    .map(
-      (entry) =>
-        people.find((person) => labelOf(person, people) === entry)?.id ?? entry,
-    );
-}
+export const toPeople = ({ everyone, names }: Who): AllowedPeople =>
+  everyone
+    ? "everyone"
+    : names
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean);
 
 export function WhoCanUseIt({
   value,

@@ -12,7 +12,7 @@ export const BOT_TOKEN = "xoxb-stand-in";
 export const APP_TOKEN = "xapp-stand-in";
 export const BOT_ID = "UBOT";
 const TEAM = { id: "TQA", name: "QA Workshop" };
-export const SCOPES =
+const SCOPES =
   "app_mentions:read,channels:history,chat:write,groups:history,im:history,reactions:write,users:read";
 
 const person = (id, name, extra = {}) => ({
@@ -31,7 +31,7 @@ const USERS = [
   person(BOT_ID, "openhands", { is_bot: true }),
 ];
 
-export async function startSlackStandIn({ port = 0 } = {}) {
+export async function startSlackStandIn() {
   /** Messages the bridge posted: { channel, thread_ts, text, ephemeral_to } */
   const posts = [];
   const reactions = [];
@@ -128,14 +128,13 @@ export async function startSlackStandIn({ port = 0 } = {}) {
       acks.delete(id);
     });
   });
-  await new Promise((done) => server.listen(port, "127.0.0.1", done));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const origin = `http://127.0.0.1:${server.address().port}`;
 
   const slack = {
     origin,
     posts,
     reactions,
-    history,
     setScopes: (value) => (scopes = value),
     revokeTokens: () => (revoked = true),
     /** Make the next call of a method answer this, or "after" (lost answer). */
@@ -154,17 +153,16 @@ export async function startSlackStandIn({ port = 0 } = {}) {
      * Someone says something. Slack sends a channel mention twice, as
      * app_mention and as message. Resolves with its ts once acknowledged.
      *
-     * @param {{ user: string, text: string, channel?: string, thread_ts?: string, [key: string]: unknown }} message
+     * @param {{ user: string, text: string, channel?: string, thread_ts?: string }} message
      * @returns {Promise<string>}
      */
-    async say({ user, text, channel = "C1", thread_ts, ...extra }) {
+    async say({ user, text, channel = "C1", thread_ts }) {
       const event = {
         user,
         text,
         channel,
         ts: String(clock++),
         ...(thread_ts ? { thread_ts } : {}),
-        ...extra,
       };
       history.push(event);
       const types = text.includes(`<@${BOT_ID}>`)
