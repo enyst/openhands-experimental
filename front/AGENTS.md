@@ -6,7 +6,7 @@ through the launcher's one-time link, `GET /auth/local`), agents use keys. It
 is a front door, in the sense smolpaws uses for
 its bridges: a standalone process that owns who you are, talks to the
 agent-server only over its REST and socket API, and keeps no state about
-conversations.
+conversations, beyond which chat thread belongs to which one.
 
 ## What it owns
 
@@ -19,6 +19,12 @@ conversations.
   answers 404: automation is not running behind the front.
 - The members database, sessions, signing key and provider secrets. No other
   process reads them.
+- The bridges (`bridges/`): people talk to OpenHands from the apps a write
+  member connects on Settings > Connections, Slack so far. A bridge runs in
+  this process but comes in through the gate like any other agent, over REST
+  with its own key, so its role, the write log and revoking it on the Members
+  page all apply. It keeps its queue in `bridges/<app>.sqlite` in the state
+  folder and its tokens in the OS keyring.
 - The exit filter (`auth/exit-filter.mjs`): what goes back to someone who
   may only read passes a decision-model check first (sockets are relayed so
   each event can be checked). Writers skip it. A secret verdict withholds
@@ -49,6 +55,7 @@ conversations.
 | --------------------- | -------------------------------------------------- |
 | `front/`              | the process: routing, listening, start-up          |
 | `auth/`               | library: sign-in, members, tokens, gates           |
+| `bridges/`            | library: chat apps, their queue and message relay  |
 | `automation/` (later) | library: the automation queue the front will serve |
 
 ## Rules

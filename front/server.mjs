@@ -455,6 +455,12 @@ export function startFront(
       }
       console.log(`  * (pages) -> ${config.defaultBackend}`);
       console.log("");
+      // Bridges come in through this front's own gate, like any agent.
+      const own = /^(0\.0\.0\.0|::)$/.test(host) ? DEFAULT_BIND_HOST : host;
+      const { port } = server.address();
+      canvasAuth.startConnections(
+        `http://${own.includes(":") ? `[${own}]` : own}:${port}`,
+      );
       resolveListen(server);
     });
   });

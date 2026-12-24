@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { membersService } from "#/api/members-service/members-service.api";
 import type {
+  ConnectSlackRequest,
   CreateInviteRequest,
   MemberRole,
   MemberUpdate,
+  SlackUpdate,
 } from "#/api/members-service/members-service.types";
 import { MEMBERS_QUERY_KEYS } from "#/hooks/query/query-keys";
 
@@ -60,6 +62,33 @@ export const useCreateAgent = () => {
   return useMutation({
     mutationFn: (agent: { name: string; role: MemberRole }) =>
       membersService.createAgent(agent),
+    onSettled: invalidate,
+  });
+};
+
+export const useConnectSlack = () => {
+  const invalidate = useInvalidateMembers();
+  return useMutation({
+    mutationFn: (body: ConnectSlackRequest) =>
+      membersService.connectSlack(body),
+    onSettled: invalidate,
+    // The form says why in place.
+    meta: { disableToast: true },
+  });
+};
+
+export const useUpdateSlack = () => {
+  const invalidate = useInvalidateMembers();
+  return useMutation({
+    mutationFn: (body: SlackUpdate) => membersService.updateSlack(body),
+    onSettled: invalidate,
+  });
+};
+
+export const useDisconnectSlack = () => {
+  const invalidate = useInvalidateMembers();
+  return useMutation({
+    mutationFn: () => membersService.disconnectSlack(),
     onSettled: invalidate,
   });
 };
