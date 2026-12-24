@@ -404,6 +404,21 @@ describe("talking to OpenHands from Slack", () => {
     expect(agentServer.said).toHaveLength(3);
   });
 
+  it("keeps a direct message in one conversation, threads in it included", async () => {
+    const { slack, agentServer } = await connected();
+    const inDm = { user: "UDANA", channel: "D1" };
+    const ts = await slack.say({ ...inDm, text: "one" });
+    await slack.say({ ...inDm, text: "two" });
+    await slack.say({ ...inDm, text: "three", thread_ts: ts });
+    await soon(() => expect(agentServer.said).toHaveLength(3));
+    expect(agentServer.said.map(({ text }) => text)).toEqual([
+      "one",
+      "two",
+      "three",
+    ]);
+    expect(agentServer.conversations.size).toBe(1);
+  });
+
   it("gives the agent what a thread said before it was asked", async () => {
     const { slack, agentServer } = await connected();
     const ts = await slack.say({ user: "UROSA", text: "the build is red" });

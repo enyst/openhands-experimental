@@ -292,8 +292,10 @@ export function createSlackApp({
         direct ||
         event.type === "app_mention" ||
         (event.text ?? "").includes(`<@${botId}>`);
-      const thread = event.thread_ts ?? (direct ? null : event.ts);
-      const lane = thread ? `${event.channel}:${thread}` : event.channel;
+      // A direct message is one conversation, threads in it included.
+      const lane = direct
+        ? event.channel
+        : `${event.channel}:${event.thread_ts ?? event.ts}`;
       if (!asked && !queue.knows(lane)) return false;
       const { channel, ts, thread_ts, user, text, files } = event;
       return queue.accept({
