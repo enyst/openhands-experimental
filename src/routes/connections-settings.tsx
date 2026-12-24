@@ -14,9 +14,9 @@ const SLACK = "Slack";
 
 const STATUS_KEYS = {
   connected: I18nKey.CONNECTIONS$CONNECTED,
-  connecting: I18nKey.CONNECTIONS$CONNECTING,
+  connecting: I18nKey.CHAT_INTERFACE$CONNECTING,
   paused: I18nKey.CONNECTIONS$PAUSED,
-  stopped: I18nKey.CONNECTIONS$STOPPED,
+  stopped: I18nKey.COMMON$STOPPED,
 } as const;
 
 const PROBLEM_KEYS = {
@@ -94,9 +94,7 @@ export function ConnectionsSettingsScreen() {
             isDisabled={!slack && !!noKeyring}
             onClick={() => setIsOpen(true)}
           >
-            {t(
-              slack ? I18nKey.CONNECTIONS$MANAGE : I18nKey.CONNECTIONS$CONNECT,
-            )}
+            {t(slack ? I18nKey.CONNECTIONS$MANAGE : I18nKey.BACKEND$CONNECT)}
           </BrandButton>
         ) : null}
       </div>

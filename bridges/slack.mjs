@@ -128,8 +128,11 @@ export async function checkSlackTokens(call, { botToken, appToken }) {
   return { team: { id: bot.team_id, name: bot.team }, botId: bot.user_id };
 }
 
-/** Find the people a write member named, by @name, full name or member ID. */
-export async function findSlackPeople(call, botToken, names) {
+/**
+ * Find the people a write member named, by @name, full name or member ID.
+ * `known` keeps those found before, whatever they are called now.
+ */
+export async function findSlackPeople(call, botToken, names, known) {
   const users = [];
   let cursor = "";
   do {
@@ -138,6 +141,8 @@ export async function findSlackPeople(call, botToken, names) {
     cursor = page.response_metadata?.next_cursor ?? "";
   } while (cursor);
   const people = names.map((entry) => {
+    const before = known.find(({ name }) => name === entry);
+    if (before) return before;
     const wanted = entry.replace(/^@/, "").toLowerCase();
     const found = users.filter((user) =>
       [
@@ -153,7 +158,7 @@ export async function findSlackPeople(call, botToken, names) {
       throw new Error(
         `More than one person is called ${entry}. Use their member ID, from their Slack profile.`,
       );
-    return { id: found[0].id, name: nameOf(found[0]) };
+    return { id: found[0].id, name: entry };
   });
   return [...new Map(people.map((person) => [person.id, person])).values()];
 }
@@ -294,8 +299,6 @@ export function createSlackApp({
       return queue.accept({
         id: messageId("slack", team.id, channel, ts),
         lane,
-        channel,
-        thread,
         event: {
           asked,
           channel,
@@ -337,7 +340,8 @@ export function createSlackApp({
       };
     },
 
-    async send({ channel, thread, text }) {
+    async send({ lane, text }) {
+      const [channel, thread] = lane.split(":");
       await call(botToken, "chat.postMessage", {
         channel,
         ...(thread ? { thread_ts: thread } : {}),

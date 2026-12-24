@@ -76,7 +76,8 @@ export interface Connection {
   problem?: "agent_key" | "app_token" | "keyring" | "queue" | null;
 }
 
-export type AllowedPeople = "everyone" | { id: string; name: string }[];
+/** Names or member IDs, as a write member typed them. */
+export type AllowedPeople = "everyone" | string[];
 
 export interface Connections {
   connections: Connection[];
@@ -86,17 +87,14 @@ export interface Connections {
   slack_app_url?: string;
 }
 
-/** Names or member IDs, which the host looks up in Slack. */
-export type PeopleRequest = "everyone" | string[];
-
 export interface ConnectSlackRequest {
   bot_token: string;
   app_token: string;
-  people: PeopleRequest;
+  people: AllowedPeople;
 }
 
 export interface SlackUpdate {
-  people?: PeopleRequest;
+  people?: AllowedPeople;
   paused?: boolean;
 }
 

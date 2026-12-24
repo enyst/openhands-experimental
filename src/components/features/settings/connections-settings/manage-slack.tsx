@@ -8,7 +8,7 @@ import {
   useUpdateSlack,
 } from "#/hooks/mutation/use-members-mutations";
 import { I18nKey } from "#/i18n/declaration";
-import { toPeopleRequest, toWho, WhoCanUseIt } from "./who-can-use-it";
+import { toPeople, toWho, WhoCanUseIt } from "./who-can-use-it";
 
 export function ManageSlack({
   connection,
@@ -23,9 +23,8 @@ export function ManageSlack({
   const [isLeaving, setIsLeaving] = React.useState(false);
   const update = useUpdateSlack();
   const disconnect = useDisconnectSlack();
-  const wanted = toPeopleRequest(who, people);
-  const allowed = people === "everyone" ? people : people.map(({ id }) => id);
-  const isUnchanged = JSON.stringify(wanted) === JSON.stringify(allowed);
+  const wanted = toPeople(who);
+  const isUnchanged = JSON.stringify(wanted) === JSON.stringify(people);
   const isPaused = status === "paused";
 
   return (
@@ -55,11 +54,7 @@ export function ManageSlack({
               isDisabled={update.isPending}
               onClick={() => update.mutate({ paused: !isPaused })}
             >
-              {t(
-                isPaused
-                  ? I18nKey.CONNECTIONS$RESUME
-                  : I18nKey.CONNECTIONS$PAUSE,
-              )}
+              {t(isPaused ? I18nKey.GOAL$RESUME : I18nKey.CONNECTIONS$PAUSE)}
             </BrandButton>
           </>
         )}

@@ -5,7 +5,7 @@ import { SettingsInput } from "#/components/features/settings/settings-input";
 import { useConnectSlack } from "#/hooks/mutation/use-members-mutations";
 import { I18nKey } from "#/i18n/declaration";
 import { HelpLink } from "#/ui/help-link";
-import { toPeopleRequest, WhoCanUseIt } from "./who-can-use-it";
+import { toPeople, WhoCanUseIt } from "./who-can-use-it";
 
 const TOKEN_STARTS = { bot: "xoxb-", app: "xapp-" };
 
@@ -21,7 +21,7 @@ export function ConnectSlackForm({
   const [appToken, setAppToken] = React.useState("");
   const [who, setWho] = React.useState({ everyone: false, names: "" });
   const connect = useConnectSlack();
-  const people = toPeopleRequest(who);
+  const people = toPeople(who);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -83,7 +83,7 @@ export function ConnectSlackForm({
             connect.isPending
           }
         >
-          {t(I18nKey.CONNECTIONS$CONNECT)}
+          {t(I18nKey.BACKEND$CONNECT)}
         </BrandButton>
         <BrandButton type="button" variant="secondary" onClick={onCancel}>
           {t(I18nKey.BUTTON$CANCEL)}

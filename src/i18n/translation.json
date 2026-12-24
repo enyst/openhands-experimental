@@ -50057,24 +50057,6 @@
     "ca": "Connectat a {{team}}",
     "id": "Terhubung ke {{team}}"
   },
-  "CONNECTIONS$CONNECTING": {
-    "en": "Connecting…",
-    "ja": "接続中…",
-    "zh-CN": "正在连接…",
-    "zh-TW": "正在連線…",
-    "ko-KR": "연결 중…",
-    "no": "Kobler til…",
-    "it": "Connessione in corso…",
-    "pt": "Conectando…",
-    "es": "Conectando…",
-    "ar": "جارٍ الاتصال…",
-    "fr": "Connexion…",
-    "tr": "Bağlanıyor…",
-    "de": "Verbindung wird hergestellt…",
-    "uk": "Підключення…",
-    "ca": "Connectant…",
-    "id": "Menghubungkan…"
-  },
   "CONNECTIONS$PAUSED": {
     "en": "Paused. New messages wait until someone resumes it.",
     "ja": "一時停止中です。再開するまで新しいメッセージは待機します。",
@@ -50092,24 +50074,6 @@
     "uk": "Призупинено. Нові повідомлення чекають, доки хтось не відновить роботу.",
     "ca": "En pausa. Els missatges nous esperen fins que algú ho reprengui.",
     "id": "Dijeda. Pesan baru menunggu sampai seseorang melanjutkannya."
-  },
-  "CONNECTIONS$STOPPED": {
-    "en": "Stopped",
-    "ja": "停止中",
-    "zh-CN": "已停止",
-    "zh-TW": "已停止",
-    "ko-KR": "중지됨",
-    "no": "Stoppet",
-    "it": "Fermato",
-    "pt": "Parado",
-    "es": "Detenido",
-    "ar": "متوقف",
-    "fr": "Arrêté",
-    "tr": "Durduruldu",
-    "de": "Angehalten",
-    "uk": "Зупинено",
-    "ca": "Aturat",
-    "id": "Berhenti"
   },
   "CONNECTIONS$STOPPED_KEY": {
     "en": "Stopped: its key was revoked on the Members page. Disconnect it, then connect again.",
@@ -50164,24 +50128,6 @@
     "uk": "Зупинено: не вдалося запустити на цьому хості. Причина в журналі хоста.",
     "ca": "Aturat: no s'ha pogut iniciar en aquest host. El registre del host diu per què.",
     "id": "Berhenti: tidak dapat dimulai di host ini. Log host menjelaskan sebabnya."
-  },
-  "CONNECTIONS$CONNECT": {
-    "en": "Connect",
-    "ja": "接続",
-    "zh-CN": "连接",
-    "zh-TW": "連線",
-    "ko-KR": "연결",
-    "no": "Koble til",
-    "it": "Connetti",
-    "pt": "Conectar",
-    "es": "Conectar",
-    "ar": "اتصال",
-    "fr": "Connecter",
-    "tr": "Bağla",
-    "de": "Verbinden",
-    "uk": "Підключити",
-    "ca": "Connecta",
-    "id": "Hubungkan"
   },
   "CONNECTIONS$MANAGE": {
     "en": "Manage",
@@ -50470,24 +50416,6 @@
     "uk": "Призупинити",
     "ca": "Pausa",
     "id": "Jeda"
-  },
-  "CONNECTIONS$RESUME": {
-    "en": "Resume",
-    "ja": "再開",
-    "zh-CN": "恢复",
-    "zh-TW": "恢復",
-    "ko-KR": "다시 시작",
-    "no": "Gjenoppta",
-    "it": "Riprendi",
-    "pt": "Retomar",
-    "es": "Reanudar",
-    "ar": "استئناف",
-    "fr": "Reprendre",
-    "tr": "Sürdür",
-    "de": "Fortsetzen",
-    "uk": "Відновити",
-    "ca": "Reprèn",
-    "id": "Lanjutkan"
   },
   "CONNECTIONS$CONFIRM_DISCONNECT": {
     "en": "People will no longer reach OpenHands from Slack. Its tokens, its key and messages still waiting are deleted. Conversations stay.",
