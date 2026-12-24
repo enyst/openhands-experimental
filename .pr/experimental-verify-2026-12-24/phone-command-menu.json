@@ -1,0 +1,154 @@
+{
+  "canvas_baseline": "624d172a72c0ea89f37a25c4b7496d92e1c02a813a43c36b7cd6102948f97903",
+  "canvas_main": "58a5e15bce8dd7a541c978b3da2dfadab7124a0a803657c25c76b355edd48445",
+  "paired_server_sdk": "9e0bb8f3b0c286ab2e949c446f91153a6ae955186507f5ce1a5ad1e548419eb0",
+  "feature_id": "F02.command-menu-phone",
+  "phone_attempts": [
+    {
+      "side": "baseline",
+      "trigger": "drawer Search button",
+      "attempt": 1,
+      "focus": "",
+      "tag": "A",
+      "stamp": "98c63fa9b5d2c460",
+      "width": 390,
+      "height": 844,
+      "input": "",
+      "navigation": "/conversations",
+      "navigation_passed": false,
+      "drawer_count": 1,
+      "menu_inside_viewport": true,
+      "page_horizontal_overflow": false,
+      "toggle_sidebar_absent": true
+    },
+    {
+      "side": "baseline",
+      "trigger": "drawer Search button",
+      "attempt": 2,
+      "focus": "",
+      "tag": "A",
+      "stamp": "98c63fa9b5d2c460",
+      "width": 390,
+      "height": 844,
+      "input": "",
+      "navigation": "/conversations",
+      "navigation_passed": false,
+      "drawer_count": 1,
+      "menu_inside_viewport": true,
+      "page_horizontal_overflow": false,
+      "toggle_sidebar_absent": true
+    },
+    {
+      "side": "baseline",
+      "trigger": "Control+k with the drawer open",
+      "focus": "",
+      "tag": "A",
+      "stamp": "98c63fa9b5d2c460",
+      "width": 390,
+      "height": 844,
+      "input": "",
+      "navigation": "/conversations",
+      "navigation_passed": false,
+      "option_count": 14
+    },
+    {
+      "side": "target",
+      "trigger": "drawer Search button",
+      "attempt": 1,
+      "focus": "command-menu-search",
+      "tag": "INPUT",
+      "stamp": "c43fc0b3bd0e3804",
+      "width": 390,
+      "height": 844,
+      "input": "secrets",
+      "navigation": "/settings/secrets",
+      "navigation_passed": true,
+      "drawer_count": 0,
+      "menu_inside_viewport": true,
+      "page_horizontal_overflow": false,
+      "toggle_sidebar_absent": true
+    },
+    {
+      "side": "target",
+      "trigger": "drawer Search button",
+      "attempt": 2,
+      "focus": "command-menu-search",
+      "tag": "INPUT",
+      "stamp": "c43fc0b3bd0e3804",
+      "width": 390,
+      "height": 844,
+      "input": "secrets",
+      "navigation": "/settings/secrets",
+      "navigation_passed": true,
+      "drawer_count": 0,
+      "menu_inside_viewport": true,
+      "page_horizontal_overflow": false,
+      "toggle_sidebar_absent": true
+    },
+    {
+      "side": "target",
+      "trigger": "Control+k with the drawer open",
+      "focus": "command-menu-search",
+      "tag": "INPUT",
+      "stamp": "c43fc0b3bd0e3804",
+      "width": 390,
+      "height": 844,
+      "input": "secrets",
+      "navigation": "/settings/secrets",
+      "navigation_passed": true,
+      "option_count": 16,
+      "drawer_visible_after_navigation": false
+    }
+  ],
+  "desktop_adjacent": {
+    "focus": "command-menu-search",
+    "stamp": "c43fc0b3bd0e3804",
+    "width": 1440,
+    "height": 1000,
+    "input": "secrets",
+    "navigation": "/settings/secrets"
+  },
+  "repinned_stack": {
+    "canvas_main": "5e530b9d2944502c7daa60695e7156cf445cbec365dcdc84cdd1d228ca5a7b2a",
+    "server_sdk_main": "096907fd5737c4745162d3cd09b444037dacd61b1db0dc31005e888dc3a7461c",
+    "build": "abc335fa279126e0",
+    "server_version": "1.67.0",
+    "canvas_minimum_server": "1.64.0",
+    "doctor_ok": true,
+    "observations": {
+      "desktop": {
+        "focus": "command-menu-search",
+        "width": 1440,
+        "height": 1000,
+        "stamp": "abc335fa279126e0",
+        "loaded_entry_assets": [
+          "/assets/entry.client-BXCk-lQY.js",
+          "/assets/vendor~entry.client-BMViud5G.js",
+          "/assets/vendor~entry.client-o7HeLGEN.js"
+        ],
+        "typed_value": "secrets",
+        "navigation": "/settings/secrets",
+        "menu_inside_viewport": true,
+        "page_horizontal_overflow": false
+      },
+      "phone": {
+        "focus": "command-menu-search",
+        "width": 390,
+        "height": 844,
+        "stamp": "abc335fa279126e0",
+        "loaded_entry_assets": [
+          "/assets/entry.client-BXCk-lQY.js",
+          "/assets/vendor~entry.client-BMViud5G.js",
+          "/assets/vendor~entry.client-o7HeLGEN.js"
+        ],
+        "typed_value": "secrets",
+        "navigation": "/settings/secrets",
+        "menu_inside_viewport": true,
+        "page_horizontal_overflow": false,
+        "keyboard_navigation": "/settings/secrets",
+        "action_count_closed_drawer": 16,
+        "action_count_open_drawer": 16
+      }
+    }
+  }
+}
