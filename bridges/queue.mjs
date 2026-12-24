@@ -83,7 +83,8 @@ export function openQueue({ file, now = Date.now }) {
       q("DELETE FROM inbox WHERE event IS NULL AND at < ?").run(at - SEEN_MS);
       return (
         q(
-          "INSERT OR IGNORE INTO inbox (id, lane, event, at) VALUES (?, ?, ?, ?)",
+          `INSERT INTO inbox (id, lane, event, at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (id) DO NOTHING`,
         ).run(id, lane, JSON.stringify(event), at).changes > 0
       );
     },

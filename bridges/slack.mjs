@@ -277,7 +277,11 @@ export function createSlackApp({
       .filter((m) => m.ts !== ts)
       .slice(-EARLIER_MESSAGES)) {
       const user =
-        message.user && (await person(message.user).catch(() => null));
+        message.user &&
+        (await person(message.user).catch((error) => {
+          if (error.kind !== "refused") throw error;
+          return null;
+        }));
       if (user && (user.id === botId || mayAsk(user)))
         lines.push(`${nameOf(user)}: ${await plainText(message)}`);
       else leftOut += 1;
@@ -353,8 +357,13 @@ export function createSlackApp({
         timestamp: ts,
         name: "eyes",
       }).catch(() => {});
-      // A thread that cannot be read is no reason to leave the person waiting.
-      const before = first ? await earlierMessages(event).catch(() => "") : "";
+      const before = first
+        ? await earlierMessages(event).catch((error) => {
+            if (error.kind === "retry") throw error;
+            // No reason to leave the person waiting.
+            return "(What was said earlier in this Slack thread could not be read.)\n\n";
+          })
+        : "";
       return {
         text: before + (await plainText(event)),
         // Anyone in Slack can take a member's name.

@@ -401,6 +401,22 @@ describe("connecting Slack", () => {
     expect((await canvas.connect()).status).toBe(200);
   });
 
+  it("stays there to disconnect again until the tokens are out of the keyring", async () => {
+    const { canvas } = await connected();
+    const keyring = canvas.keyring!;
+    const { read } = keyring;
+    keyring.read = () => {
+      throw new Error("locked");
+    };
+    const answer = await canvas.call("DELETE", "/connections/slack");
+    expect(answer.status).toBe(409);
+    expect(answer.body.error.message).toMatch(/canvas-connection-slack/);
+    expect((await canvas.connection()).status).toBe("stopped");
+    keyring.read = read;
+    await canvas.call("DELETE", "/connections/slack");
+    expect(await canvas.connection()).toBeUndefined();
+  });
+
   it("disconnects with a damaged queue too, and the key ends", async () => {
     const { slack, agentServer, canvas } = await connected();
     await canvas.stop();
@@ -550,6 +566,35 @@ describe("talking to OpenHands from Slack", () => {
 });
 
 describe("when something goes wrong", () => {
+  it("does not take a message for a repeat when it could not be stored", () => {
+    const { queue } = startRelay({});
+    expect(queue.accept({ id: "m", lane: "C", event: {} })).toBe(false);
+    expect(() =>
+      queue.accept({ id: "n", lane: null as unknown as string, event: {} }),
+    ).toThrow();
+  });
+
+  it("waits for a thread's earlier messages when Slack is busy, and says when they cannot be read", async () => {
+    const { slack, agentServer } = await connected();
+    slack.failNext("conversations.replies", {
+      status: 429,
+      headers: { "Retry-After": "1" },
+    });
+    const ts = await slack.say({ user: "UDANA", text: "the build is red" });
+    await slack.say({ user: "UDANA", text: mention("why?"), thread_ts: ts });
+    await soon(() => expect(agentServer.said).toHaveLength(1));
+    expect(agentServer.said[0].text).toContain("dana: the build is red");
+
+    slack.failNext("conversations.replies", {
+      status: 200,
+      body: { ok: false, error: "not_in_channel" },
+    });
+    const other = await slack.say({ user: "UDANA", text: "it is green" });
+    await slack.say({ user: "UDANA", text: mention("ok?"), thread_ts: other });
+    await soon(() => expect(agentServer.said).toHaveLength(2));
+    expect(agentServer.said[1].text).toMatch(/could not be read.*\n\nok\?$/);
+  });
+
   it("tries a reply Slack did not take again, but never one that may have arrived", async () => {
     const { slack } = await connected();
     slack.failNext("chat.postMessage", {

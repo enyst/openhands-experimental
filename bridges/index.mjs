@@ -191,12 +191,18 @@ export function createConnections({
   }
 
   function forgetSecrets() {
-    keyring?.remove(SLACK_SECRETS);
-    // The keyring tool does not say when it could not remove an entry.
-    if (readSecrets())
+    let left = true;
+    try {
+      keyring.remove(SLACK_SECRETS);
+      // The keyring tool does not say when it could not remove an entry.
+      left = keyring.read(SLACK_SECRETS) !== null;
+    } catch (error) {
+      log(`the keyring did not answer: ${error.message}`);
+    }
+    if (left)
       throw new StoreError(
         "conflict",
-        `The tokens are still in this host's keyring. Remove the entry ${SLACK_SECRETS} there.`,
+        `The tokens may still be in this host's keyring. Unlock it and disconnect again, or first remove the entry ${SLACK_SECRETS} there.`,
       );
   }
 
@@ -334,9 +340,10 @@ export function createConnections({
         await stop();
         if (agentId && store.getMember(agentId))
           store.updateMember(agentId, { status: "disabled" });
+        // The file goes last: while it is there, this can be tried again.
+        forgetSecrets();
         for (const suffix of ["", "-wal", "-shm"])
           rmSync(`${file}${suffix}`, { force: true });
-        forgetSecrets();
       }),
 
     stop,
