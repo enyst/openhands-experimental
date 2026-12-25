@@ -1,0 +1,222 @@
+{
+  "loaded_build": {
+    "ok": true,
+    "stamp": "aaea853656eb677e",
+    "width": 390,
+    "height": 844,
+    "url": "/conversations",
+    "focus": "command-menu-search",
+    "options": [
+      {
+        "label": "New chatStart a fresh OpenHands conversation.Go",
+        "href": "/conversations"
+      },
+      {
+        "label": "CustomizeBrowse skills, plugins, and integrations.Go",
+        "href": "/customize"
+      },
+      {
+        "label": "AutomationsReview scheduled and webhook automations.Go",
+        "href": "/automations"
+      },
+      {
+        "label": "MCP serversManage Model Context Protocol integrations.Go",
+        "href": "/mcp"
+      },
+      {
+        "label": "SettingsOpen the settings overview.Go",
+        "href": "/settings"
+      },
+      {
+        "label": "Agent settingsConfigure agent type and delegation.Go",
+        "href": "/settings/agents"
+      },
+      {
+        "label": "LLM profilesManage models, providers, and API keys.Go",
+        "href": "/settings/llm"
+      },
+      {
+        "label": "Model RouterMeta-profiles that route each task to the right LLM profile.Go",
+        "href": "/settings/meta-llm"
+      },
+      {
+        "label": "Agent ContextLet the agent keep notes and recall them in new conversations.Go",
+        "href": "/settings/agent-context"
+      },
+      {
+        "label": "Verification settingsAdjust risk and confirmation controls.Go",
+        "href": "/settings/verification"
+      },
+      {
+        "label": "Conversation limitsDefault limits copied into each new conversation: maximum iterations and cost budget.Go",
+        "href": "/settings/conversation-limits"
+      },
+      {
+        "label": "RuntimeWhere new conversations run, where their worktrees branch from, and their container limits.Go",
+        "href": "/settings/runtime"
+      },
+      {
+        "label": "Application settingsChange app language, theme, and preferences.Go",
+        "href": "/settings/app"
+      },
+      {
+        "label": "Secrets settingsCreate and edit saved runtime secrets.Go",
+        "href": "/settings/secrets"
+      },
+      {
+        "label": "MembersPeople who can sign in to this Canvas, and their accessGo",
+        "href": "/settings/members"
+      },
+      {
+        "label": "ExperimentalExperimental features you can turn on or off. Changes apply to conversations you start afterwards.Go",
+        "href": "/settings/experimental"
+      }
+    ]
+  },
+  "option_count": 16,
+  "options_snapshot": "- dialog \"Command menu\":\n  - button \"Close command menu\"\n  - combobox \"Search commands\" [expanded]\n  - listbox:\n    - text: Navigation\n    - option \"New chat Start a fresh OpenHands conversation.\" [selected]\n    - option \"Customize Browse skills, plugins, and integrations.\"\n    - option \"Automations Review scheduled and webhook automations.\"\n    - option \"MCP servers Manage Model Context Protocol integrations.\"\n    - text: Settings\n    - option \"Settings Open the settings overview.\"\n    - option \"Agent settings Configure agent type and delegation.\"\n    - option \"LLM profiles Manage models, providers, and API keys.\"\n    - option \"Model Router Meta-profiles that route each task to the right LLM profile.\"\n    - option \"Agent Context Let the agent keep notes and recall them in new conversations.\"\n    - option \"Verification settings Adjust risk and confirmation controls.\"\n    - 'option \"Conversation limits Default limits copied into each new conversation: maximum iterations and cost budget.\"'\n    - option \"Runtime Where new conversations run, where their worktrees branch from, and their container limits.\"\n    - option \"Application settings Change app language, theme, and preferences.\"\n    - option \"Secrets settings Create and edit saved runtime secrets.\"\n    - option \"Members People who can sign in to this Canvas, and their access\"\n    - option \"Experimental Experimental features you can turn on or off. Changes apply to conversations you start afterwards.\"\n  - text: \u2191\u2193 select \u00b7 Enter run \u00b7 Esc close",
+  "listbox_fit": {
+    "ok": true,
+    "box": {
+      "x": 13,
+      "y": 154.390625,
+      "width": 364,
+      "height": 549.8125
+    },
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "insideViewport": true,
+    "overflow": {
+      "scrollWidth": 364,
+      "clientWidth": 364,
+      "scrollHeight": 1073,
+      "clientHeight": 550
+    },
+    "pageHorizontalOverflow": false
+  },
+  "navigation": {
+    "agent": {
+      "destination": "/settings/agents",
+      "command_menu_count_after": 0
+    },
+    "application": {
+      "destination": "/settings/app",
+      "command_menu_count_after": 0
+    },
+    "automations": {
+      "destination": "/automations",
+      "command_menu_count_after": 0
+    },
+    "chat": {
+      "destination": "/conversations",
+      "command_menu_count_after": 0
+    },
+    "context": {
+      "destination": "/settings/agent-context",
+      "command_menu_count_after": 0
+    },
+    "customize": {
+      "destination": "/customize",
+      "command_menu_count_after": 0
+    },
+    "experimental": {
+      "destination": "/settings/experimental",
+      "command_menu_count_after": 0
+    },
+    "limits": {
+      "destination": "/settings/conversation-limits",
+      "command_menu_count_after": 0
+    },
+    "llm": {
+      "destination": "/settings/llm",
+      "command_menu_count_after": 0
+    },
+    "mcp": {
+      "destination": "/mcp",
+      "command_menu_count_after": 0
+    },
+    "members": {
+      "destination": "/settings/members",
+      "command_menu_count_after": 0
+    },
+    "model-router": {
+      "destination": "/settings/meta-llm",
+      "command_menu_count_after": 0
+    },
+    "runtime": {
+      "destination": "/settings/runtime",
+      "command_menu_count_after": 0
+    },
+    "secrets": {
+      "destination": "/settings/secrets",
+      "command_menu_count_after": 0
+    },
+    "settings": {
+      "destination": "/settings",
+      "command_menu_count_after": 0
+    },
+    "verification": {
+      "destination": "/settings/verification",
+      "command_menu_count_after": 0
+    }
+  },
+  "local_condenser_matches": 0,
+  "new_chat_from_application": "/conversations",
+  "navigation_result": "pass",
+  "page_errors": 0,
+  "expected_automation_404_paths": [
+    "/api/automation/health",
+    "/api/automation/sdk-version",
+    "/api/automation/server_info",
+    "/api/automation/v1/capabilities",
+    "/api/automation/v1/telemetry/consent"
+  ],
+  "search": {
+    "loaded_build": {
+      "ok": true,
+      "stamp": "aaea853656eb677e",
+      "width": 390,
+      "height": 844,
+      "url": "/conversations"
+    },
+    "runtime_label": "Runtime\nWhere new conversations run, where their worktrees branch from, and their container limits.",
+    "initial_option_count": 16,
+    "searches": {
+      "theme": {
+        "count": 1,
+        "options": "- listbox:\n  - text: Settings\n  - option \"Application settings Change app language, theme, and preferences.\" [selected]"
+      },
+      "and-match": {
+        "count": 1,
+        "options": "- listbox:\n  - text: Settings\n  - option \"Secrets settings Create and edit saved runtime secrets.\" [selected]"
+      },
+      "and-empty": {
+        "count": 0,
+        "options": "- listbox:\n  - paragraph: No commands found\n  - paragraph: Try a page, action, or setting name."
+      },
+      "model": {
+        "count": 3,
+        "options": "- listbox:\n  - text: Navigation\n  - option \"MCP servers Manage Model Context Protocol integrations.\" [selected]\n  - text: Settings\n  - option \"LLM profiles Manage models, providers, and API keys.\"\n  - option \"Model Router Meta-profiles that route each task to the right LLM profile.\""
+      },
+      "nothing": {
+        "count": 0,
+        "options": "- listbox:\n  - paragraph: No commands found\n  - paragraph: Try a page, action, or setting name."
+      }
+    },
+    "query_after_clear": "",
+    "option_count_after_clear": 16,
+    "empty_enter_menu_count": 1,
+    "empty_enter_path": "/conversations",
+    "active_options": {
+      "active-first": "command-menu-option-new-chat",
+      "active-next": "command-menu-option-customize",
+      "active-start": "command-menu-option-new-chat",
+      "active-wrapped": "command-menu-option-experimental-settings"
+    }
+  },
+  "drawer_stays_open_after_escape": true,
+  "shortcut_focus": "command-menu-search",
+  "shortcut_destination": "/settings/secrets"
+}

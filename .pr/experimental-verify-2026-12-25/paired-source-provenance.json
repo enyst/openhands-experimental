@@ -1,0 +1,72 @@
+{
+  "source_commit": "6d4a67071642f8f01917c54e5d2d93e1146c61d7b3486041a87f824e8829719a",
+  "tracked_tree_clean": true,
+  "viewports": {
+    "desktop": {
+      "canvas_revision": "35a2b64a347e741d3240dd9576ef61050b70a410d13a3d41a30c5cf12c92aa96",
+      "canvas_build": "aaea853656eb677e",
+      "agent_server_port": 18831,
+      "running_package_origins": {
+        "openhands-agent-server": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-agent-server",
+          "editable": true,
+          "matching_installed_files": [
+            "openhands/agent_server/api.py",
+            "openhands/agent_server/server_details_router.py",
+            "openhands/agent_server/projects_router.py"
+          ]
+        },
+        "openhands-sdk": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-sdk",
+          "editable": true
+        },
+        "openhands-tools": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-tools",
+          "editable": true
+        },
+        "openhands-workspace": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-workspace",
+          "editable": true
+        }
+      },
+      "endpoint_build_sha": "unknown"
+    },
+    "phone": {
+      "canvas_revision": "35a2b64a347e741d3240dd9576ef61050b70a410d13a3d41a30c5cf12c92aa96",
+      "canvas_build": "aaea853656eb677e",
+      "agent_server_port": 18841,
+      "running_package_origins": {
+        "openhands-agent-server": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-agent-server",
+          "editable": true,
+          "matching_installed_files": [
+            "openhands/agent_server/api.py",
+            "openhands/agent_server/server_details_router.py",
+            "openhands/agent_server/projects_router.py"
+          ]
+        },
+        "openhands-sdk": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-sdk",
+          "editable": true
+        },
+        "openhands-tools": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-tools",
+          "editable": true
+        },
+        "openhands-workspace": {
+          "version": "1.67.0",
+          "source_subdirectory": "openhands-workspace",
+          "editable": true
+        }
+      },
+      "endpoint_build_sha": "unknown"
+    }
+  }
+}
