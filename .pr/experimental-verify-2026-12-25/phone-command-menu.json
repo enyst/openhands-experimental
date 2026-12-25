@@ -175,5 +175,48 @@
   ],
   "drawer_stays_open_after_escape": true,
   "shortcut_focus": "command-menu-search",
-  "shortcut_destination": "/settings/secrets"
+  "shortcut_destination": "/settings/secrets",
+  "search": {
+    "loaded_build": {
+      "ok": true,
+      "stamp": "abc335fa279126e0",
+      "width": 390,
+      "height": 844,
+      "url": "/conversations"
+    },
+    "runtime_label": "Runtime\nWhere new conversations run, where their worktrees branch from, and their container limits.",
+    "initial_option_count": 16,
+    "searches": {
+      "theme": {
+        "count": 1,
+        "options": "- listbox:\n  - text: Settings\n  - option \"Application settings Change app language, theme, and preferences.\" [selected]"
+      },
+      "and-match": {
+        "count": 1,
+        "options": "- listbox:\n  - text: Settings\n  - option \"Secrets settings Create and edit saved runtime secrets.\" [selected]"
+      },
+      "and-empty": {
+        "count": 0,
+        "options": "- listbox:\n  - paragraph: No commands found\n  - paragraph: Try a page, action, or setting name."
+      },
+      "model": {
+        "count": 3,
+        "options": "- listbox:\n  - text: Navigation\n  - option \"MCP servers Manage Model Context Protocol integrations.\" [selected]\n  - text: Settings\n  - option \"LLM profiles Manage models, providers, and API keys.\"\n  - option \"Model Router Meta-profiles that route each task to the right LLM profile.\""
+      },
+      "nothing": {
+        "count": 0,
+        "options": "- listbox:\n  - paragraph: No commands found\n  - paragraph: Try a page, action, or setting name."
+      }
+    },
+    "query_after_clear": "",
+    "option_count_after_clear": 16,
+    "empty_enter_menu_count": 1,
+    "empty_enter_path": "/conversations",
+    "active_options": {
+      "active-first": "command-menu-option-new-chat",
+      "active-next": "command-menu-option-customize",
+      "active-start": "command-menu-option-new-chat",
+      "active-wrapped": "command-menu-option-experimental-settings"
+    }
+  }
 }
