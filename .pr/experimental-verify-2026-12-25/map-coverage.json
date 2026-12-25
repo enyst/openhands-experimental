@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "routes": {
+    "total": 42,
+    "unmapped": [],
+    "excluded": [],
+    "fileOnly": []
+  },
+  "featureComponentDirs": {
+    "total": 36,
+    "unmapped": [],
+    "excluded": []
+  }
+}
