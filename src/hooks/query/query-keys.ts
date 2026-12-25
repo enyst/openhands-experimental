@@ -200,6 +200,7 @@ export const MEMBERS_QUERY_KEYS = {
   currentMember: ["members", "me"] as const,
   list: ["members", "list"] as const,
   invites: ["members", "invites"] as const,
+  connections: ["members", "connections"] as const,
   githubUser: (login: string) =>
     ["members", "github-user", login.toLowerCase()] as const,
 } as const;

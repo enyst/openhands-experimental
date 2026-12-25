@@ -109,6 +109,7 @@ describe("useSettingsNavItems", () => {
       OSS_NAV_ITEMS.filter(
         (item) =>
           item.to !== "/settings/experimental" &&
+          item.to !== "/settings/connections" &&
           item.to !== "/settings/members",
       ).map((item) => ({ type: "item", item })),
     );
@@ -238,9 +239,11 @@ describe("useSettingsNavItems", () => {
 
     // Assert
     expect(paths()).not.toContain("/settings/members");
+    expect(paths()).not.toContain("/settings/connections");
 
     // A read member sees the page too (the list without controls).
     useCurrentMemberMock.mockReturnValue({ data: { id: "m1", role: "read" } });
     expect(paths()).toContain("/settings/members");
+    expect(paths()).toContain("/settings/connections");
   });
 });

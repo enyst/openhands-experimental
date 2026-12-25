@@ -64,6 +64,40 @@ export interface MemberUpdate {
   status?: MemberStatus;
 }
 
+/** A chat app where people can talk to OpenHands (bridges/). */
+export interface Connection {
+  id: "slack";
+  status: "connecting" | "connected" | "paused" | "stopped";
+  /** The workspace it is connected to. */
+  team: string;
+  /** Who can use it. Write members only, like `problem`. */
+  people?: AllowedPeople;
+  /** Why it is stopped. */
+  problem?: "agent_key" | "app_token" | "keyring" | "queue" | null;
+}
+
+/** Names or member IDs, as a write member typed them. */
+export type AllowedPeople = "everyone" | string[];
+
+export interface Connections {
+  connections: Connection[];
+  /** Why the host has no keyring to keep tokens in; null when it has one. */
+  keyring_missing?: string | null;
+  /** Slack's page for a new app, filled in. */
+  slack_app_url?: string;
+}
+
+export interface ConnectSlackRequest {
+  bot_token: string;
+  app_token: string;
+  people: AllowedPeople;
+}
+
+export interface SlackUpdate {
+  people?: AllowedPeople;
+  paused?: boolean;
+}
+
 export interface GitHubUser {
   /** GitHub's numeric user ID: what an invite stores, since logins change hands. */
   id: number;

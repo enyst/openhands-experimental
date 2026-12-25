@@ -15,7 +15,7 @@ Source: `src/routes/members-settings.tsx`, `src/components/features/settings/mem
 
 ## Sub-features
 
-- `F34.nav-entry`: signed in as a member, the settings nav lists **Members** (`sidebar-settings-/settings/members`, after Secrets) and the command menu has `Members` (`People who can sign in to this Canvas, and their access`), which goes to `/settings/members`. Without member sign-in neither exists.
+- `F34.nav-entry`: signed in as a member, the settings nav lists **Members** (`sidebar-settings-/settings/members`, after Connections) and the command menu has `Members` (`People who can sign in to this Canvas, and their access`), which goes to `/settings/members`. Without member sign-in neither exists.
 - `F34.list`: a write member sees a table (`members-table`) with Member, Access, Status and Actions columns and one `member-item` per member: name, `You` on their own row, GitHub login linking to the profile, Google email; status `Signed in`, `Last seen <relative time>`, `Disabled`, or empty for a member who has never signed in. A member added by GitHub ID who has never signed in (the configured first member, or a row added straight to the store) shows the name, login link and picture GitHub has for that ID, looked up once when the host starts (`GET /user/<id>`, no token); an ID GitHub does not know, or a lookup that fails, leaves `github:<id>`. `Guest` is always listed (Read, which cannot change), and starts `Disabled`.
 - `F34.role-change`: the Access select (`member-role-select`) saves at once; the value holds after reload. Changing a member's access ends all their sessions (they sign in again with the new role).
 - `F34.last-writer`: demoting (or disabling) the last active write member is refused with the toast `This is the last active write member. Give someone else write first.`; the select shows Write again. Your own Disable button is disabled.
@@ -70,5 +70,5 @@ Preconditions:
 - Changing access ends that member's sessions, including your own: lowering your own access (possible while another write member exists) signs you out.
 - `members-rechecking` (`Checking your sign-in…`) shows only for the moment between a refused read and the session check; `members-unavailable` and `members-load-failed` (`Couldn't load members.` with Retry) need the host to fail `/auth/me` or `/auth/members` while the page stays loaded, which a run cannot do without fault injection (stopping the host stops the page). Not mapped live.
 - The page checks the session every 30 s; a change made elsewhere shows after at most one check, or at once after `browser reload`.
-- The command menu's item count in F02.command-menu-items assumes no member sign-in; signed in as a member it has one more item, Members.
+- The command menu's item count in F02.command-menu-items assumes no member sign-in; signed in as a member it has two more items, Connections (F37) and Members.
 - The stand-in's GitHub people have no avatars, so rows and the invite card show the placeholder avatar.
