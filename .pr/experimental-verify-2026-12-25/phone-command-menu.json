@@ -1,7 +1,7 @@
 {
   "loaded_build": {
     "ok": true,
-    "stamp": "abc335fa279126e0",
+    "stamp": "aaea853656eb677e",
     "width": 390,
     "height": 844,
     "url": "/conversations",
@@ -173,13 +173,10 @@
     "/api/automation/v1/capabilities",
     "/api/automation/v1/telemetry/consent"
   ],
-  "drawer_stays_open_after_escape": true,
-  "shortcut_focus": "command-menu-search",
-  "shortcut_destination": "/settings/secrets",
   "search": {
     "loaded_build": {
       "ok": true,
-      "stamp": "abc335fa279126e0",
+      "stamp": "aaea853656eb677e",
       "width": 390,
       "height": 844,
       "url": "/conversations"
@@ -218,5 +215,8 @@
       "active-start": "command-menu-option-new-chat",
       "active-wrapped": "command-menu-option-experimental-settings"
     }
-  }
+  },
+  "drawer_stays_open_after_escape": true,
+  "shortcut_focus": "command-menu-search",
+  "shortcut_destination": "/settings/secrets"
 }
