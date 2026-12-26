@@ -17,6 +17,8 @@
  */
 
 import type {
+  Connections,
+  ConnectSlackRequest,
   CreatedAgent,
   CreatedInvite,
   CreateInviteRequest,
@@ -27,6 +29,7 @@ import type {
   MemberRole,
   MemberSession,
   MemberUpdate,
+  SlackUpdate,
 } from "./members-service.types";
 
 const AUTH_PREFIX = "/auth";
@@ -111,6 +114,7 @@ interface ReaderCheckStatus {
 }
 
 const READER_CHECK = "/reader-check";
+const SLACK = "/connections/slack";
 
 export const membersService = {
   getReaderCheck: () => request<ReaderCheckStatus>(READER_CHECK),
@@ -119,6 +123,13 @@ export const membersService = {
       method: "PATCH",
       body: { enabled },
     }),
+
+  listConnections: () => request<Connections>("/connections"),
+  connectSlack: (body: ConnectSlackRequest) =>
+    request<Connections>(SLACK, { method: "POST", body }),
+  updateSlack: (body: SlackUpdate) =>
+    request<Connections>(SLACK, { method: "PATCH", body }),
+  disconnectSlack: () => request<Connections>(SLACK, { method: "DELETE" }),
 
   /**
    * Who is signed in to this Canvas host. `signInAvailable` is false on a

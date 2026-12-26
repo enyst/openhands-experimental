@@ -118,6 +118,19 @@ export function newSecret() {
   return randomBytes(32).toString("base64url");
 }
 
+/** Run a function's statements on `db` together, or none of them. */
+export const transactionOn = (db) => (fn) => {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+};
+
 /** Agent keys start with this, so a leaked one is easy to spot. */
 export const KEY_PREFIX = "ohk_";
 const AGENT_PREFIX = "agent:";
@@ -149,17 +162,7 @@ export function openMemberStore({ dir, file, now = Date.now }) {
   db.exec(SCHEMA);
 
   const q = (sql) => db.prepare(sql);
-  const transaction = (fn) => {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const result = fn();
-      db.exec("COMMIT");
-      return result;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-  };
+  const transaction = transactionOn(db);
 
   const getMemberRow = (id) => q("SELECT * FROM members WHERE id = ?").get(id);
 

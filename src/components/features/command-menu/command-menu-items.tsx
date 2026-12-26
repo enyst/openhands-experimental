@@ -9,6 +9,7 @@ import {
   Keyboard,
   KeyRound,
   ListTodo,
+  MessagesSquare,
   FlaskConical,
   PanelsTopLeft,
   Route,
@@ -29,6 +30,8 @@ import {
 import { getLockedCloudHost } from "#/api/agent-server-config";
 import type { BackendKind } from "#/api/backend-registry/types";
 import {
+  CONNECTIONS_SETTINGS_PATH,
+  HOST_SETTINGS_PATHS,
   LOCKED_CLOUD_SETTINGS_NAV_PATH,
   MEMBERS_SETTINGS_PATH,
 } from "#/constants/settings-nav";
@@ -56,6 +59,7 @@ export const COMMAND_MENU_ROUTE = {
   runtimeSettings: "/settings/runtime",
   appSettings: "/settings/app",
   secretsSettings: "/settings/secrets",
+  connectionsSettings: CONNECTIONS_SETTINGS_PATH,
   membersSettings: MEMBERS_SETTINGS_PATH,
   experimentalSettings: "/settings/experimental",
 } as const;
@@ -77,6 +81,7 @@ export type CommandMenuItemId =
   | "runtime-settings"
   | "app-settings"
   | "secrets-settings"
+  | "connections-settings"
   | "members-settings"
   | "experimental-settings"
   | "toggle-sidebar"
@@ -301,6 +306,15 @@ export const createCommandMenuItems = ({
       to: COMMAND_MENU_ROUTE.secretsSettings,
     },
     {
+      id: "connections-settings",
+      group: "settings",
+      titleKey: I18nKey.SETTINGS$NAV_CONNECTIONS,
+      descriptionKey: I18nKey.SETTINGS$PAGE_CONNECTIONS_SUBLINE,
+      keywordsKey: I18nKey.COMMAND_MENU$CONNECTIONS_SETTINGS_KEYWORDS,
+      icon: <MessagesSquare size={ICON_SIZE} />,
+      to: COMMAND_MENU_ROUTE.connectionsSettings,
+    },
+    {
       id: "members-settings",
       group: "settings",
       titleKey: I18nKey.SETTINGS$NAV_MEMBERS,
@@ -348,8 +362,7 @@ export const createCommandMenuItems = ({
       (isCloud || item.to !== COMMAND_MENU_ROUTE.condenserSettings) &&
       // Experimental features live on a local agent server.
       (!isCloud || item.to !== COMMAND_MENU_ROUTE.experimentalSettings) &&
-      // Members belong to the Canvas host and need member sign-in.
-      (hasMemberSignIn || item.to !== COMMAND_MENU_ROUTE.membersSettings) &&
+      (hasMemberSignIn || !item.to || !HOST_SETTINGS_PATHS.has(item.to)) &&
       (!isLockedToCloud ||
         item.group !== "settings" ||
         item.to === COMMAND_MENU_ROUTE.settings ||

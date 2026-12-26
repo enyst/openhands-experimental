@@ -85,6 +85,7 @@ import {
 } from "./store.mjs";
 import { createTokenIssuer, loadSigningKey } from "./tokens.mjs";
 import { openWriteLog } from "./write-log.mjs";
+import { createConnections } from "../bridges/index.mjs";
 import {
   EXIT_FILTER_SECRETS,
   createExitFilter,
@@ -294,10 +295,11 @@ export function createCanvasAuth({
   log = () => {},
   storeFile = undefined,
 }) {
+  const keyringMissing = keyring ? null : missingKeyringReason({ env });
   const providers = resolveProviders(env, {
     fetchImpl,
     keyring,
-    keyringMissing: missingKeyringReason({ env }),
+    keyringMissing,
     log,
   });
   const store = openMemberStore({ dir: config.stateDir, file: storeFile, now });
@@ -343,6 +345,18 @@ export function createCanvasAuth({
       },
       record: (action, details) => writeLog.record(null, action, details),
     });
+  const connections = createConnections({
+    dir: config.stateDir,
+    keyring,
+    keyringMissing,
+    store,
+    // The same check as for readers.
+    mayLeave: async (text) =>
+      !active || (await exitFilter.check({ message: text })) !== "held",
+    publicUrl: `${config.publicOrigin}${config.homePath}`,
+    fetchImpl,
+    log,
+  });
   const key = loadSigningKey({
     env,
     secretStore:
@@ -1214,6 +1228,32 @@ export function createCanvasAuth({
       return;
     }
 
+    // The apps where people can talk to OpenHands (bridges/).
+    if (p === `${AUTH_PREFIX}/connections` && isGet) {
+      const { principal } = requireMember(req);
+      send(res, 200, connections.list({ full: principal.role === WRITE }));
+      return;
+    }
+
+    if (p === `${AUTH_PREFIX}/connections/slack`) {
+      const { principal } = requireMember(req, WRITE);
+      const target = { connection: "slack" };
+      if (method === "POST") {
+        const made = await connections.connect(await readJson(req));
+        writeLog.record(principal, "connection.create", { ...target, ...made });
+      } else if (method === "PATCH") {
+        const made = await connections.update(await readJson(req));
+        writeLog.record(principal, "connection.update", { ...target, ...made });
+      } else if (method === "DELETE") {
+        await connections.disconnect();
+        writeLog.record(principal, "connection.delete", target);
+      } else {
+        throw new HttpError(405, "invalid", "Method not allowed.");
+      }
+      send(res, 200, connections.list({ full: true }));
+      return;
+    }
+
     match = /^\/auth\/invites\/([^/]+)$/.exec(p);
     if (match && method === "DELETE") {
       const { principal } = requireMember(req, WRITE);
@@ -1294,6 +1334,9 @@ export function createCanvasAuth({
       return true;
     },
 
+    /** Run the bridges once the front listens, at `url`. */
+    startConnections: connections.start,
+
     gateAgentServer: gates.gateAgentServer,
     gateAgentServerUpgrade: gates.gateAgentServerUpgrade,
     readsOnly: gates.readsOnly,
@@ -1303,6 +1346,7 @@ export function createCanvasAuth({
 
     dispose() {
       gates.dispose();
+      void connections.stop();
       store.close();
     },
   };

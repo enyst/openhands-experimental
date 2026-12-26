@@ -266,8 +266,9 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F34 | [Members](F34-members.md) | member list, access changes, last write member, disable/enable, Guest on/off, sign out everywhere, GitHub and Google invites, pending invites, agent keys, read and guest views, session lost elsewhere, key-only Canvas | Settings → **Members**, command menu, `/settings/members` | F33's stand-in run; signed-in member | 16 |
 | F35 | [Conversation inbox](F35-inbox.md) | attention groups, counts, manual resolve and reopen | Sidebar conversation list, including phone drawer | paired inbox-capable server | 2 |
 | F36 | [Project documents and channels](F36-documents.md) | Markdown documents with versions and authors, comments on quoted text, agent replies and resolves, stale saves refused, channels in the sidebar and their pages, read-member view | **Open** on a project file, `/projects/<id>/files/<name>`, sidebar Channels and its +, `/channels/<name>` | `projects` flag; Agent Server with the document routes (enyst/openhands-agent-server#64); real LLM for the agent loop | 10 |
+| F37 | [Connections](F37-connections.md) | connecting Slack, asking the agent from a channel or direct message, who can use it, approvals, pause, revoked key, disconnect, read view | Settings → **Connections**, command menu, `/settings/connections`; Slack | F33's stand-in run and the Slack stand-in; LLM | 11 |
 
-36 families, 1009 sub-features. `control-openhands map ids` lists every ID with its file.
+37 families, 1020 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 
@@ -280,6 +281,7 @@ Several pages are shared. Each behavior has one owner; the others reference its 
 - Factories: the Factories pages, the experimental switch for them and Change factory are F31; the dashboard a factory page shows is F21's, limited to the factory.
 - Customize: MCP F17, skills F18, plugins F19, apps F20; the hub and its navigation are in F17.
 - Backends: adding and switching backends is F25; launcher flags that create them are F26.
+- Connections: the page and what the bridges do in Slack are F37; the agent a bridge joins Members as is F34's, and its key follows F33.agent-keys.
 - Member sign-in: the host's sign-in page, sessions and tokens are F33; the Members settings page, and the invites it makes, are F34 (redeeming an invite is F33). Members pass no API-key screen (F33.keyless-member), read members no first-run setup (F33.read-member-no-setup), and write members first-run onboarding only for the very first setup (F33.writer-onboarding-once); the API-key screen itself is F01.
 
 ## Not mapped

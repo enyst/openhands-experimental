@@ -67,6 +67,19 @@ export const useMembers = (enabled = true) => {
   });
 };
 
+/** The chat apps where people can talk to OpenHands. */
+export const useConnections = () => {
+  const recheck = useRecheckSessionOnRefusal();
+  return useQuery({
+    queryKey: MEMBERS_QUERY_KEYS.connections,
+    queryFn: () => recheck(() => membersService.listConnections()),
+    // The page says so in place.
+    meta: { disableToast: true },
+    // A bridge connects, and can stop, on its own.
+    refetchInterval: 1000 * 5,
+  });
+};
+
 /** Pending invites; only write members may list them. */
 export const useMemberInvites = (enabled: boolean) => {
   const recheck = useRecheckSessionOnRefusal();

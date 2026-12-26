@@ -400,6 +400,8 @@ const config = {
     // Member sign-in (the front and the launchers import ../auth/), with
     // its page-translations.json.
     { from: "../auth", to: "auth" },
+    // The chat bridges the front runs (auth/index.mjs imports them).
+    { from: "../bridges", to: "bridges", filter: ["**/*.mjs"] },
     // The front (front/server.mjs); the launchers import ../front/launch.mjs.
     { from: "../front", to: "front", filter: ["**/*.mjs"] },
     // Centralised version / port / path config
