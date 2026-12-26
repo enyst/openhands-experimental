@@ -1,0 +1,1354 @@
+{
+  "canvasRevision": "3852847305308b554e0c132bcefa45f54fddc40186cfb2e726406551da284873",
+  "serverSourceRevision": "5a530c33aa48730b0831e3fe5f78647979ce4db872249165bcefbf822898fe77",
+  "canvasBuildId": "d8e941593fc6283f",
+  "runtimeVersions": {
+    "agentServer": "1.67.0",
+    "sdk": "1.67.0"
+  },
+  "runId": "2026-12-26T2205-194e02",
+  "command-menu": [
+    {
+      "command": [
+        "browser",
+        "viewport",
+        "phone"
+      ],
+      "result": {
+        "ok": true,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        }
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "eval",
+        "(() => ({width: innerWidth, height: innerHeight, path: location.pathname,\n  stamp: [...document.getElementsByTagName('script')].map(e=>e.getAttribute('src')||'').filter(p=>p.startsWith('/assets/')),\n  options: [...document.querySelectorAll('[data-testid=command-menu] [role=option]')].map(el=>({label:el.innerText,href:el.getAttribute('href')}))}))()"
+      ],
+      "result": {
+        "ok": true,
+        "value": {
+          "width": 390,
+          "height": 844,
+          "path": "/conversations",
+          "stamp": [],
+          "options": [
+            {
+              "label": "New chat\nStart a fresh OpenHands conversation.",
+              "href": "/conversations"
+            },
+            {
+              "label": "Customize\nBrowse skills, plugins, and integrations.",
+              "href": "/customize"
+            },
+            {
+              "label": "Automations\nReview scheduled and webhook automations.",
+              "href": "/automations"
+            },
+            {
+              "label": "MCP servers\nManage Model Context Protocol integrations.",
+              "href": "/mcp"
+            },
+            {
+              "label": "Settings\nOpen the settings overview.",
+              "href": "/settings"
+            },
+            {
+              "label": "Agent settings\nConfigure agent type and delegation.",
+              "href": "/settings/agents"
+            },
+            {
+              "label": "LLM profiles\nManage models, providers, and API keys.",
+              "href": "/settings/llm"
+            },
+            {
+              "label": "Model Router\nMeta-profiles that route each task to the right LLM profile.",
+              "href": "/settings/meta-llm"
+            },
+            {
+              "label": "Agent Context\nLet the agent keep notes and recall them in new conversations.",
+              "href": "/settings/agent-context"
+            },
+            {
+              "label": "Verification settings\nAdjust risk and confirmation controls.",
+              "href": "/settings/verification"
+            },
+            {
+              "label": "Conversation limits\nDefault limits copied into each new conversation: maximum iterations and cost budget.",
+              "href": "/settings/conversation-limits"
+            },
+            {
+              "label": "Runtime\nWhere new conversations run, where their worktrees branch from, and their container limits.",
+              "href": "/settings/runtime"
+            },
+            {
+              "label": "Application settings\nChange app language, theme, and preferences.",
+              "href": "/settings/app"
+            },
+            {
+              "label": "Secrets settings\nCreate and edit saved runtime secrets.",
+              "href": "/settings/secrets"
+            },
+            {
+              "label": "Connections\nApps where people can talk to OpenHands. Replies go back to the same thread.",
+              "href": "/settings/connections"
+            },
+            {
+              "label": "Members\nPeople who can sign in to this Canvas, and their access",
+              "href": "/settings/members"
+            },
+            {
+              "label": "Experimental\nExperimental features you can turn on or off. Changes apply to conversations you start afterwards.",
+              "href": "/settings/experimental"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "snapshot",
+        "testid=command-menu",
+        "--feature",
+        "F02.command-menu-items",
+        "--name",
+        "phone-options"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/conversations",
+        "lines": 24,
+        "truncated": false,
+        "snapshot": "- dialog \"Command menu\":\n  - button \"Close command menu\"\n  - combobox \"Search commands\" [expanded]\n  - listbox:\n    - text: Navigation\n    - option \"New chat Start a fresh OpenHands conversation.\" [selected]\n    - option \"Customize Browse skills, plugins, and integrations.\"\n    - option \"Automations Review scheduled and webhook automations.\"\n    - option \"MCP servers Manage Model Context Protocol integrations.\"\n    - text: Settings\n    - option \"Settings Open the settings overview.\"\n    - option \"Agent settings Configure agent type and delegation.\"\n    - option \"LLM profiles Manage models, providers, and API keys.\"\n    - option \"Model Router Meta-profiles that route each task to the right LLM profile.\"\n    - option \"Agent Context Let the agent keep notes and recall them in new conversations.\"\n    - option \"Verification settings Adjust risk and confirmation controls.\"\n    - 'option \"Conversation limits Default limits copied into each new conversation: maximum iterations and cost budget.\"'\n    - option \"Runtime Where new conversations run, where their worktrees branch from, and their container limits.\"\n    - option \"Application settings Change app language, theme, and preferences.\"\n    - option \"Secrets settings Create and edit saved runtime secrets.\"\n    - option \"Connections Apps where people can talk to OpenHands. Replies go back to the same thread.\"\n    - option \"Members People who can sign in to this Canvas, and their access\"\n    - option \"Experimental Experimental features you can turn on or off. Changes apply to conversations you start afterwards.\"\n  - text: \u2191\u2193 select \u00b7 Enter run \u00b7 Esc close",
+        "saved": "/workspace/scratch/experimental-verify.KHnlgq6X/canvas-runs/2026-12-26T2205-194e02/evidence/F02.command-menu-items/phone-options.aria.txt"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 1
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "eval",
+        "location.pathname"
+      ],
+      "result": {
+        "ok": true,
+        "value": "/conversations"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 17
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/conversations$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/conversations"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/customize$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/customize"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/automations$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/automations"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/mcp$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/mcp"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/agents$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/agents"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/llm$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/llm"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/meta-llm$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/meta-llm"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/agent-context$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/agent-context"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/verification$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/verification"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/conversation-limits$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/conversation-limits"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/runtime$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/runtime"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/app$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/app"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/secrets$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/secrets"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/connections$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/connections"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/members$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/members"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/experimental$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/experimental"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/conversations$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/conversations"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "errors",
+        "--app-only"
+      ],
+      "ok": true,
+      "pageErrors": 0,
+      "appErrors": 278,
+      "recentEvents": [
+        {
+          "path": "/api/automation/sdk-version",
+          "status": 404,
+          "kind": "http-error",
+          "count": 4
+        },
+        {
+          "path": "/api/automation/sdk-version",
+          "status": null,
+          "kind": "console.error",
+          "count": 4
+        },
+        {
+          "path": "/api/automation/v1/telemetry/consent",
+          "status": 404,
+          "kind": "http-error",
+          "count": 8
+        },
+        {
+          "path": "/api/automation/v1/telemetry/consent",
+          "status": null,
+          "kind": "console.error",
+          "count": 8
+        },
+        {
+          "path": "/api/automation/v1/capabilities",
+          "status": 404,
+          "kind": "http-error",
+          "count": 5
+        },
+        {
+          "path": "/api/automation/v1/capabilities",
+          "status": null,
+          "kind": "console.error",
+          "count": 5
+        },
+        {
+          "path": "/api/automation/health",
+          "status": 404,
+          "kind": "http-error",
+          "count": 2
+        },
+        {
+          "path": "/api/automation/health",
+          "status": null,
+          "kind": "console.error",
+          "count": 2
+        },
+        {
+          "path": "/api/automation/server_info",
+          "status": 404,
+          "kind": "http-error",
+          "count": 1
+        },
+        {
+          "path": "/api/automation/server_info",
+          "status": null,
+          "kind": "console.error",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "command": [
+        "browser",
+        "viewport",
+        "phone"
+      ],
+      "result": {
+        "ok": true,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        }
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "snapshot",
+        "testid=settings-mobile-hub",
+        "--feature",
+        "F09.phone-hub",
+        "--name",
+        "phone-settings"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings",
+        "lines": 34,
+        "truncated": false,
+        "snapshot": "- heading \"Settings\" [level=2]\n- navigation:\n  - link \"Agent\":\n    - /url: /settings/agents\n    - img\n    - text: Agent\n  - link \"LLM\":\n    - /url: /settings/llm\n    - img\n    - text: LLM\n  - link \"Model Router\":\n    - /url: /settings/meta-llm\n  - link \"Agent Context\":\n    - /url: /settings/agent-context\n  - link \"Verification\":\n    - /url: /settings/verification\n  - link \"Conversation limits\":\n    - /url: /settings/conversation-limits\n  - link \"Runtime\":\n    - /url: /settings/runtime\n  - link \"Application\":\n    - /url: /settings/app\n  - link \"Secrets\":\n    - /url: /settings/secrets\n    - img\n    - text: Secrets\n  - link \"Connections\":\n    - /url: /settings/connections\n  - link \"Members\":\n    - /url: /settings/members\n  - link \"Experimental\":\n    - /url: /settings/experimental\n- button \"Agent Canvas Version 1.50.0\"\n- text: These settings are synced from Local backend (http://127.0.0.1:18810)",
+        "saved": "/workspace/scratch/experimental-verify.KHnlgq6X/canvas-runs/2026-12-26T2205-194e02/evidence/F09.phone-hub/phone-settings-2.aria.txt"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "eval",
+        "Array.from(document.querySelectorAll('[data-testid=settings-mobile-hub] a[href^=\"/settings/\"]'), a => a.getAttribute('href'))"
+      ],
+      "result": {
+        "ok": true,
+        "value": [
+          "/settings/agents",
+          "/settings/llm",
+          "/settings/meta-llm",
+          "/settings/agent-context",
+          "/settings/verification",
+          "/settings/conversation-limits",
+          "/settings/runtime",
+          "/settings/app",
+          "/settings/secrets",
+          "/settings/connections",
+          "/settings/members",
+          "/settings/experimental"
+        ]
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/agents$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/agents"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/llm$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/llm"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/meta-llm$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/meta-llm"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/agent-context$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/agent-context"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/verification$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/verification"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/conversation-limits$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/conversation-limits"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/runtime$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/runtime"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/app$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/app"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/secrets$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/secrets"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/connections$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/connections"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/members$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/members"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/experimental$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/experimental"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=sidebar-mobile-back-button",
+        "aria-label"
+      ],
+      "result": {
+        "ok": true,
+        "aria-label": "Settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "snapshot",
+        "testid=settings-screen"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/connections",
+        "lines": 8,
+        "truncated": false,
+        "snapshot": "- main:\n  - heading \"Connections\" [level=2]\n  - paragraph: Apps where people can talk to OpenHands. Replies go back to the same thread.\n  - paragraph: Slack\n  - paragraph: Not connected\n  - button \"Connect\" [disabled]\n  - paragraph: \"Slack's tokens are kept only in this host's keyring, and it has none: there is no D-Bus session (DBUS_SESSION_BUS_ADDRESS is unset). Run the host in a session with an unlocked Secret Service, e.g. gnome-keyring-daemon --unlock --components=secrets.\"\n  - paragraph: Discord, WhatsApp, GitHub and email will follow."
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "eval",
+        "fetch('/verify-revision.txt').then(async response => ({ok:response.ok,stamp:(await response.text()).trim(),width:innerWidth,height:innerHeight,path:location.pathname,assets:performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname).filter(p=>p.startsWith('/assets/')).slice(0,12)}))"
+      ],
+      "result": {
+        "ok": true,
+        "value": {
+          "ok": true,
+          "stamp": "d8e941593fc6283f",
+          "width": 390,
+          "height": 844,
+          "path": "/settings/connections",
+          "assets": [
+            "/assets/manifest-fc5535ba.js",
+            "/assets/entry.client-C_aq_UN3.js",
+            "/assets/rolldown-runtime-9C0vUP4u.js",
+            "/assets/vendor~entry.client-1_QbjIbs.js",
+            "/assets/vendor-motion-DWyZCxme.js",
+            "/assets/vendor~entry.client-CpVsyFro.js",
+            "/assets/providers-DfwZMV5T.js",
+            "/assets/agent-server-client-options-CWsnqEgH.js",
+            "/assets/pairing-CRK0p7b4.js",
+            "/assets/base-path-BuIjKgsz.js",
+            "/assets/active-backend-context-DhehtQeh.js",
+            "/assets/preload-helper-DdBB-4Xk.js"
+          ]
+        }
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "errors",
+        "--app-only"
+      ],
+      "ok": true,
+      "pageErrors": 0,
+      "appErrors": 468,
+      "recentEvents": [
+        {
+          "path": "/api/automation/health",
+          "status": 404,
+          "kind": "http-error",
+          "count": 4
+        },
+        {
+          "path": "/api/automation/health",
+          "status": null,
+          "kind": "console.error",
+          "count": 4
+        },
+        {
+          "path": "/api/automation/v1/telemetry/consent",
+          "status": 404,
+          "kind": "http-error",
+          "count": 8
+        },
+        {
+          "path": "/api/automation/v1/telemetry/consent",
+          "status": null,
+          "kind": "console.error",
+          "count": 8
+        },
+        {
+          "path": "/api/automation/v1/capabilities",
+          "status": 404,
+          "kind": "http-error",
+          "count": 4
+        },
+        {
+          "path": "/api/automation/v1/capabilities",
+          "status": null,
+          "kind": "console.error",
+          "count": 4
+        },
+        {
+          "path": "/api/automation/sdk-version",
+          "status": 404,
+          "kind": "http-error",
+          "count": 4
+        },
+        {
+          "path": "/api/automation/sdk-version",
+          "status": null,
+          "kind": "console.error",
+          "count": 4
+        }
+      ]
+    }
+  ],
+  "menu-controls": [
+    {
+      "command": [
+        "browser",
+        "viewport",
+        "phone"
+      ],
+      "result": {
+        "ok": true,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        }
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 1
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 1
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 3
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 1
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 17
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=command-menu >> role=combobox",
+        "aria-activedescendant"
+      ],
+      "result": {
+        "ok": true,
+        "aria-activedescendant": "command-menu-option-experimental-settings"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "attr",
+        "testid=command-menu >> role=combobox",
+        "aria-activedescendant"
+      ],
+      "result": {
+        "ok": true,
+        "aria-activedescendant": "command-menu-option-new-chat"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "wait-url",
+        "/settings/connections$"
+      ],
+      "result": {
+        "ok": true,
+        "url": "/settings/connections"
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    },
+    {
+      "command": [
+        "browser",
+        "count",
+        "testid=command-menu >> role=option"
+      ],
+      "result": {
+        "ok": true,
+        "count": 0
+      }
+    }
+  ]
+}
