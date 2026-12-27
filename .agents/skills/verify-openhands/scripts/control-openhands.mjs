@@ -2146,7 +2146,18 @@ async function cmdOnboard({ flags }) {
       selector: "testid=confirm-telemetry-preferences",
     });
     steps.push(`telemetry consent: analytics ${analytics ? "on" : "off"}`);
-    await delay(500);
+    await browserCall(run, "wait", {
+      selector: "testid=telemetry-consent-form",
+      state: "hidden",
+      timeout: 15_000,
+    });
+    // Saving preferences can take longer than the first-run UI transition.
+    // Wait for either the wizard or the app when onboarding is already done.
+    await browserCall(run, "wait", {
+      selector:
+        "css=[data-testid=onboarding-modal]:visible, [data-testid=root-layout]:visible",
+      timeout: 15_000,
+    });
   }
   if (await visible(run, "testid=onboarding-modal")) {
     if (flags.skip || flags.skip === "") {

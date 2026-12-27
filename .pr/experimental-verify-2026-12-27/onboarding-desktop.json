@@ -1,0 +1,81 @@
+{
+  "original": {
+    "reported_success": true,
+    "steps": [
+      "telemetry consent: analytics off"
+    ],
+    "later_screen": [
+      "- dialog \"Welcome to OpenHands\":",
+      "  - heading \"Choose your agent\" [level=2]",
+      "  - radiogroup \"Choose your agent\":",
+      "  - button \"Skip for now\""
+    ]
+  },
+  "updated": {
+    "reported_success": true,
+    "steps": [
+      "telemetry consent: analytics off",
+      "onboarding: skipped (not an onboarding-success proof)"
+    ],
+    "chat_input_visible": true,
+    "chat_input_visible_after_reload": true,
+    "repeated_command": [
+      "nothing to do: no consent form or onboarding modal shown"
+    ],
+    "browser_build": {
+      "ok": true,
+      "stamp": "2156cf4283ed9a7c",
+      "width": 1440,
+      "height": 1000,
+      "onboarded": "1",
+      "assets": [
+        "/assets/manifest-1b705e90.js",
+        "/assets/entry.client-DWMEKB29.js",
+        "/assets/rolldown-runtime-9C0vUP4u.js",
+        "/assets/vendor~entry.client-1_QbjIbs.js",
+        "/assets/vendor-motion-DWyZCxme.js",
+        "/assets/providers-BKkTC73o.js"
+      ]
+    },
+    "page_errors": 0,
+    "http_error_responses": [
+      {
+        "status": 401,
+        "method": "GET",
+        "path": "/auth/me",
+        "count": 1
+      },
+      {
+        "status": 404,
+        "method": "GET",
+        "path": "/api/automation/health",
+        "count": 2
+      },
+      {
+        "status": 404,
+        "method": "GET",
+        "path": "/api/automation/sdk-version",
+        "count": 2
+      },
+      {
+        "status": 404,
+        "method": "GET",
+        "path": "/api/automation/v1/capabilities",
+        "count": 2
+      },
+      {
+        "status": 404,
+        "method": "POST",
+        "path": "/api/automation/v1/telemetry/consent",
+        "count": 5
+      }
+    ],
+    "doctor_ok": true,
+    "doctor_runtime": [
+      "served build matches this checkout's build inputs: served=2156cf4283ed9a7c run=2156cf4283ed9a7c revision=a800e66ec9d9",
+      "authenticated settings readable: status=200",
+      "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+      "automation off (not run behind the front): status=404"
+    ]
+  }
+}
