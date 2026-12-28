@@ -84,6 +84,7 @@ import {
   openMemberStore,
 } from "./store.mjs";
 import { createTokenIssuer, loadSigningKey } from "./tokens.mjs";
+import { memberGitHub } from "../front/member-github.mjs";
 import { openWriteLog } from "./write-log.mjs";
 import { createConnections } from "../bridges/index.mjs";
 import {
@@ -1225,6 +1226,32 @@ export function createCanvasAuth({
         role: member.role,
       });
       send(res, 201, { member: memberView(member, { full: true }), secret });
+      return;
+    }
+
+    if (p === "/auth/protected-github" && env.OH_EGRESS_GITHUB_REPOSITORY) {
+      const { principal } = requireMember(req, WRITE);
+      if (
+        url.search ||
+        (!isGet && req.headers["content-type"] !== "application/json")
+      )
+        throw new HttpError(400, "invalid", "Expected a JSON request.");
+      const input = isGet ? null : await readJson(req);
+      // Recheck after the asynchronous body read. All store changes below
+      // are synchronous within the trusted front process.
+      if (!isGet) requireMember(req, WRITE);
+      const { status, body } = memberGitHub(
+        keyring,
+        env.OH_EGRESS_GITHUB_REPOSITORY,
+        method,
+        input,
+      );
+      if (!isGet)
+        writeLog.record(principal, "protected.github", {
+          status,
+          operation: method === "DELETE" ? "delete" : "set",
+        });
+      send(res, status, body ?? null);
       return;
     }
 

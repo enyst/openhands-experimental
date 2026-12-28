@@ -1,7 +1,7 @@
 # Protected credentials (opt in)
 
-The front user owns registration and a separate Node process. The public
-front, sign-in, scoped application keys and launchers are unchanged. Use
+The front user owns registration and a separate Node process. By default the
+member front, sign-in, scoped application keys and launchers are unchanged. Use
 this only with a trusted front user and a separate, unprivileged agent user.
 The existing two-user split alone does not start this service.
 
@@ -110,3 +110,36 @@ unverified OS checks. A future transparent egress project needs separate
 kernel routing, trust rollout, protocol policy and VM tests.
 
 For a separate, opt-in single-origin PR reader, see the [offline guest recipe](../deploy/egress/github/README.md).
+
+## Optional member registration
+
+In the [single-repository guest](../deploy/egress/github/README.md), give
+the test front and the gate the same OH_EGRESS_GITHUB_REPOSITORY and
+access to the same private lab Secret Service. Start with empty slots.
+Keep the member origin trusted and isolated from untrusted page content.
+Require HTTPS outside loopback. Disable body capture, tracing and disk
+buffering on every hop in front of /auth. Do not run simultaneous CLI,
+agent or browser changes to the shared slot.
+
+Only the **Protected GitHub token** card under Settings → Secrets talks to
+the native store. Ordinary forms and chat requests retain their existing
+semantics. A signed-in human writer uses the local member backend, chooses
+Add secret in the card, verifies the fixed API host, repository and
+Authorization scheme, then supplies the token. The browser holds the input
+until submission. Do not save it in a password manager or capture a trace.
+The same-origin front accepts only the configured repository and native
+adapter. No Basic auth, custom headers, cloud or remote backends. The
+agent sees only a reference through the existing Settings SDK. Start a new
+conversation and follow the guest read recipe. No environment setup on the
+agent other than the existing gate and test-only public trust.
+
+Edit replaces the token and expires old leases on next use. Delete revokes
+native access before unlinking the protected row. A metadata version rejects
+stale native edits in the single front. Native storage and Agent Server
+settings are separate writes. Treat errors as uncertain until reloading.
+An unlinked registration can be rotated again or revoked in the card. After
+a failed unlink, remove the stale reference through ordinary Settings only
+once revocation is confirmed. The UI cannot verify that an independently
+edited protected row points to the current generation. Check with a fresh
+synthetic read. A legacy or mismatched native slot requires the original
+operator to reconcile it. Never paste the token into a fallback form.

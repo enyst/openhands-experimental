@@ -4,6 +4,12 @@ import { useTranslation } from "react-i18next";
 import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
 import { useSearchSecrets } from "#/hooks/query/use-get-secrets";
 import { useDeleteSecret } from "#/hooks/mutation/use-delete-secret";
+import {
+  GitHubToken,
+  useGitHubRegistration,
+} from "#/components/features/settings/secrets-settings/github-token";
+import { githubSlot } from "#/api/member-github";
+import { GATE_SCOPE } from "#/api/protected-secret";
 import { SecretForm } from "#/components/features/settings/secrets-settings/secret-form";
 import {
   SecretListItem,
@@ -30,12 +36,19 @@ export function SecretsSettingsScreen() {
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
   const {
-    data: secrets,
+    data: allSecrets,
     isLoading: isLoadingSecrets,
     hasNextPage,
     isFetchingNextPage,
     onLoadMore,
   } = useSearchSecrets();
+
+  const { registration, unavailable } = useGitHubRegistration();
+  const existing = allSecrets?.find((secret) => secret.name === githubSlot);
+  const managed = !!registration?.version && existing?.scope === GATE_SCOPE;
+  const secrets = managed
+    ? allSecrets.filter((secret) => secret !== existing)
+    : allSecrets;
 
   const { mutate: deleteSecret } = useDeleteSecret();
 
@@ -125,6 +138,13 @@ export function SecretsSettingsScreen() {
         </div>
       ) : null}
 
+      {view === "list" && !isLoadingSecrets && (
+        <GitHubToken
+          registration={registration}
+          existing={existing}
+          unavailable={unavailable}
+        />
+      )}
       {isFormView ? (
         <div className="flex flex-col gap-2">
           <BackNavButton testId="back-to-secrets" onClick={handleBackToList}>
@@ -144,14 +164,17 @@ export function SecretsSettingsScreen() {
         </ul>
       )}
 
-      {view === "list" && !isLoadingSecrets && secrets?.length === 0 && (
-        <div
-          data-testid="secrets-empty"
-          className={extensionModuleEmptyStateClassName}
-        >
-          <p className="text-sm text-muted">{t(I18nKey.SECRETS$EMPTY)}</p>
-        </div>
-      )}
+      {view === "list" &&
+        !isLoadingSecrets &&
+        !managed &&
+        secrets?.length === 0 && (
+          <div
+            data-testid="secrets-empty"
+            className={extensionModuleEmptyStateClassName}
+          >
+            <p className="text-sm text-muted">{t(I18nKey.SECRETS$EMPTY)}</p>
+          </div>
+        )}
 
       {view === "list" && !isLoadingSecrets && (secrets?.length ?? 0) > 0 && (
         <div
