@@ -1,0 +1,167 @@
+{
+  "canvasPin": "e292491db7313007320a7cc777a57eb27c9ac55577949e16fb8e03fd5152b29a",
+  "serverSource": {
+    "pinnedServer": "99d282b3321be1d3083a1fdf9b12ec64f6c6f20ef332faca0307583806c06132",
+    "packages": {
+      "agent_server": {
+        "source": "openhands-agent-server/openhands/agent_server",
+        "matchesPinnedCheckout": true
+      },
+      "sdk": {
+        "source": "openhands-sdk/openhands/sdk",
+        "matchesPinnedCheckout": true
+      },
+      "tools": {
+        "source": "openhands-tools/openhands/tools",
+        "matchesPinnedCheckout": true
+      },
+      "workspace": {
+        "source": "openhands-workspace/openhands/workspace",
+        "matchesPinnedCheckout": true
+      }
+    },
+    "installation": "editable"
+  },
+  "runtimeVersions": {
+    "agentServer": "1.67.0",
+    "sdk": "1.67.0"
+  },
+  "doctor": {
+    "default": [
+      "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
+      "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
+      "port ingress:18800 listening: open",
+      "port agentServer:18801 listening: open",
+      "port frontend:18803 listening: open",
+      "served build matches this checkout's build inputs: served=dd21a8af6a53f2ed run=dd21a8af6a53f2ed revision=e292491db731",
+      "checkout build inputs unchanged since launch: launch=dd21a8af6a53f2ed now=dd21a8af6a53f2ed",
+      "unauthenticated API rejected: status=401",
+      "authenticated settings readable: status=200",
+      "agent-server reachable: version=1.67.0",
+      "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+      "automation off (not run behind the front): status=404",
+      "UI loads without page errors: markers=none pageErrors=0 testidsInDom=0 (hidden included)"
+    ],
+    "disabled": [
+      "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
+      "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
+      "port ingress:18800 listening: open",
+      "port agentServer:18801 listening: open",
+      "port frontend:18803 listening: open",
+      "served build matches this checkout's build inputs: served=dd21a8af6a53f2ed run=dd21a8af6a53f2ed revision=e292491db731",
+      "checkout build inputs unchanged since launch: launch=dd21a8af6a53f2ed now=dd21a8af6a53f2ed",
+      "unauthenticated API rejected: status=401",
+      "authenticated settings readable: status=200",
+      "agent-server reachable: version=1.67.0",
+      "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+      "automation off (not run behind the front): status=404",
+      "UI loads without page errors: markers=home-chat-launcher pageErrors=0 testidsInDom=89 (hidden included)"
+    ]
+  },
+  "bootBrowser": {
+    "desktop": {
+      "status": 200,
+      "marker": "dd21a8af6a53f2ed",
+      "width": 1440,
+      "height": 1000,
+      "path": "/conversations"
+    },
+    "phone": {
+      "status": 200,
+      "marker": "dd21a8af6a53f2ed",
+      "width": 390,
+      "height": 844,
+      "path": "/conversations"
+    }
+  },
+  "policy": [
+    {
+      "feature": "F25.add-backend-policy",
+      "policy": "default",
+      "viewport": "desktop",
+      "servedBuild": {
+        "status": 200,
+        "marker": "dd21a8af6a53f2ed",
+        "width": 1440,
+        "height": 1000
+      },
+      "connected": true,
+      "selectedBackend": "Local",
+      "selectorAddCount": 1,
+      "manageAddCount": 1,
+      "manageAvailable": true,
+      "localEditAvailable": true,
+      "screenshots": {
+        "selector": "default-desktop-selector.png",
+        "manage": "default-desktop-manage.png"
+      },
+      "result": "pass"
+    },
+    {
+      "feature": "F25.add-backend-policy",
+      "policy": "default",
+      "viewport": "phone",
+      "servedBuild": {
+        "status": 200,
+        "marker": "dd21a8af6a53f2ed",
+        "width": 390,
+        "height": 844
+      },
+      "connected": true,
+      "selectedBackend": "Local",
+      "selectorAddCount": 1,
+      "manageAddCount": 1,
+      "manageAvailable": true,
+      "localEditAvailable": true,
+      "screenshots": {
+        "selector": "default-phone-selector.png",
+        "manage": "default-phone-manage.png"
+      },
+      "result": "pass"
+    },
+    {
+      "feature": "F25.add-backend-policy",
+      "policy": "disabled",
+      "viewport": "desktop",
+      "servedBuild": {
+        "status": 200,
+        "marker": "dd21a8af6a53f2ed",
+        "width": 1440,
+        "height": 1000
+      },
+      "connected": true,
+      "selectedBackend": "Local",
+      "selectorAddCount": 0,
+      "manageAddCount": 0,
+      "manageAvailable": true,
+      "localEditAvailable": true,
+      "screenshots": {
+        "selector": "disabled-desktop-selector.png",
+        "manage": "disabled-desktop-manage.png"
+      },
+      "result": "pass"
+    },
+    {
+      "feature": "F25.add-backend-policy",
+      "policy": "disabled",
+      "viewport": "phone",
+      "servedBuild": {
+        "status": 200,
+        "marker": "dd21a8af6a53f2ed",
+        "width": 390,
+        "height": 844
+      },
+      "connected": true,
+      "selectedBackend": "Local",
+      "selectorAddCount": 0,
+      "manageAddCount": 0,
+      "manageAvailable": true,
+      "localEditAvailable": true,
+      "screenshots": {
+        "selector": "disabled-phone-selector.png",
+        "manage": "disabled-phone-manage.png"
+      },
+      "result": "pass"
+    }
+  ]
+}
