@@ -42,18 +42,21 @@ export async function fixture(t) {
     { stdio: ["ignore", "pipe", "ignore"] },
   ).toString();
   const cert = pem.slice(pem.indexOf("-----BEGIN CERTIFICATE"));
-  const value = randomBytes(30).toString("hex");
+  const expected = new Map(),
+    values = [];
   const seen = [],
     audit = [];
   let mode = "ok";
   const upstream = createServer({ key: pem, cert }, async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
+    const value = expected.get(req.headers.host);
+    if (mode === "slow") now += 60_000;
     seen.push([
       req.headers.host,
       req.url,
       req.headers.authorization === "Bearer " + value,
-      body.includes(value),
+      values.some((v) => body.includes(v)),
     ]);
     res.setHeader("x-private", value);
     if (mode === "redirect") res.writeHead(302, { location: "/other" });
@@ -108,8 +111,16 @@ export async function fixture(t) {
   let gate = await start();
   const close = () => new Promise((resolve) => gate.close(resolve));
   t.after(close);
-  const register = (name = "GITHUB_TOKEN") =>
-    manage(keyring, "set", name, value);
+  const register = (name = "GITHUB_TOKEN") => {
+    const value = randomBytes(30).toString("hex");
+    const ref = manage(keyring, "set", name, value);
+    values.push(value);
+    expected.set(
+      name === "GITHUB_TOKEN" ? "api.github.com" : "api.openai.com",
+      value,
+    );
+    return ref;
+  };
   return {
     socket,
     audit,
@@ -126,6 +137,7 @@ export async function fixture(t) {
     mode: (next) => {
       mode = next;
     },
-    clean: (output) => !JSON.stringify(output).includes(value),
+    clean: (output) =>
+      values.every((value) => !JSON.stringify(output).includes(value)),
   };
 }

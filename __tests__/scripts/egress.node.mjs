@@ -125,3 +125,12 @@ test("ordinary curl through the agent socket", async (t) => {
   assert.equal(JSON.parse(output).login, "fixture");
   assert.equal(f.seen[0][2], true);
 });
+
+test("a late response cannot revive an expired lease", async (t) => {
+  const f = await fixture(t);
+  const token = (await call(f, f.register(), "/mint")).data;
+  f.advance(14);
+  f.mode("slow");
+  assert.equal((await call(f, token)).status, 200);
+  assert.equal((await call(f, token)).status, 401);
+});

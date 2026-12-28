@@ -75,7 +75,8 @@ export function registry(store, clock) {
     return {
       ...entry,
       renew: () => {
-        lease.until = clock() + idle;
+        const now = clock();
+        if (lease.until > now) lease.until = now + idle;
       },
     };
   }
