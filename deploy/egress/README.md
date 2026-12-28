@@ -1,7 +1,10 @@
 # Private agent network for the protected gate
 
-Opt-in Linux service templates for one trust domain. **Unverified on a booted
-Linux guest. Keep disabled until the disposable VM checks below pass.** Nothing
+Opt-in Linux service templates for one trust domain. **Keep disabled pending
+the final combined disposable VM run.** An [independent review of the earlier
+revision](https://github.com/enyst/openhands-experimental/pull/127#pullrequestreview-6532730921)
+passed the five probe phases on Ubuntu and a separate signed-in first turn
+with corrected WebSocket routing. Nothing
 installs these units or changes a front, launcher, user or route by default.
 Start with [the registration contract](../../front/EGRESS.md) and
 [Server #83](https://github.com/enyst/openhands-agent-server/pull/83) including
@@ -12,7 +15,7 @@ accepts a real key from the agent.
 
 | Process | Identity | Reach |
 | --- | --- | --- |
-| Existing member front | openhands-front | Same public origin, sign-in and scoped application keys. Send only the existing /api route to host 127.0.0.1:18083. |
+| Existing member front | openhands-front | Same public origin, sign-in and scoped application keys. Move all existing Agent Server prefixes together to host 127.0.0.1:18083. |
 | oh-box-api.socket and oh-box-api.service | host socket and oh-ingress | systemd-socket-proxyd relays accepted connections to private 127.0.0.1:18080. Agent Server still verifies public-key tokens. |
 | oh-box-route.service | oh-route | Owns a fresh network namespace. socat relays private 127.0.0.1:18081 to the gate socket. |
 | oh-box.service and its children | oh-agent | Join that network with loopback only. Use a separate root filesystem. No host network, host bus, keyring, management socket or host home is required. |
@@ -88,11 +91,11 @@ and [systemd-socket-proxyd](https://www.freedesktop.org/software/systemd/man/lat
    or private store address belong there. Use no fallback file. Do not start
    a real server without this provisioning.
 4. Stage systemd/* in the candidate unit directory. No unit is enabled.
-   After verifying the units and guards, start oh-box.service then
-   oh-box-api.socket. The first connection activates ingress. Only after
-   a separate synthetic member test may the existing front use
-   `--route "/api=http://127.0.0.1:18083"`. Preserve its pages, other
-   routes and public origin. Never expose 18080, 18081 or 18083 publicly.
+   After verifying the units and guards, start oh-egress.service,
+   oh-box-route.service, oh-box.service and oh-box-api.socket in order.
+   Check each result. The first connection activates ingress. Test the entire
+   [route set](#move-the-agent-server-routes-together) with a synthetic
+   member before considering a switch. Keep 18080, 18081 and 18083 private.
    The API socket is host-loopback accessible. Never rely on it for auth.
 5. Keep /run/oh-egress owned by the gate UID and oh-egress, 0750. Systemd
    preserves this directory across service stops so the read-only bind sees
@@ -107,10 +110,58 @@ and [systemd-socket-proxyd](https://www.freedesktop.org/software/systemd/man/lat
    invalidate use at the next native read. Already dispatched requests may
    finish. Audit only operation, time, known slot and status.
 6. Roll back by draining the candidate, stopping the API socket, ingress,
-   box, route and gate in that order and restoring the previous front route
+   box, route and gate in that order and restoring the previous set of front routes
    and previous isolated state. Never move protected slots to an unprotected
    runtime. Revoke at the trusted side before retiring test registrations.
    No firewall, host routing, system proxy or system trust changes are needed.
+
+## Move the Agent Server routes together
+
+Retarget every existing Agent Server mapping on the member front to the
+same bare origin. Preserve the exact path prefixes including any custom
+ones. For the stock VM the full front argument fragment is
+
+```text
+--route /api=http://127.0.0.1:18083
+--route /sockets=http://127.0.0.1:18083
+--route /server_info=http://127.0.0.1:18083
+--route /health=http://127.0.0.1:18083
+--route /ready=http://127.0.0.1:18083
+--route /alive=http://127.0.0.1:18083
+--route /docs=http://127.0.0.1:18083
+--route /redoc=http://127.0.0.1:18083
+--route /openapi.json=http://127.0.0.1:18083
+```
+
+Use the launcher-derived output of `node deploy/egress/verify/routes.mjs`
+to check this list at the selected build. Replace existing targets in one
+change. Do not enable routes disabled by local policy. Leave the public
+origin, base path, pages (`--default`), unrelated services, more-specific
+prefixes, runtime metadata and referrer rules intact. Keep the same agent
+target in any existing secondary ingress mappings. Never point another
+backend at the member-token destination. Verify JSON from /server_info
+and an event frame over /sockets before accepting the switch. A page
+response or an HTTP-only smoke does not establish WebSocket routing.
+
+## Startup checks
+
+The systemd start deadline covers exec and readiness. Keep finite
+TimeoutStartSec values. The gate must accept a Unix connection within
+10 seconds. The relay must accept a TCP connection and the server must
+answer GET /ready with HTTP 200 and status ready, each within its existing
+120-second service budget. A refused connection, a pending gate socket or
+an explicit initializing response is retried. Other errors fail startup.
+Readiness does not establish an unlocked keyring or successful authorization.
+
+Record cold-start elapsed time and each unit result. The lab gate has a
+60-second budget because it also generates TLS material and may initialize
+an empty native store. Try the stock configuration first. For slow software
+emulation record the failed unit, last wait reason and actual startup cost.
+Only for measured startup delay in a disposable guest, set a finite
+`[Service]` / `TimeoutStartSec=` drop-in on that unit for a second run.
+Report both runs and the exact override. Never count an override as a stock
+pass. Investigate crashes, bad paths, locked stores, access errors and
+unexpected HTTP statuses before retrying. Do not extend production deadlines.
 
 ## Verify offline
 
@@ -119,9 +170,13 @@ From the repository root run
 ```sh
 python3 -B deploy/egress/test_boundary.py
 node --check deploy/egress/verify/gate.mjs
+node --test deploy/egress/verify/recipient.test.mjs
+node deploy/egress/verify/routes.mjs
 ```
 
-These check guard decisions, unit wiring, probe assertions and syntax only.
+Use Node 24 with the repository dependencies installed. These checks cover
+guard decisions, unit wiring, readiness, the synthetic recipient and front
+routing without starting a listener.
 
 ## Verify on a disposable network-disabled Linux VM only
 
@@ -140,7 +195,7 @@ directory, socket binding, mint, policy, native adapter and relays.
   /etc/oh-egress-lab-only on the guest host and in the image. Add
   verify/probe.py at its corresponding image path. Stage systemd/*,
   verify/*.service and both verify/*.service.d directories in
-  /etc/systemd/system. Keep verify/bus.conf and verify/gate.mjs at their
+  /etc/systemd/system. Keep verify/bus.conf, verify/gate.mjs and verify/recipient.mjs at their
   checkout paths on the host. Do not provision member or provider values.
 * Before cold start provision the **test-only** encrypted unlock credential
   at /etc/credstore.encrypted/oh-lab-unlock with systemd-creds using a random
@@ -160,7 +215,11 @@ test -f /etc/oh-egress-lab-only
 cd /etc/systemd/system
 systemd-analyze verify oh-box*.service oh-box-api.socket oh-egress.service oh-lab-bus.service openhands-front-keyring.service
 systemctl daemon-reload
-systemctl start oh-box.service oh-box-api.socket
+systemctl start openhands-front-keyring.service
+systemctl start oh-egress.service
+systemctl start oh-box-route.service
+systemctl start oh-box.service
+systemctl start oh-box-api.socket
 check_phase() {
   status=$(curl -q --noproxy '*' --max-time 40 -sS -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:18083/$1")
   test "$status" = 204
@@ -193,10 +252,5 @@ outage refusal on use and mint, fresh leases, failed relay while stopped
 and rejection of the old lease after gate restart. The same probe must stay
 alive throughout. Keep only statuses and aggregate counts. Destroy the VM.
 
-**Remaining gate** — repeat with real Agent Server #83 in a separate clean
-image, a synthetic member front and disposable signing trust. Confirm anonymous
-denial, writer/read roles, scoped application key, WebSocket and first turn,
-then terminal curl, independent native recovery, restart, expiry, rotation,
-deletion and no direct external connectivity. Verify no values in agent
-state, environment, output, traces or logs using synthetic assertions only.
-The probe alone cannot establish those application-level properties.
+**Remaining gate** — repeat the [combined application sequence](verify/MEMBER.md)
+in a separate clean image. The probe alone cannot establish those properties.

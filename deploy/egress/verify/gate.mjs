@@ -8,6 +8,7 @@ import { chmodSync, statSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { userInfo } from "node:os";
+import { reply } from "./recipient.mjs";
 import { listen, manage } from "../../../front/egress.mjs";
 import { openOsKeychain } from "../../../scripts/mars-secret-store.mjs";
 
@@ -23,16 +24,19 @@ async function start() {
     throw Error();
   process.umask(0o077);
   const store = openOsKeychain();
+  // Full member runs register both slots through the ordinary trusted CLI.
+  // In this mode restart must never provision or revive a deleted slot.
+  const full = process.env.OH_LAB_FULL === "1";
   const slot = "canvas-egress-v1-GITHUB_TOKEN";
-  if (!store.read(slot))
+  if (!full && !store.read(slot))
     manage(
       store,
       "set",
       "GITHUB_TOKEN",
       "fixture-" + randomBytes(30).toString("hex"),
     );
-  const { reference, value } = JSON.parse(store.read(slot));
-  assert.ok(/^fixture-[0-9a-f]{60}$/.test(value));
+  const expected = (name) =>
+    JSON.parse(store.read("canvas-egress-v1-" + name))?.value;
   const pem = execFileSync(
     "/usr/bin/openssl",
     [
@@ -55,33 +59,40 @@ async function start() {
     { stdio: ["ignore", "pipe", "ignore"] },
   ).toString();
   const cert = pem.slice(pem.indexOf("-----BEGIN CERTIFICATE"));
-  const recipient = https.createServer({ key: pem, cert }, (req, res) => {
-    if (
-      req.headers.host !== "api.github.com" ||
-      req.method !== "GET" ||
-      req.url !== "/user" ||
-      req.headers.authorization !== "Bearer " + value
-    ) {
-      res.writeHead(403).end();
-      return;
+  const recipient = https.createServer({ key: pem, cert }, async (req, res) => {
+    try {
+      let body = "";
+      req.setEncoding("utf8");
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 1024 * 1024) throw Error();
+      }
+      const result = reply(req, body, expected, full);
+      if (!result) return res.writeHead(403).end();
+      res.end(JSON.stringify(result));
+    } catch {
+      res.writeHead(503).end();
     }
-    res.end('{"login":"synthetic"}');
   });
   recipient.listen(0, "127.0.0.1");
   await once(recipient, "listening");
   const witness = http.createServer((_req, res) => res.writeHead(204).end());
   witness.listen(18082, "127.0.0.1");
   await once(witness, "listening");
-  const refs = http.createServer((req, res) => {
-    if (req.url !== "/fixture") {
-      res.writeHead(404).end();
-      return;
-    }
-    res.end(reference);
-  });
-  refs.listen("/run/oh-egress/fixture.sock");
-  await once(refs, "listening");
-  chmodSync("/run/oh-egress/fixture.sock", 0o660);
+  if (!full) {
+    const { reference, value } = JSON.parse(store.read(slot));
+    assert.ok(/^fixture-[0-9a-f]{60}$/.test(value));
+    const refs = http.createServer((req, res) => {
+      if (req.url !== "/fixture") {
+        res.writeHead(404).end();
+        return;
+      }
+      res.end(reference);
+    });
+    refs.listen("/run/oh-egress/fixture.sock");
+    await once(refs, "listening");
+    chmodSync("/run/oh-egress/fixture.sock", 0o660);
+  }
   await listen("/run/oh-egress/gate.sock", store, {
     send: (options, callback) =>
       https.request(

@@ -16,7 +16,8 @@ RuntimeDirectoryPreserve=yes
 WorkingDirectory=/opt/oh/experimental
 ExecStartPre=/bin/sh -ec 'umask 027; readlink /proc/self/ns/net > /run/oh-egress/host.net'
 ExecStart=/usr/bin/node front/egress.mjs serve /run/oh-egress/gate.sock
-ExecStartPost=/bin/sh -ec 'i=0; until test -S /run/oh-egress/gate.sock; do i=$$((i+1)); test "$$i" -lt 100; sleep 0.1; done'
+ExecStartPost=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/ready.py gate
+TimeoutStartSec=10
 ExecStopPost=/bin/sh -ec 'if test "$$SERVICE_RESULT" = success && test -S /run/oh-egress/gate.sock ; then /usr/bin/unlink /run/oh-egress/gate.sock; fi'
 Restart=on-failure
 RestartSec=3

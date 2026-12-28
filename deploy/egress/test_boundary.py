@@ -3,8 +3,9 @@
 import configparser
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import ready
 from boundary import check
 from verify import probe
 
@@ -81,6 +82,43 @@ class BoundaryTests(unittest.TestCase):
             cleanup = next(line for line in unit if line.startswith("ExecStopPost="))
             self.assertIn('"$$SERVICE_RESULT" = success', cleanup)
 
+    def test_server_requires_ready_response(self):
+        with patch.object(ready.http.client, "HTTPConnection") as connect:
+            conn = connect.return_value
+            response = conn.getresponse.return_value
+            for status, body, expected in (
+                (503, b'{"status":"initializing"}', False),
+                (200, b'{"status":"ready"}', True),
+            ):
+                response.status, response.read.return_value = status, body
+                self.assertEqual(ready.check("18080"), expected)
+                conn.request.assert_called_with("GET", "/ready")
+            for status, body in (
+                (401, b"{}"),
+                (500, b"{}"),
+                (503, b"{}"),
+                (200, b"{}"),
+            ):
+                response.status, response.read.return_value = status, body
+                with self.assertRaises(RuntimeError):
+                    ready.check("18080")
+
+    def test_retry_only_during_startup(self):
+        with patch.object(ready.time, "sleep"), patch.object(ready, "check") as check:
+            check.side_effect = [ConnectionRefusedError(), False, True]
+            ready.wait("18080")
+            self.assertEqual(check.call_count, 3)
+            check.side_effect = PermissionError()
+            with self.assertRaises(PermissionError):
+                ready.wait("gate")
+
+    def test_probe_ready(self):
+        server = Mock()
+        server.path = "/ready"
+        probe.Probe.do_GET(server)
+        server.send_response.assert_called_once_with(200)
+        server.wfile.write.assert_called_once_with(b'{"status":"ready"}')
+
     def test_policy_graph(self):
         # Check the shipped unit wiring independently of the runtime probe.
         def unit(name):
@@ -118,6 +156,9 @@ class BoundaryTests(unittest.TestCase):
             "UNIX-CONNECT:/run/oh-egress/gate.sock", unit(route)["Service"]["ExecStart"]
         )
         self.assertIn("serve /run/oh-egress/gate.sock", gate["ExecStart"])
+        self.assertIn("ready.py gate", gate["ExecStartPost"])
+        for service in (gate, agent["Service"], unit(route)["Service"]):
+            self.assertGreater(int(service["TimeoutStartSec"]), 0)
 
 
 if __name__ == "__main__":
