@@ -1,0 +1,157 @@
+html {
+  color-scheme: light dark;
+  --paper: #101320;
+  --ink: #fff7eb;
+  --muted: #bec1d1;
+  --gold: #ffc477;
+  --pink: #f694ac;
+  --blue: #69e3ff;
+  --line: #ffffff10;
+  --action: #ffd18b;
+  --hover: #ffdfa9;
+}
+@media (prefers-color-scheme: light) {
+  html {
+    --paper: #fffaf0;
+    --ink: #222137;
+    --muted: #555368;
+    --gold: #ae4c15;
+    --pink: #bc4679;
+    --blue: #066e87;
+    --line: #45271510;
+    --action: #29263d;
+    --hover: #43405c;
+  }
+  .error {
+    color: #a12828;
+  }
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100svh;
+}
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at 50% 35%, black, transparent 74%);
+}
+.card {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 46rem;
+  padding: 2rem 1rem;
+  overflow-wrap: anywhere;
+}
+.figure {
+  position: relative;
+  max-width: 40rem;
+  margin: 0 auto 1.25rem;
+}
+.figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.figure .experiment {
+  transform: scaleX(-1);
+}
+.figure .brand {
+  position: absolute;
+  right: 2%;
+  top: 28%;
+  width: 19%;
+}
+.brand [fill="white"] {
+  fill: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ball {
+    animation: nudge 4.5s ease-in-out;
+  }
+}
+@keyframes nudge {
+  40% {
+    transform: translate(-18px, 11px);
+  }
+  75% {
+    transform: translate(7px, -4px);
+  }
+}
+h1 {
+  font-size: clamp(2.2rem, 7vw, 3.65rem);
+  line-height: 1.06;
+  font-weight: 720;
+  letter-spacing: -0.055em;
+  margin: 0;
+}
+h1 em {
+  color: var(--gold);
+  font:
+    italic 1.08em Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+p {
+  color: var(--muted);
+  font-size: 1rem;
+}
+.intro {
+  margin: 1rem auto 1.85rem;
+  text-wrap: balance;
+}
+.methods {
+  max-width: 21rem;
+  margin: auto;
+}
+button {
+  background: var(--action);
+  color: var(--paper);
+  font-weight: 650;
+  min-height: 3.25rem;
+  border-radius: 0.8rem;
+  border-color: transparent;
+}
+button:hover {
+  background: var(--hover);
+}
+button:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}
+.secondary {
+  color: var(--ink);
+  border-color: var(--muted);
+  background: transparent;
+}
+.secondary:hover {
+  background: var(--line);
+}
+#invite {
+  color: var(--blue);
+}
+.note {
+  margin-bottom: 0;
+}
+@media (max-height: 520px) {
+  .card {
+    padding-block: 1rem;
+  }
+  .figure {
+    max-width: 19rem;
+    margin-bottom: 0.5rem;
+  }
+  h1 {
+    font-size: 2rem;
+  }
+  .intro {
+    margin: 0.6rem auto 1rem;
+  }
+}

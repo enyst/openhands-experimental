@@ -1,0 +1,77 @@
+<svg class="experiment" viewBox="0 0 640 192" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="spectrum">
+      <stop stop-color="var(--gold)"/>
+      <stop offset=".5" stop-color="var(--pink)"/>
+      <stop offset="1" stop-color="var(--blue)"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#4fd6ff" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#4fd6ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ball" cx=".35" cy=".28" r=".75">
+      <stop stop-color="white"/>
+      <stop offset=".45" stop-color="#65efff"/>
+      <stop offset="1" stop-color="#228bd5"/>
+    </radialGradient>
+    <path id="wave" d="M142 96 C222 -90 339 282 454 96"/>
+    <path id="spark" d="M0 -9 Q1 -1 7 0 Q1 1 0 9 Q-1 1 -7 0 Q-1 -1 0 -9"/>
+  </defs>
+  <g stroke="currentColor" fill="none" opacity=".22">
+    <path d="M152 96H455 M298 18V174" stroke-dasharray="3 5"/>
+    <circle cx="298" cy="96" r="63"/>
+    <path d="M285 33h26m-26 126h26M235 89v14m126 -14v14"/>
+  </g>
+  <g fill="var(--gold)">
+    <use href="#spark" x="170" y="39"/>
+    <use href="#spark" x="354" y="28"/>
+    <circle cx="387" cy="74" r="2.5"/>
+  </g>
+  <g fill="var(--blue)">
+    <use href="#spark" x="217" y="161"/>
+    <use href="#spark" x="619" y="92"/>
+    <circle cx="261" cy="22" r="2.5"/>
+  </g>
+  <g fill="none" stroke="url(#spectrum)" stroke-width="1.5">
+    <use href="#wave"/>
+    <use href="#wave" transform="translate(0 192) scale(1 -1)"/>
+    <g opacity=".6">
+      <use href="#wave" transform="translate(0 24) scale(1 .75)"/>
+      <use href="#wave" transform="translate(0 48) scale(1 .5)"/>
+      <use href="#wave" transform="translate(0 72) scale(1 .25)"/>
+      <use href="#wave" transform="translate(0 120) scale(1 -.25)"/>
+      <use href="#wave" transform="translate(0 144) scale(1 -.5)"/>
+      <use href="#wave" transform="translate(0 168) scale(1 -.75)"/>
+    </g>
+  </g>
+  <g class="ball">
+    <circle cx="451" cy="96" r="54" fill="url(#halo)"/>
+    <circle cx="451" cy="96" r="13" fill="url(#ball)" stroke="#bafcff"/>
+  </g>
+  <!-- SmallPaws, conducting a double-blind study with both eyes open. -->
+  <g transform="translate(551 96) rotate(10)" stroke="#382333" stroke-width="3" stroke-linejoin="round" fill="#dc9255">
+    <path d="M-50 -15 L-56 -64 Q-35 -60 -19 -39 Q-8 -43 4 -41 L12 -48 12 -40 19 -38 Q36 -60 55 -64 L49 -14 Q69 36 0 39 Q-68 37 -50 -15Z"/>
+    <path fill="#f3a198" stroke="none" d="M-45 -24 -49 -53 -28 -36 M45 -24 49 -53 28 -36"/>
+    <path stroke="none" fill="#734132" d="M-19 -37 -9 -22 -12 -39 M-6 -40 0 -22 6 -40 M12 -39 9 -22 19 -37 M-51 -9 -38 -3 -53 -3 M-52 4 -36 6 -51 11 M51 -9 38 -3 53 -3 M52 4 36 6 51 11"/>
+    <path stroke="none" fill="#fff1d8" d="M-40 20 Q-7 11 0 -18 Q8 13 40 20 Q31 37 0 37 Q-30 36 -40 20"/>
+    <g fill="#211e30">
+      <circle cx="-24" cy="-2" r="11"/><circle cx="22" cy="-2" r="11"/>
+    </g>
+    <g fill="white" stroke="none">
+      <circle cx="-28" cy="-5" r="4"/><circle cx="18" cy="-5" r="4"/>
+      <circle cx="-21" cy="2" r="2"/><circle cx="25" cy="2" r="2"/>
+    </g>
+    <path fill="#ff928b" d="M-6 10 Q0 6 6 10 L0 15Z"/>
+    <path fill="none" stroke-width="2" stroke-linecap="round" d="M-10 18 Q-5 23 0 15 Q5 23 10 18"/>
+    <path stroke="var(--ink)" stroke-width="2" stroke-linecap="round" d="M-37 12 -64 10 M-35 17 -60 23 M37 12 64 10 M35 17 60 23"/>
+  </g>
+  <g transform="translate(498 143) rotate(-35)" fill="#fff1d8" stroke="#382333" stroke-width="2.5">
+    <path d="M-20 1 Q-26 -16 -12 -16 Q0 -33 12 -16 Q25 -16 20 2 C29 31 -30 31 -20 1Z"/>
+    <g fill="#f48f8c" stroke="none">
+      <ellipse cx="-13" cy="-6" rx="4" ry="5"/>
+      <ellipse cy="-12" rx="4" ry="5"/>
+      <ellipse cx="13" cy="-6" rx="4" ry="5"/>
+      <path d="M-10 7 Q0 -10 10 7 Q14 16 0 13 Q-14 16 -10 7"/>
+    </g>
+  </g>
+</svg>

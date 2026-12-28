@@ -1,7 +1,7 @@
 {
   "en": {
-    "title": "Sign in to OpenHands",
-    "intro": "Continue to your workspace and conversations.",
+    "title": "Sign in to OpenHands Experimental",
+    "intro": "Lab experiment № 1. Can a cat catch a sine wave?",
     "provider": "Sign in with {provider}",
     "guest": "Look around as guest",
     "guestNote": "A guest can read everything here, including every conversation and anything an agent printed, but cannot change anything.",
@@ -25,8 +25,8 @@
     "methodOff": "That sign-in method is not configured."
   },
   "ar": {
-    "title": "تسجيل الدخول إلى OpenHands",
-    "intro": "تابع إلى مساحة العمل والمحادثات.",
+    "title": "تسجيل الدخول إلى OpenHands Experimental",
+    "intro": "التجربة الأولى في المختبر. هل تستطيع قطة الإمساك بموجة جيبية؟",
     "provider": "تسجيل الدخول باستخدام {provider}",
     "guest": "التصفح كضيف",
     "guestNote": "يمكن للضيف قراءة كل شيء هنا، بما في ذلك جميع المحادثات وكل ما عرضه أي وكيل، ولا يمكنه تغيير أي شيء.",
@@ -50,8 +50,8 @@
     "methodOff": "لم تُضبط طريقة تسجيل الدخول هذه."
   },
   "ja": {
-    "title": "OpenHands にサインイン",
-    "intro": "ワークスペースと会話にアクセスできます。",
+    "title": "OpenHands Experimental にサインイン",
+    "intro": "実験その1。猫は正弦波をつかまえられる？",
     "provider": "{provider} でサインイン",
     "guest": "ゲストとして閲覧",
     "guestNote": "ゲストはすべての会話やエージェントの出力を含むすべての内容を閲覧できますが、変更はできません。",
@@ -75,8 +75,8 @@
     "methodOff": "このサインイン方法は設定されていません。"
   },
   "zh-CN": {
-    "title": "登录 OpenHands",
-    "intro": "继续访问你的工作区和对话。",
+    "title": "登录 OpenHands Experimental",
+    "intro": "实验一。猫能抓住正弦波吗？",
     "provider": "使用 {provider} 登录",
     "guest": "以访客身份浏览",
     "guestNote": "访客可以查看这里的所有内容，包括所有对话和智能体输出的全部信息，但不能更改任何内容。",
@@ -100,8 +100,8 @@
     "methodOff": "此登录方式尚未配置。"
   },
   "zh-TW": {
-    "title": "登入 OpenHands",
-    "intro": "繼續前往你的工作區與對話。",
+    "title": "登入 OpenHands Experimental",
+    "intro": "實驗一。貓能抓住正弦波嗎？",
     "provider": "使用 {provider} 登入",
     "guest": "以訪客身分瀏覽",
     "guestNote": "訪客可以查看這裡的所有內容，包括所有對話和代理程式輸出的所有資訊，但無法變更任何內容。",
@@ -125,8 +125,8 @@
     "methodOff": "此登入方式尚未設定。"
   },
   "ko-KR": {
-    "title": "OpenHands 로그인",
-    "intro": "워크스페이스와 대화에 액세스하세요.",
+    "title": "OpenHands Experimental 로그인",
+    "intro": "실험 1. 고양이는 사인파를 잡을 수 있을까요?",
     "provider": "{provider}(으)로 로그인",
     "guest": "게스트로 둘러보기",
     "guestNote": "게스트는 모든 대화와 에이전트가 출력한 내용을 포함하여 이곳의 모든 내용을 읽을 수 있지만 변경할 수는 없습니다.",
@@ -150,8 +150,8 @@
     "methodOff": "이 로그인 방법은 설정되어 있지 않습니다."
   },
   "no": {
-    "title": "Logg inn på OpenHands",
-    "intro": "Fortsett til arbeidsområdet og samtalene dine.",
+    "title": "Logg inn på OpenHands Experimental",
+    "intro": "Forsøk nr. 1. Kan en katt fange en sinusbølge?",
     "provider": "Logg inn med {provider}",
     "guest": "Se deg rundt som gjest",
     "guestNote": "Gjester kan lese alt her, også alle samtaler og alt en agent har skrevet ut, men kan ikke endre noe.",
@@ -175,8 +175,8 @@
     "methodOff": "Denne innloggingsmetoden er ikke konfigurert."
   },
   "it": {
-    "title": "Accedi a OpenHands",
-    "intro": "Accedi alla tua area di lavoro e alle tue conversazioni.",
+    "title": "Accedi a OpenHands Experimental",
+    "intro": "Esperimento n. 1. Un gatto può acchiappare una sinusoide?",
     "provider": "Accedi con {provider}",
     "guest": "Esplora come ospite",
     "guestNote": "Gli ospiti possono leggere tutto, comprese tutte le conversazioni e tutto ciò che un agente ha mostrato, ma non possono modificare nulla.",
@@ -200,8 +200,8 @@
     "methodOff": "Questo metodo di accesso non è configurato."
   },
   "pt": {
-    "title": "Entrar no OpenHands",
-    "intro": "Continue para o seu espaço de trabalho e as suas conversas.",
+    "title": "Entrar no OpenHands Experimental",
+    "intro": "Experiência n.º 1. Será que um gato consegue apanhar uma onda sinusoidal?",
     "provider": "Entrar com {provider}",
     "guest": "Explorar como visitante",
     "guestNote": "Visitantes podem ler tudo aqui, incluindo todas as conversas e tudo o que um agente exibiu, mas não podem alterar nada.",
@@ -225,8 +225,8 @@
     "methodOff": "Este método de login não está configurado."
   },
   "es": {
-    "title": "Iniciar sesión en OpenHands",
-    "intro": "Accede a tu espacio de trabajo y a tus conversaciones.",
+    "title": "Iniciar sesión en OpenHands Experimental",
+    "intro": "Experimento n.º 1. ¿Puede un gato atrapar una onda sinusoidal?",
     "provider": "Iniciar sesión con {provider}",
     "guest": "Explorar como visitante",
     "guestNote": "Los visitantes pueden leer todo el contenido, incluidas todas las conversaciones y todo lo que haya mostrado un agente, pero no pueden modificar nada.",
@@ -250,8 +250,8 @@
     "methodOff": "Este método de inicio de sesión no está configurado."
   },
   "fr": {
-    "title": "Se connecter à OpenHands",
-    "intro": "Accédez à votre espace de travail et à vos conversations.",
+    "title": "Se connecter à OpenHands Experimental",
+    "intro": "Expérience n° 1. Un chat peut-il attraper une sinusoïde ?",
     "provider": "Se connecter avec {provider}",
     "guest": "Explorer en tant que visiteur",
     "guestNote": "Les visiteurs peuvent tout lire ici, y compris toutes les conversations et tout ce qu’un agent a affiché, mais ne peuvent rien modifier.",
@@ -275,8 +275,8 @@
     "methodOff": "Ce mode de connexion n’est pas configuré."
   },
   "tr": {
-    "title": "OpenHands’te oturum aç",
-    "intro": "Çalışma alanınıza ve konuşmalarınıza devam edin.",
+    "title": "OpenHands Experimental’da oturum aç",
+    "intro": "Deney 1. Bir kedi sinüs dalgasını yakalayabilir mi?",
     "provider": "{provider} ile oturum aç",
     "guest": "Misafir olarak göz at",
     "guestNote": "Misafirler tüm konuşmalar ve ajanların gösterdiği çıktılar dahil buradaki her şeyi okuyabilir, ancak hiçbir şeyi değiştiremez.",
@@ -300,8 +300,8 @@
     "methodOff": "Bu oturum açma yöntemi yapılandırılmamış."
   },
   "de": {
-    "title": "Bei OpenHands anmelden",
-    "intro": "Weiter zu deinem Arbeitsbereich und deinen Unterhaltungen.",
+    "title": "Bei OpenHands Experimental anmelden",
+    "intro": "Versuch Nr. 1. Kann eine Katze eine Sinuswelle fangen?",
     "provider": "Mit {provider} anmelden",
     "guest": "Als Gast umsehen",
     "guestNote": "Gäste können hier alles lesen, auch sämtliche Unterhaltungen und Ausgaben der Agenten. Sie können nichts ändern.",
@@ -325,8 +325,8 @@
     "methodOff": "Diese Anmeldemethode ist nicht eingerichtet."
   },
   "uk": {
-    "title": "Увійти до OpenHands",
-    "intro": "Перейдіть до свого робочого простору та розмов.",
+    "title": "Увійти до OpenHands Experimental",
+    "intro": "Дослід № 1. Чи може кіт упіймати синусоїду?",
     "provider": "Увійти через {provider}",
     "guest": "Переглянути як гість",
     "guestNote": "Гості можуть читати тут усе, зокрема всі розмови та все, що вивів агент, але не можуть нічого змінювати.",
@@ -350,8 +350,8 @@
     "methodOff": "Цей спосіб входу не налаштовано."
   },
   "ca": {
-    "title": "Inicia la sessió a OpenHands",
-    "intro": "Accedeix al teu espai de treball i a les teves converses.",
+    "title": "Inicia la sessió a OpenHands Experimental",
+    "intro": "Experiment núm. 1. Pot un gat atrapar una ona sinusoidal?",
     "provider": "Inicia la sessió amb {provider}",
     "guest": "Explora com a visitant",
     "guestNote": "Els visitants poden llegir tot el contingut, incloses totes les converses i tot el que hagi mostrat un agent, però no poden modificar res.",
@@ -375,8 +375,8 @@
     "methodOff": "Aquest mètode d’inici de sessió no està configurat."
   },
   "id": {
-    "title": "Masuk ke OpenHands",
-    "intro": "Lanjutkan ke ruang kerja dan percakapan Anda.",
+    "title": "Masuk ke OpenHands Experimental",
+    "intro": "Eksperimen 1. Bisakah kucing menangkap gelombang sinus?",
     "provider": "Masuk dengan {provider}",
     "guest": "Jelajahi sebagai tamu",
     "guestNote": "Tamu dapat membaca semua yang ada di sini, termasuk semua percakapan dan semua keluaran agen, tetapi tidak dapat mengubah apa pun.",
