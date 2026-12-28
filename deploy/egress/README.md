@@ -24,6 +24,9 @@ accepts a real key from the agent.
 | oh-box.service and its children | oh-agent | Join that network with loopback only. Use a separate root filesystem. No host network, host bus, keyring, management socket or host home is required. |
 | oh-egress.service | openhands-front | Host network, private native store and Unix socket. Node chooses the HTTPS destination, rebuilds authorization and verifies TLS with its normal roots. |
 
+The [optional single-host HTTPS lab](github/README.md) adds PR reads
+in a separate guest configuration. The baseline below remains unchanged.
+
 This is a reverse proxy with explicit HTTP routes. The private HTTP hop needs
 no new CA. There is no HTTPS interception, CONNECT tunnel, transparent
 rewriting or generic forward proxy. The agent can always talk to its own
@@ -198,7 +201,7 @@ directory, socket binding, mint, policy, native adapter and relays.
   /etc/oh-egress-lab-only on the guest host and in the image. Add
   verify/probe.py at its corresponding image path. Stage systemd/*,
   verify/*.service and both verify/*.service.d directories in
-  /etc/systemd/system. Keep verify/bus.conf, verify/gate.mjs and verify/recipient.mjs at their
+  /etc/systemd/system. Keep verify/bus.conf, verify/gate.mjs, verify/pull.mjs and verify/recipient.mjs at their
   checkout paths on the host. Do not provision member or provider values.
 * Before cold start provision the **test-only** encrypted unlock credential
   at /etc/credstore.encrypted/oh-lab-unlock with systemd-creds using a random

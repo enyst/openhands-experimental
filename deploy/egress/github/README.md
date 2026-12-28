@@ -29,6 +29,9 @@ and file names are untrusted content. No diffs, links or response headers
 are relayed. The client compares projected metadata including both commit
 IDs before and after all pages and rejects duplicate names, changed metadata,
 wrong counts or more than 3,000 files. REST pagination is not atomic.
+The helper emits JSON only on completion. Terminal observations can truncate
+large output at 30,000 characters. Verify the complete JSON and file count
+in the client before relying on it. The two-page fixture fits that limit.
 This evidence grants no authority to post, approve, push or merge.
 
 ## Verify in an offline disposable Linux VM
