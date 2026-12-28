@@ -32255,6 +32255,24 @@
     "ca": "Unpin as home page",
     "id": "Lepas sematan sebagai halaman beranda"
   },
+  "SECRETS$GATE_REFERENCE": {
+    "en": "Protected secret. To rotate it, paste only the matching reference from the gate. Never enter the real key here.",
+    "zh-CN": "受保护的密钥。轮换时，请仅粘贴网关提供的匹配引用。切勿在此输入真实密钥。",
+    "zh-TW": "受保護的金鑰。輪替時，請只貼上閘道提供的相符參照。切勿在此輸入實際金鑰。",
+    "de": "Geschütztes Geheimnis. Zum Wechseln nur die passende Referenz des Gateways einfügen. Hier niemals den echten Schlüssel eingeben.",
+    "ko-KR": "보호된 시크릿입니다. 교체하려면 게이트에서 발급한 해당 참조만 붙여넣으세요. 실제 키는 여기에 입력하지 마세요.",
+    "no": "Beskyttet hemmelighet. For å bytte den limer du bare inn tilhørende referanse fra porten. Skriv aldri inn den virkelige nøkkelen her.",
+    "it": "Segreto protetto. Per sostituirlo, incolla solo il riferimento corrispondente del gateway. Non inserire mai la chiave reale qui.",
+    "pt": "Segredo protegido. Para trocá-lo, cole apenas a referência correspondente do gateway. Nunca insira a chave real aqui.",
+    "es": "Secreto protegido. Para cambiarlo, pega solo la referencia correspondiente de la puerta de enlace. Nunca introduzcas aquí la clave real.",
+    "ar": "سر محمي. لتغييره، الصق المرجع المطابق من البوابة فقط. لا تُدخل المفتاح الحقيقي هنا أبدًا.",
+    "fr": "Secret protégé. Pour le renouveler, collez uniquement la référence correspondante de la passerelle. Ne saisissez jamais la véritable clé ici.",
+    "tr": "Korumalı gizli bilgi. Yenilemek için yalnızca ağ geçidindeki ilgili referansı yapıştırın. Gerçek anahtarı buraya asla girmeyin.",
+    "ja": "保護されたシークレットです。更新するにはゲートが発行した対応する参照のみを貼り付けてください。実際のキーは絶対に入力しないでください。",
+    "uk": "Захищений секрет. Для оновлення вставте лише відповідне посилання зі шлюзу. Ніколи не вводьте тут справжній ключ.",
+    "ca": "Secret protegit. Per canviar-lo, enganxa només la referència corresponent de la passarel·la. No hi introdueixis mai la clau real.",
+    "id": "Rahasia terlindungi. Untuk menggantinya, cukup tempel referensi yang cocok dari gerbang. Jangan pernah memasukkan kunci asli di sini."
+  },
   "SETTINGS$SECRET_NAME_PATTERN_TITLE": {
     "en": "Must start with a letter, contain only letters/numbers/underscores, and be 1-64 characters",
     "zh-CN": "必须以字母开头，只能包含字母/数字/下划线，且长度为 1-64 个字符",

@@ -7,6 +7,7 @@ import {
   saveCloudSecret,
 } from "./cloud/secrets-service.api";
 import { getAgentServerClientOptions } from "./agent-server-client-options";
+import { GATE_SCOPE } from "./protected-secret";
 import { CustomSecretWithoutValue } from "./secrets-service.types";
 import { withRetry } from "./with-retry";
 
@@ -20,6 +21,7 @@ async function fetchSecrets(): Promise<CustomSecretWithoutValue[]> {
   return response.secrets.map((s) => ({
     name: s.name,
     description: s.description,
+    ...(s.scope === GATE_SCOPE ? { scope: GATE_SCOPE } : {}),
   }));
 }
 
@@ -77,7 +79,8 @@ export class SecretsService {
 
   /**
    * Update a secret's name and/or description, and optionally overwrite its
-   * value. When no value is given the existing one is preserved: the
+   * value. Protected edits supply a new reference or KEEP_REGISTRATION.
+   * When no value is given the existing one is preserved: the
    * agent-server only exposes an upsert endpoint, so we fetch the existing
    * value and re-upsert it under the updated name/description.
    *

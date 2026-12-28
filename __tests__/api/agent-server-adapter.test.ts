@@ -460,6 +460,18 @@ describe("buildStartConversationRequest", () => {
   });
 
   describe("secret delivery", () => {
+    it("carries protected scope without attaching a registration", () => {
+      const payload = buildStartConversationRequest({
+        ...PROFILE,
+        settings: DEFAULT_SETTINGS,
+        customSecrets: [{ name: "GITHUB_TOKEN", scope: "gate:v1" }],
+      });
+      expect(payload.secrets?.GITHUB_TOKEN).toMatchObject({
+        kind: "LookupSecret",
+        scope: "gate:v1",
+        url: "/api/settings/secrets/GITHUB_TOKEN",
+      });
+    });
     it("delivers provider credentials and user secrets as LookupSecrets for an ACP profile", () => {
       // Provider credentials (e.g. a saved CODEX_AUTH_JSON) ride as
       // LookupSecrets like any custom secret; the server keeps only the ones
@@ -1516,13 +1528,26 @@ describe("buildStartConversationRequestWithEncryptedSettings", () => {
         secretsEncrypted: true,
         skillEnablement: { disabledSkills: [] },
       });
-    secretsSpy = vi.spyOn(SecretsService, "getSecrets").mockResolvedValue([]);
+    secretsSpy = vi
+      .spyOn(SecretsService, "getSecretsOrThrow")
+      .mockResolvedValue([]);
   });
 
   // vitest is not configured with `restoreMocks`, so restore explicitly.
   afterEach(() => {
     settingsSpy.mockRestore();
     secretsSpy.mockRestore();
+  });
+
+  it("refuses to start when secret metadata cannot be read", async () => {
+    secretsSpy.mockRejectedValue(new Error("Unavailable"));
+    await expect(
+      buildStartConversationRequestWithEncryptedSettings({
+        ...PROFILE,
+        settings: DEFAULT_SETTINGS,
+        workingDir: "/workspace",
+      }),
+    ).rejects.toThrow("Unavailable");
   });
 
   it("looks hooks up in hooksProjectDir, not the conversation working dir", async () => {

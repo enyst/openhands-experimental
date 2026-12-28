@@ -2,6 +2,11 @@ import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import React from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import {
+  GATE_SCOPE,
+  KEEP_REGISTRATION,
+  isGateReference,
+} from "#/api/protected-secret";
 import { I18nKey } from "#/i18n/declaration";
 import { useCreateSecret } from "#/hooks/mutation/use-create-secret";
 import { useUpdateSecret } from "#/hooks/mutation/use-update-secret";
@@ -191,6 +196,22 @@ export function SecretForm({
     name.trim() === defaultName &&
     secrets.some((secret) => secret.name === defaultName);
 
+  const protectedName =
+    mode === "edit"
+      ? selectedSecret
+      : isReplacingDefaultName
+        ? defaultName
+        : null;
+  const protectedEdit =
+    !!protectedName &&
+    secrets?.some(
+      (secret) => secret.name === protectedName && secret.scope === GATE_SCOPE,
+    );
+  const invalidReplacement =
+    protectedEdit &&
+    (name.trim() !== protectedName ||
+      (!!value.trim() && !isGateReference(name.trim(), value.trim())));
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -201,7 +222,7 @@ export function SecretForm({
     if (trimmedName) {
       setError(null);
 
-      if (!isSecretNameValid(name)) {
+      if (invalidReplacement || !isSecretNameValid(name)) {
         return;
       }
 
@@ -222,13 +243,12 @@ export function SecretForm({
 
         handleCreateSecret(trimmedName, trimmedValue, normalizedDescription);
       } else if (mode === "edit" && selectedSecret) {
-        // Blank value means "keep the existing secret"; only send a value when
-        // the user typed a replacement (#16134).
+        // Keep protected references on the server for description-only edits.
         handleEditSecret(
           selectedSecret,
           trimmedName,
           normalizedDescription,
-          trimmedValue || undefined,
+          trimmedValue || (protectedEdit ? KEEP_REGISTRATION : undefined),
         );
       }
     }
@@ -241,6 +261,7 @@ export function SecretForm({
       description !== secretDescription ||
       value.trim() !== "");
   const isSubmitDisabled =
+    invalidReplacement ||
     isNameInvalid ||
     (mode === "add"
       ? !name.trim() || !value.trim()
@@ -262,6 +283,7 @@ export function SecretForm({
         className="w-full min-w-0"
         required
         value={name}
+        isDisabled={mode === "edit" && protectedEdit}
         onChange={(next) => {
           nameRef.current = next;
           setName(next);
@@ -287,6 +309,11 @@ export function SecretForm({
       {error && <p className="text-danger text-sm">{error}</p>}
 
       <div className="flex flex-col gap-2.5 w-full min-w-0">
+        {protectedEdit && (
+          <p className="text-sm text-muted">
+            {t(I18nKey.SECRETS$GATE_REFERENCE)}
+          </p>
+        )}
         <label htmlFor={valueInputId} className="text-sm">
           {mode === "add"
             ? t(I18nKey.FORM$VALUE)

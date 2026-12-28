@@ -753,3 +753,33 @@ describe("Secret form behavior", () => {
     expect(screen.getByTestId("value-input")).toHaveValue("ghp_live");
   });
 });
+
+it("edits a protected description and accepts only matching references for rotation", async () => {
+  const user = userEvent.setup();
+  const name = "GITHUB_TOKEN";
+  mocks.secrets = [{ name, scope: "gate:v1" }];
+  renderForm({ mode: "edit", selectedSecret: name });
+  expect(screen.getByTestId("name-input")).toBeDisabled();
+  const submit = screen.getByTestId("submit-button");
+  const value = screen.getByTestId("value-input");
+  expect(value).toHaveValue("");
+  await user.type(screen.getByTestId("description-input"), "edited");
+  await user.click(submit);
+  expect(mocks.update).toHaveBeenCalledWith(
+    { name, secretToEdit: name, description: "edited", value: "gate:v1:keep" },
+    expect.anything(),
+  );
+  fireEvent.change(value, { target: { value: "ordinary" } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(value, {
+    target: { value: "gate:v1:OPENAI_API_KEY:" + "b".repeat(43) },
+  });
+  expect(submit).toBeDisabled();
+  const reference = "gate:v1:GITHUB_TOKEN:" + "a".repeat(43);
+  fireEvent.change(value, { target: { value: reference } });
+  await user.click(submit);
+  expect(mocks.update).toHaveBeenLastCalledWith(
+    expect.objectContaining({ name, value: reference }),
+    expect.anything(),
+  );
+});
