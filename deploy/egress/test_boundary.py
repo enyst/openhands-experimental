@@ -70,6 +70,17 @@ class BoundaryTests(unittest.TestCase):
             case.check_phase()
             self.assertEqual(probe.lease, fresh)
 
+    def test_stale_paths_block_start_before_cleanup(self):
+        root = Path(__file__).parent
+        for path, name in (
+            ("systemd/oh-egress.service", "gate.sock"),
+            ("verify/oh-egress.service.d/lab.conf", "fixture.sock"),
+        ):
+            unit = (root / path).read_text().splitlines()
+            self.assertIn("AssertPathExists=!/run/oh-egress/" + name, unit)
+            cleanup = next(line for line in unit if line.startswith("ExecStopPost="))
+            self.assertIn('"$$SERVICE_RESULT" = success', cleanup)
+
     def test_policy_graph(self):
         # Check the shipped unit wiring independently of the runtime probe.
         def unit(name):

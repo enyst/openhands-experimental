@@ -96,7 +96,9 @@ and [systemd-socket-proxyd](https://www.freedesktop.org/software/systemd/man/lat
    The API socket is host-loopback accessible. Never rely on it for auth.
 5. Keep /run/oh-egress owned by the gate UID and oh-egress, 0750. Systemd
    preserves this directory across service stops so the read-only bind sees
-   a replacement socket. A stale path prevents startup. Verify the service
+   a replacement socket. Pre-start assertions reject existing gate and lab
+   socket paths before service setup. Only successful stops clean up sockets.
+   A crash leaving a stale path requires operator recovery. Verify the service
    has exited before cleaning up a stale socket. The guard checks identity,
    the host network marker, private loopback, privileges and environment
    before exec. The route must be started first to own the namespace. Stop
@@ -174,6 +176,11 @@ check_phase stopped
 systemctl start oh-egress.service
 check_phase restarted
 ```
+
+After the sequence, stop oh-egress.service again. In this disposable VM
+only, place an empty regular placeholder at each absent socket path in turn.
+Each start must fail its path assertion and leave the same placeholder inode
+intact. Remove only that fixture placeholder and confirm a normal start.
 
 Confirm one keyring daemon under oh-lab and that its MainPID owns
 org.freedesktop.secrets on the private bus after each cold start. Require
