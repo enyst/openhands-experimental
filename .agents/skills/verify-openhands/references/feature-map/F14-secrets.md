@@ -185,9 +185,16 @@ Preconditions:
   Clean up with `control-openhands browser click 'testid=secret-item >> has-text=GITHUB_TOKEN >> testid=delete-secret-button'`,
   `control-openhands browser click 'testid=confirmation-modal >> testid=confirm-button'`,
   then `control-openhands browser wait 'testid=secret-item >> has-text=GITHUB_TOKEN' --state detached`.
-  Run `control-openhands browser reload`, `control-openhands browser wait 'testid=secret-item'`
-  and `control-openhands browser count 'testid=secret-item >> has-text=GITHUB_TOKEN'`
-  (zero). `control-openhands api GET /api/settings/secrets` omits the entry.
+  Reload and wait for the empty state or a remaining row before counting.
+
+  ```sh
+  control-openhands browser reload
+  control-openhands browser wait '[data-testid="secrets-empty"], [data-testid="secret-item"]'
+  control-openhands browser count 'testid=secret-item >> has-text=GITHUB_TOKEN'
+  control-openhands api GET /api/settings/secrets
+  ```
+
+  Expect a count of zero and no entry for `GITHUB_TOKEN` in the API listing.
   Return to the harness agent with `control-openhands login` if that was the starting identity.
 
 ## Gotchas
@@ -201,7 +208,7 @@ Preconditions:
 - The invalid-name check is native browser validation. It shows a tooltip that screenshots do not capture, and it leaves any earlier `Secret already exists` paragraph on screen. Assert with `validationMessage` and the API, not the paragraph.
 - The model is the weak link in the agent checks, not the product: asked to print a secret's length or last characters, deepseek-flash replies "I can't run that one" and runs nothing, and even for the equality check it may refuse to repeat `True` in its reply. Use the equality prompt and read the terminal `ObservationEvent`; `conversation events` truncates message text to about 160 characters.
 - The conversation Overview has no Secrets entry point: its "..." menu (`conversation-overview-ellipsis`) offers Workspace and Git sections only.
-- There is no empty state to reach safely: `secrets-empty` renders only with zero secrets, which means deleting the launcher-seeded key (see below).
+- Removing the only secret shows `secrets-empty`. If the launcher seeded an automation key, leave it in place and expect its row to remain.
 - Secrets saved in Settings reach only conversations started after the save. Reuse an older conversation and the variable is missing. Only `request_secret` (`F14.agent-request`, `F14.agent-request-replace`) attaches a secret to a running conversation, and only on a local backend; it attaches only what the user saves in its card, even for a name that is already saved. That includes a conversation whose agent profile uses **Choose secrets** without that name: the saved secret reaches the agent (`test -n "$QA_SECRET2" && echo present` prints `present`, also after a backend `restart`), the name is appended to the conversation's `launched_agent_profile.secret_refs` (`control-openhands api GET /api/conversations/<id>`), and the saved agent profile keeps its own list.
 - `request_secret` is registered on every new OpenHands-agent conversation this frontend launches (not on ACP agents or older conversations) and appears in Show Agent Tools & Metadata (see `F07.agent-tools-modal`). The agent learns the outcome from a hidden `[secret-request] ...` user message; read it with `conversation events <id> --kinds MessageEvent`, not from the chat.
 - At 390 px the name column truncates long names (`OPEN…`); use `browser text` on the row rather than the screenshot to read a name.
