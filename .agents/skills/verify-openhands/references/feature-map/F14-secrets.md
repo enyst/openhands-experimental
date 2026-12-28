@@ -4,10 +4,10 @@ Ordinary secrets are named values the agent can use during conversations. A user
 adds, edits and deletes them under Settings → Secrets; saved values are never
 shown again, and every new conversation receives them as environment variables.
 For opt-in protected slots, Local Settings stores a reference. A supported
-command gets a short-lived stand-in from the gate. Never enter a native key
-in Canvas.
+command gets a short-lived stand-in from the gate. Never enter a native key in the ordinary form.
+The optional protected GitHub card writes directly to the member front.
 
-Source: `src/routes/secrets-settings.tsx`, `src/components/features/settings/secrets-settings/`, `src/api/secrets-service.ts`, `src/components/features/conversation/secret-request-card.tsx`, `src/services/secret-request.ts`, `src/stores/secret-request-store.ts`, `src/constants/secret-request.ts`, `src/api/request-secret-client-tool.ts`.
+Source: `src/api/member-github.ts`, `front/member-github.mjs`, `src/routes/secrets-settings.tsx`, `src/components/features/settings/secrets-settings/`, `src/api/secrets-service.ts`, `src/components/features/conversation/secret-request-card.tsx`, `src/services/secret-request.ts`, `src/stores/secret-request-store.ts`, `src/constants/secret-request.ts`, `src/api/request-secret-client-tool.ts`.
 
 Server: F18.
 
@@ -31,6 +31,8 @@ Server: F18.
 - `F14.protected-create`: saving a synthetic GitHub reference in Local Settings persists protected metadata without exposing the reference in the list.
 - `F14.protected-edit`: the name stays fixed and a description-only edit retains protection without reading the stored value.
 - `F14.protected-replace`: Edit rejects ordinary text and references for another slot, accepts a matching replacement and lets the user remove the row.
+
+- `F14.protected-member`: the optional writer-only card registers, rotates and revokes a GitHub PR token on this host.
 
 ## How to get to it (user POV)
 
@@ -197,9 +199,29 @@ Preconditions:
   Expect a count of zero and no entry for `GITHUB_TOKEN` in the API listing.
   Return to the harness agent with `control-openhands login` if that was the starting identity.
 
+- **Member registration (`F14.protected-member`).** Use the offline
+  deploy/egress/github guest with the same synthetic lab/sample scope
+  and private test store on the member front and gate. Register GitHub
+  through the card instead of the CLI. Keep the ordinary chat fixture.
+  Sign in as a human writer and open Settings → Secrets at 390 and 1080 px.
+  With no recording, inspect `testid=protected-github` for the exact host
+  and repository, then click `testid=protected-open`. Require an empty
+  masked `testid=protected-token` and the Authorization Bearer scheme.
+  Have the lab harness supply a fresh synthetic fixture value in memory
+  with tracing off. Click `testid=protected-save`, reload, and expect
+  Edit and `testid=protected-delete`. Inspect only statuses and scope.
+  Require a successful member POST and protected Settings PUT, no
+  single-secret GET, no value in the listing and no horizontal overflow.
+  Run the guest's lab-run-terminal-pr recipe. Edit via protected-open,
+  check an empty password field and repeat with a fresh synthetic value.
+  Delete via protected-delete and `testid=confirmation-modal >> testid=confirm-button`.
+  Confirm native revocation, no remaining GITHUB_TOKEN row and no success
+  with an old lease. A read member or signed-in agent must have no card.
+  With storage unavailable require an error without a fallback write.
+
 ## Gotchas
 
-- These protected form checks prove metadata handling only. Removing a Canvas row does not revoke a native registration. Use the separate disposable gate and Server F18 checks for rotation, revocation, unavailable storage and scoped terminal use. A synthetic GitHub `/user` response proves transport only.
+- The ordinary protected-reference form checks prove metadata handling only. Removing just a Canvas row does not revoke a native registration. Use the separate disposable gate and Server F18 checks for rotation, revocation, unavailable storage and scoped terminal use. A synthetic GitHub `/user` response proves transport only.
 
 - Settings nav test ids embed the route, slashes included: `sidebar-settings-/settings/secrets`. Quote the selector as written.
 

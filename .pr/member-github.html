@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register a protected GitHub token</title>
+<style>body{font:18px/1.55 system-ui;max-width:48rem;margin:auto;padding:4vw}h1,h2{font-family:Georgia,serif}img{display:block;max-width:100%;height:auto}code{overflow-wrap:anywhere}</style>
+<h1>Register a token from Secrets</h1>
+<p>A member with write access can now choose a protected slot on a configured host. Review the host, repository and scheme before entering a token. Only the signed-in front receives that field. Canvas sends the new reference through the Settings client.</p>
+<h2>Replace on desktop</h2><img src="member-github-1080.png" alt="Edit form with an empty token field, lab/sample repository and fixed host">
+<h2>Add on mobile</h2><img src="member-github-390.png" alt="Protected GitHub token card on a 390 pixel screen">
+<h2>Verification</h2><p>Fresh headless Chrome profile. A Vite harness mounted SecretsSettingsScreen with its member and query providers. A one-use local sign-in connected it to the real Node front with an in-memory Secret Service tool double. A loopback test bridge passed Settings calls to the Server FastAPI TestClient. The harness checked reference-only writes, empty edits after reload, rotation and native removal before unlink. No model, live token, production service or test of Linux routing in this capture.</p>
+<p>See Verify F14.protected-member for the separate guest check. A failed cross-store operation needs reconciliation. The two stores have no shared transaction.</p></html>

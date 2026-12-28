@@ -4,6 +4,12 @@ import { useTranslation } from "react-i18next";
 import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
 import { useSearchSecrets } from "#/hooks/query/use-get-secrets";
 import { useDeleteSecret } from "#/hooks/mutation/use-delete-secret";
+import {
+  GitHubToken,
+  useGitHubRegistration,
+} from "#/components/features/settings/secrets-settings/github-token";
+import { githubSlot } from "#/api/member-github";
+import { GATE_SCOPE } from "#/api/protected-secret";
 import { SecretForm } from "#/components/features/settings/secrets-settings/secret-form";
 import {
   SecretListItem,
@@ -30,12 +36,27 @@ export function SecretsSettingsScreen() {
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
   const {
-    data: secrets,
+    data: allSecrets,
     isLoading: isLoadingSecrets,
     hasNextPage,
     isFetchingNextPage,
     onLoadMore,
   } = useSearchSecrets();
+
+  const { registration, unavailable, checking } = useGitHubRegistration();
+  const [changingRegistration, setChangingRegistration] = React.useState(false);
+  const existing = allSecrets?.find((secret) => secret.name === githubSlot);
+  // An ordinary delete only unlinks the row. Never offer it while native
+  // ownership is unknown, or between revocation and the list refresh.
+  const managed =
+    existing?.scope === GATE_SCOPE &&
+    (checking ||
+      unavailable ||
+      changingRegistration ||
+      !!registration?.version);
+  const secrets = managed
+    ? allSecrets.filter((secret) => secret !== existing)
+    : allSecrets;
 
   const { mutate: deleteSecret } = useDeleteSecret();
 
@@ -81,6 +102,10 @@ export function SecretsSettingsScreen() {
   };
 
   const onConfirmDeleteSecret = () => {
+    if (selectedSecret === githubSlot && managed) {
+      setConfirmationModalIsVisible(false);
+      return;
+    }
     if (selectedSecret) handleDeleteSecret(selectedSecret);
   };
 
@@ -118,13 +143,22 @@ export function SecretsSettingsScreen() {
             variant="primary"
             className="shrink-0 whitespace-nowrap"
             onClick={() => setView("add-secret-form")}
-            isDisabled={isLoadingSecrets}
+            isDisabled={isLoadingSecrets || changingRegistration}
           >
             {t(I18nKey.SECRETS$ADD_NEW_SECRET)}
           </BrandButton>
         </div>
       ) : null}
 
+      {view === "list" && !isLoadingSecrets && (
+        <GitHubToken
+          registration={registration}
+          existing={existing}
+          unavailable={unavailable}
+          pending={changingRegistration}
+          setPending={setChangingRegistration}
+        />
+      )}
       {isFormView ? (
         <div className="flex flex-col gap-2">
           <BackNavButton testId="back-to-secrets" onClick={handleBackToList}>
@@ -136,7 +170,7 @@ export function SecretsSettingsScreen() {
         </div>
       ) : null}
 
-      {isLoadingSecrets && view === "list" && (
+      {(isLoadingSecrets || (checking && managed)) && view === "list" && (
         <ul>
           <SecretListItemSkeleton />
           <SecretListItemSkeleton />
@@ -144,14 +178,17 @@ export function SecretsSettingsScreen() {
         </ul>
       )}
 
-      {view === "list" && !isLoadingSecrets && secrets?.length === 0 && (
-        <div
-          data-testid="secrets-empty"
-          className={extensionModuleEmptyStateClassName}
-        >
-          <p className="text-sm text-muted">{t(I18nKey.SECRETS$EMPTY)}</p>
-        </div>
-      )}
+      {view === "list" &&
+        !isLoadingSecrets &&
+        !managed &&
+        secrets?.length === 0 && (
+          <div
+            data-testid="secrets-empty"
+            className={extensionModuleEmptyStateClassName}
+          >
+            <p className="text-sm text-muted">{t(I18nKey.SECRETS$EMPTY)}</p>
+          </div>
+        )}
 
       {view === "list" && !isLoadingSecrets && (secrets?.length ?? 0) > 0 && (
         <div

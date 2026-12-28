@@ -28,7 +28,14 @@ const valid = (value) =>
   typeof value === "string" && /^[A-Za-z0-9._~-]{12,512}$/.test(value);
 const account = (name) => "canvas-egress-v1-" + name;
 
-export function manage(store, action, name, value, repository) {
+export function manage(
+  store,
+  action,
+  name,
+  value,
+  repository,
+  memberManaged = false,
+) {
   if (!store || !policies.has(name)) throw Error("Unsupported gate credential");
   const key = account(name);
   if (action === "delete") {
@@ -47,7 +54,12 @@ export function manage(store, action, name, value, repository) {
   )
     throw Error("Invalid repository");
   const reference = "gate:v1:" + name + ":" + randomId();
-  const record = JSON.stringify({ reference, value, repository });
+  const record = JSON.stringify({
+    reference,
+    value,
+    repository,
+    version: memberManaged ? randomId() : undefined,
+  });
   store.write(key, record);
   if (store.read(key) !== record) throw Error("Registration failed");
   return reference;

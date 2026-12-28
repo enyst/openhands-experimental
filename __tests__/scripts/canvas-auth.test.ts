@@ -1977,3 +1977,98 @@ describe("member store sessions", () => {
     store.close();
   });
 });
+
+describe("protected GitHub registration", () => {
+  const url = "/auth/protected-github";
+  const repository = "lab/sample";
+  const policy = { OH_EGRESS_GITHUB_REPOSITORY: repository };
+  const input = {
+    host: "api.github.com",
+    repository,
+    token: "fixture-github-credential",
+    version: null,
+  };
+
+  it("leaves unconfigured hosts alone and requires an interactive writer", async () => {
+    const ordinary = await startHost();
+    expect((await (await signedInWriter(ordinary)).get(url)).status).toBe(404);
+    const host = await startHost(policy);
+    const writer = await signedInWriter(host);
+    expect((await browser(host).post(url, input)).status).toBe(401);
+    expect(
+      (await writer.post(url, input, { Origin: "https://example.invalid" }))
+        .status,
+    ).toBe(403);
+    const agent = browser(host);
+    const key = await makeKey(writer, "write");
+    expect(
+      (
+        await agent.post(
+          "/auth/key-session",
+          {},
+          { Authorization: "Bearer " + key.secret },
+        )
+      ).status,
+    ).toBe(204);
+    expect((await agent.post(url, input)).status).toBe(403);
+    expect((await agent.get(url)).status).toBe(403);
+    expect(host.toAgentServer).toHaveLength(0);
+  });
+
+  it("stores only with a native adapter and never echoes a token or discloses a stored reference", async () => {
+    // Use the real adapter contract with an in-memory backend for this slot.
+    const keyring = keyringWithSecrets();
+    const account = "canvas-egress-v1-GITHUB_TOKEN";
+    let entry: string | null = null;
+    const read = keyring.read;
+    keyring.read = (key: string) => (key === account ? entry : read(key));
+    keyring.write = (key: string, value: string) => {
+      if (key !== account) throw Error();
+      entry = value;
+    };
+    keyring.remove = () => {
+      entry = null;
+    };
+    const logs: string[] = [];
+    const host = await startHost(policy, { keyring, log: (m) => logs.push(m) });
+    const writer = await signedInWriter(host);
+    const current = async () => (await writer.get(url)).json();
+    const initial = await current();
+    expect(initial).toEqual({ host: input.host, repository, version: null });
+    expect(
+      (await writer.post(url, { ...input, repository: "lab/other" })).status,
+    ).toBe(409);
+    expect((await writer.post(url, { ...input, token: "" })).status).toBe(400);
+    const first = await writer.post(url, input);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    const created = await first.json();
+    expect(created).toEqual({
+      reference: expect.stringMatching(/^gate:v1:GITHUB_TOKEN:[\w-]{43}$/),
+    });
+    const saved = await current();
+    expect(saved).toEqual({
+      ...initial,
+      version: expect.stringMatching(/^[\w-]{43}$/),
+    });
+    expect((await writer.post(url, input)).status).toBe(409);
+    const second = await writer.post(url, { ...input, ...saved });
+    expect((await second.json()).reference).not.toBe(created.reference);
+    expect((await writer.send("DELETE", url, saved)).status).toBe(409);
+    expect((await writer.send("DELETE", url, await current())).status).toBe(
+      204,
+    );
+    expect(await current()).toEqual(initial);
+    expect(entry).toBeNull();
+    keyring.read = () => {
+      throw Error(input.token);
+    };
+    const failed = await writer.post(url, input);
+    expect(failed.status).toBe(503);
+    const audit = readFileSync(join(host.stateDir, "audit.jsonl"), "utf8");
+    const output = JSON.stringify([logs, audit, await failed.text(), saved]);
+    expect(output.includes(input.token)).toBe(false);
+    expect(output.includes(created.reference)).toBe(false);
+    expect(host.toAgentServer).toHaveLength(0);
+  });
+});
