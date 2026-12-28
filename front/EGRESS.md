@@ -108,3 +108,5 @@ read the trusted directory or keyring session, and stopping the gate fails
 protected calls. Verify ownership and process isolation there. These are
 unverified OS checks. A future transparent egress project needs separate
 kernel routing, trust rollout, protocol policy and VM tests.
+
+For a separate, opt-in single-origin PR reader, see the [offline guest recipe](../deploy/egress/github/README.md).

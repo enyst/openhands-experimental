@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+import { validRepository } from "./github-reads.mjs";
+
 const policies = new Map([
   [
     "GITHUB_TOKEN",
@@ -26,7 +28,7 @@ const valid = (value) =>
   typeof value === "string" && /^[A-Za-z0-9._~-]{12,512}$/.test(value);
 const account = (name) => "canvas-egress-v1-" + name;
 
-export function manage(store, action, name, value) {
+export function manage(store, action, name, value, repository) {
   if (!store || !policies.has(name)) throw Error("Unsupported gate credential");
   const key = account(name);
   if (action === "delete") {
@@ -39,8 +41,13 @@ export function manage(store, action, name, value) {
     return "Deleted";
   }
   if (action !== "set" || !valid(value)) throw Error("Invalid gate credential");
+  if (
+    repository !== undefined &&
+    (name !== "GITHUB_TOKEN" || !validRepository(repository))
+  )
+    throw Error("Invalid repository");
   const reference = "gate:v1:" + name + ":" + randomId();
-  const record = JSON.stringify({ reference, value });
+  const record = JSON.stringify({ reference, value, repository });
   store.write(key, record);
   if (store.read(key) !== record) throw Error("Registration failed");
   return reference;
@@ -48,15 +55,24 @@ export function manage(store, action, name, value) {
 
 export const idle = 15 * 60_000;
 
-export function registry(store, clock) {
+export function registry(store, clock, repository) {
   const leases = new Map();
   function current(reference) {
     const name = reference?.split(":")[2];
     const policy = policies.get(name);
     if (!policy) return;
     const record = JSON.parse(store.read(account(name)));
-    if (record?.reference === reference && valid(record.value))
-      return { name, policy, value: record.value };
+    if (record?.reference !== reference || !valid(record.value)) return;
+    if (Object.hasOwn(record, "repository")) {
+      if (
+        name !== "GITHUB_TOKEN" ||
+        !validRepository(repository) ||
+        record.repository !== repository
+      )
+        return;
+      return { name, repository, value: record.value };
+    }
+    return { name, policy, value: record.value };
   }
   function mint(reference) {
     if (!current(reference)) return;

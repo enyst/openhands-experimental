@@ -9,6 +9,8 @@ import { once } from "node:events";
 import { openOsKeychain } from "../scripts/mars-secret-store.mjs";
 import { manage, registry } from "./egress-policy.mjs";
 
+import { githubRead } from "./github-reads.mjs";
+
 export { manage };
 const messages = {
   401: "Unknown or expired credential. Resolve the protected reference again.",
@@ -63,7 +65,12 @@ function upstream(send, entry, body, signal) {
             JSON.parse(await read(res, 4 * 1024 * 1024)),
           );
           if (result.includes(value)) reject();
-          else resolve(result);
+          else
+            resolve(
+              policy.project
+                ? JSON.stringify(policy.project(JSON.parse(result)))
+                : result,
+            );
         } catch {
           reject();
         }
@@ -80,6 +87,7 @@ export async function listen(
   {
     clock = () => performance.now(),
     send = request,
+    repository,
     audit = (event) => console.log(JSON.stringify(event)),
   } = {},
 ) {
@@ -94,7 +102,7 @@ export async function listen(
     stat.mode & 0o027
   )
     throw Error("Use a trusted private socket directory");
-  const leases = registry(store, clock);
+  const leases = registry(store, clock, repository);
   const server = createServer(
     { requestTimeout: 15000, headersTimeout: 10000 },
     async (req, res) => {
@@ -117,9 +125,12 @@ export async function listen(
       }
       try {
         const auth = req.headersDistinct.authorization;
-        if (auth?.length !== 1 || !auth[0].startsWith("Bearer "))
+        if (auth?.length !== 1) return finish(401);
+        const bearer = auth[0].startsWith("Bearer ");
+        // gh api uses the GitHub token scheme on some releases.
+        if (!bearer && (mint || !auth[0].startsWith("token ")))
           return finish(401);
-        const token = auth[0].slice(7);
+        const token = auth[0].slice(bearer ? 7 : 6);
         let body = await read(req, 1024 * 1024);
         if (mint) {
           if (req.method !== "POST" || body) return finish(403);
@@ -129,6 +140,15 @@ export async function listen(
         const entry = leases.resolve(token);
         if (!entry) return finish(401);
         name = entry.name;
+        if (entry.repository) {
+          if (
+            req.headersDistinct.host?.length !== 1 ||
+            req.headers.host !== "api.github.com"
+          )
+            return finish(403);
+          entry.policy = githubRead(entry.repository, req.url);
+          if (!entry.policy) return finish(403);
+        } else if (!bearer) return finish(401);
         const { policy } = entry;
         if (req.method !== policy.method || req.url !== policy.route)
           return finish(403);
@@ -186,7 +206,9 @@ async function main([action, target, ...extra]) {
   const store = openOsKeychain();
   if (action === "serve") {
     process.umask(0o077);
-    const server = await listen(target, store);
+    const server = await listen(target, store, {
+      repository: process.env.OH_EGRESS_GITHUB_REPOSITORY,
+    });
     for (const sig of ["SIGINT", "SIGTERM"])
       process.once(sig, () => server.close());
     return;
@@ -194,7 +216,11 @@ async function main([action, target, ...extra]) {
   if (action === "set" && process.stdin.isTTY) throw Error();
   const value =
     action === "set" ? (await read(process.stdin, 514)).trimEnd() : undefined;
-  console.log(manage(store, action, target, value));
+  const repository =
+    target === "GITHUB_TOKEN" && action === "set"
+      ? process.env.OH_EGRESS_GITHUB_REPOSITORY
+      : undefined;
+  console.log(manage(store, action, target, value, repository));
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2)).catch(() => {
