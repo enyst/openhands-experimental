@@ -147,6 +147,50 @@ describe("protected GitHub ownership", () => {
     expect(field).toHaveValue("");
   });
 
+  it("closes a draft or delete prompt when a slot changes destination or generation", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const name = "OH_HOST_REPORTS";
+    const grant = {
+      name,
+      host: "reports.example.test",
+      path: "/v1/status",
+      version: null,
+    };
+    const refresh = async (next: memberGitHub.HostRegistration) => {
+      vi.mocked(memberGitHub.hostMetadata).mockResolvedValue([next]);
+      await client.invalidateQueries({ queryKey: ["protected-hosts"] });
+    };
+    vi.spyOn(memberGitHub, "githubMetadata").mockResolvedValue(null);
+    vi.mocked(memberGitHub.hostMetadata).mockResolvedValue([grant]);
+    vi.spyOn(memberGitHub, "changeRegistration").mockResolvedValue();
+    render(
+      <QueryClientProvider client={client}>
+        <SecretsSettingsScreen />
+      </QueryClientProvider>,
+    );
+    const edit = "host-OH_HOST_REPORTS-open";
+    const field = "host-OH_HOST_REPORTS-token";
+    await user.click(await screen.findByTestId(edit));
+    await user.type(screen.getByTestId(field), "fixture-example");
+    const changed = { ...grant, host: "feed.example.test" };
+    await refresh(changed);
+    await screen.findByText(changed.host);
+    expect(screen.queryByTestId(field)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId(edit));
+    expect(screen.getByTestId(field)).toHaveValue("");
+    await refresh({ ...changed, version: "a".repeat(43) });
+    await user.click(await screen.findByTestId("host-OH_HOST_REPORTS-delete"));
+    await screen.findByTestId("confirm-button");
+    await refresh({ ...changed, version: "b".repeat(43) });
+    await waitFor(() =>
+      expect(screen.queryByTestId("confirm-button")).not.toBeInTheDocument(),
+    );
+    expect(memberGitHub.changeRegistration).not.toHaveBeenCalled();
+  });
+
   it("keeps ordinary unlink actions hidden during a slow native lookup and on failure", async () => {
     let fail: (error: Error) => void = () => {};
     vi.spyOn(memberGitHub, "githubMetadata").mockImplementation(

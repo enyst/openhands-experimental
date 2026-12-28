@@ -72,7 +72,13 @@ export function ProtectedToken({
   const { t } = useTranslation("openhands");
   const client = useQueryClient();
   const field = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<"edit" | "delete" | null>(null);
+  // Keep drafts and confirmations bound to the metadata the writer saw.
+  // A refetch may reuse a slot for a different destination or generation.
+  const [dialog, setDialog] = useState<{
+    mode: "edit" | "delete";
+    scope: typeof registration;
+  } | null>(null);
+  const mode = dialog?.scope === registration ? dialog?.mode : null;
   const [failed, setFailed] = useState(false);
   const hostGrant =
     registration && "name" in registration ? registration : null;
@@ -88,11 +94,11 @@ export function ProtectedToken({
   if (!registration) return failed || unavailable ? error : null;
 
   const submit = async (remove: boolean) => {
-    if (pending) return;
+    if (pending || unavailable || mode !== (remove ? "delete" : "edit")) return;
     const token = remove ? null : field.current?.value;
     if (token === undefined || token === "") return;
     if (field.current) field.current.value = "";
-    setMode(null);
+    setDialog(null);
     setPending(true);
     setFailed(false);
     try {
@@ -136,7 +142,9 @@ export function ProtectedToken({
                 testId={hostGrant ? id + "-delete" : "protected-delete"}
                 variant="ghost-danger"
                 isDisabled={pending || unavailable}
-                onClick={() => setMode("delete")}
+                onClick={() =>
+                  setDialog({ mode: "delete", scope: registration })
+                }
               >
                 {t(I18nKey.BUTTON$DELETE)}
               </BrandButton>
@@ -147,7 +155,7 @@ export function ProtectedToken({
                 testId={hostGrant ? id + "-open" : "protected-open"}
                 variant="secondary"
                 isDisabled={pending || unavailable}
-                onClick={() => setMode("edit")}
+                onClick={() => setDialog({ mode: "edit", scope: registration })}
               >
                 {installed
                   ? t(I18nKey.BUTTON$EDIT)
@@ -166,7 +174,7 @@ export function ProtectedToken({
         </div>
         <div>
           {hostGrant ? (
-            <code>{`${hostGrant.name} · GET`}</code>
+            <code className="break-all">{`${hostGrant.name} · GET`}</code>
           ) : (
             t(I18nKey.CONVERSATION$REPOSITORY)
           )}
@@ -200,7 +208,7 @@ export function ProtectedToken({
             {t(I18nKey.SETTINGS$MCP_AUTH_MODE_HEADER)}{" "}
             <code>{githubHeader}</code>
           </p>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1 break-all text-sm">
             {slot}
             <input
               ref={field}
@@ -220,7 +228,7 @@ export function ProtectedToken({
             <BrandButton
               type="button"
               variant="secondary"
-              onClick={() => setMode(null)}
+              onClick={() => setDialog(null)}
             >
               {t(I18nKey.BUTTON$CANCEL)}
             </BrandButton>
@@ -241,7 +249,7 @@ export function ProtectedToken({
         <ConfirmationModal
           text={t(I18nKey.SECRETS$CONFIRM_DELETE_KEY)}
           onConfirm={() => void submit(true)}
-          onCancel={() => setMode(null)}
+          onCancel={() => setDialog(null)}
         />
       )}
       {(failed || unavailable || (installed && !existing && !pending)) && error}

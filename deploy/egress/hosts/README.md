@@ -58,7 +58,8 @@ proxy. Repository writes and review operations stay out of scope.
    guest tmpfs). The public CA goes to /run/oh-github/ca.pem. Discard
    issuer keys. Inside the guest, render the public files into the
    root-owned /run/oh-github directory. Make the directory traversable
-   by oh-github and only the public files readable by that user.
+   by oh-github. Use mode 0644 for the public files so oh-agent can read
+   hosts and ca.pem through their bind mounts. Keep github.pem mode 0600.
 
    ```sh
    node deploy/egress/hosts/render.mjs hosts > /run/oh-github/hosts
@@ -81,8 +82,11 @@ proxy. Repository writes and review operations stay out of scope.
    followed by 60 random lowercase hex digits. Do not type a value into
    the ordinary form. Reload. Check only safe metadata and scope gate:v1.
    The reader and application key must have no card or retry warning.
-4. Include OH_HOST_REPORTS in the conversation's permitted secrets.
-   In a fresh conversation send lab-run-terminal-host. The fixed fixture
+4. For the reports conversation, replace GITHUB_TOKEN in the member
+   recipe's agent profile secret_refs, conversation secrets key and
+   LookupSecret URL with OH_HOST_REPORTS. Keep scope gate:v1. Use the
+   reports card above in place of the GitHub reference step. In a fresh
+   conversation send lab-run-terminal-host. The fixed fixture
    uses this ordinary command inside the guest.
 
    ```sh
