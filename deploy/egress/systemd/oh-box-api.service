@@ -1,0 +1,27 @@
+[Unit]
+Description=Relay the front's loopback connections to the private agent
+Requires=oh-box-api.socket
+BindsTo=oh-box.service oh-box-route.service
+After=oh-box-api.socket oh-box.service oh-box-route.service
+JoinsNamespaceOf=oh-box-route.service
+
+[Service]
+Type=exec
+User=oh-ingress
+Group=oh-egress
+ExecStart=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/boundary.py ingress /usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:18080
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LimitCORE=0
+UMask=0077

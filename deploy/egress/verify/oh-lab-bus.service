@@ -1,0 +1,15 @@
+[Unit]
+Description=Disposable VM only - private Secret Service bus without activation
+AssertPathExists=/etc/oh-egress-lab-only
+
+[Service]
+Type=exec
+User=oh-lab
+Group=oh-lab
+RuntimeDirectory=oh-lab-bus
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/dbus-daemon --nofork --config-file=/opt/oh/experimental/deploy/egress/verify/bus.conf
+ExecStartPost=/bin/sh -ec 'for n in 1 2 3 4 5; do test ! -S /run/oh-lab-bus/bus || exit 0; sleep 1; done; exit 1'
+NoNewPrivileges=yes
+PrivateNetwork=yes
+LimitCORE=0

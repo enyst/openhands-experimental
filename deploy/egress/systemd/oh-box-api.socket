@@ -1,0 +1,6 @@
+[Unit]
+Description=Host loopback endpoint for the authenticated OpenHands front
+
+[Socket]
+ListenStream=127.0.0.1:18083
+Accept=no

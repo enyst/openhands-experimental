@@ -1,0 +1,25 @@
+[Unit]
+Description=Disposable VM only - supervised empty test collection
+AssertPathExists=/etc/oh-egress-lab-only
+BindsTo=oh-lab-bus.service
+PartOf=oh-lab-bus.service
+After=oh-lab-bus.service
+
+[Service]
+Type=exec
+User=oh-lab
+Group=oh-lab
+UMask=0077
+StateDirectory=oh-lab
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/oh-lab XDG_RUNTIME_DIR=/run/oh-lab-bus DBUS_SESSION_BUS_ADDRESS=unix:path=/run/oh-lab-bus/bus
+LoadCredentialEncrypted=unlock:/etc/credstore.encrypted/oh-lab-unlock
+ExecStartPre=/usr/bin/install -d -m 0700 /run/oh-lab-bus/control
+ExecStart=/bin/sh -ec 'exec /usr/bin/gnome-keyring-daemon --foreground --components=secrets --unlock --control-directory=/run/oh-lab-bus/control < "%d/unlock"'
+ExecStartPost=/bin/sh -ec 'for n in 1 2 3 4 5; do busctl --address=unix:path=/run/oh-lab-bus/bus get-property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection Locked 2>/dev/null | grep -qx "b false" && exit 0; sleep 1; done; exit 1'
+StandardOutput=null
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateNetwork=yes
+LimitCORE=0

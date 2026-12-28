@@ -1,0 +1,28 @@
+[Unit]
+Description=Private HTTP entry to the OpenHands Unix gate
+Wants=oh-egress.service
+After=oh-egress.service
+
+[Service]
+Type=exec
+User=oh-route
+Group=oh-egress
+ExecStart=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/boundary.py route /usr/bin/socat TCP4-LISTEN:18081,bind=127.0.0.1,reuseaddr,fork,max-children=64 UNIX-CONNECT:/run/oh-egress/gate.sock
+ExecStartPost=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/ready.py 18081
+TimeoutStartSec=120
+TasksMax=80
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LimitCORE=0
+UMask=0077

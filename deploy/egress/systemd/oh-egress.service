@@ -1,0 +1,33 @@
+[Unit]
+AssertPathExists=!/run/oh-egress/gate.sock
+Description=OpenHands protected credential gate
+Wants=openhands-front-keyring.service
+After=openhands-front-keyring.service
+
+[Service]
+Type=exec
+User=openhands-front
+Group=oh-egress
+Environment=HOME=/var/lib/openhands-front XDG_RUNTIME_DIR=/run/openhands-front-keyring DBUS_SESSION_BUS_ADDRESS=unix:path=/run/openhands-front-keyring/bus PATH=/usr/bin:/bin
+UnsetEnvironment=NODE_OPTIONS NODE_DEBUG NODE_EXTRA_CA_CERTS NODE_TLS_REJECT_UNAUTHORIZED HTTP_PROXY HTTPS_PROXY ALL_PROXY
+RuntimeDirectory=oh-egress
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+WorkingDirectory=/opt/oh/experimental
+ExecStartPre=/bin/sh -ec 'umask 027; readlink /proc/self/ns/net > /run/oh-egress/host.net'
+ExecStart=/usr/bin/node front/egress.mjs serve /run/oh-egress/gate.sock
+ExecStartPost=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/ready.py gate
+TimeoutStartSec=10
+ExecStopPost=/bin/sh -ec 'if test "$$SERVICE_RESULT" = success && test -S /run/oh-egress/gate.sock ; then /usr/bin/unlink /run/oh-egress/gate.sock; fi'
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectProc=invisible
+ProtectHome=yes
+RestrictNamespaces=yes
+LimitCORE=0
+UMask=0077
