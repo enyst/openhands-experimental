@@ -31,11 +31,18 @@ export_source "$AGENT_SRC" "$AGENT_PIN" "$BUILD_DIR/agent"
 (cd "$BUILD_DIR/canvas" && HUSKY=0 ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && npm run build)
 (cd "$BUILD_DIR/agent" && UV_PROJECT_ENVIRONMENT="$BUILD_DIR/venv" \
   UV_LINK_MODE=copy uv sync --frozen --all-packages --no-dev --no-editable --python "$PYTHON")
+test "$(cat "$BUILD_DIR/canvas/config/canvas-revision.txt")" = "$CANVAS_PIN"
 test -s "$BUILD_DIR/canvas/build/index.html"
 "$BUILD_DIR/venv/bin/python" -I -c 'import openhands.agent_server.api'
 ```
 
 If the VM lacks the objects, transfer the exact exports from a verified checkout and compare their digests. Record both pins, lockfile digests and build paths. Make the installed builds operator-owned and readable/executable by the service.
+
+### Source revisions in Settings
+
+Git archive stamps the Canvas commit into the bundle via `export-subst`. Use the untouched export. A clean Git production build can also identify its commit. Development, dirty, library and unstamped builds report no Canvas revision. Set the Agent Server unit’s `OPENHANDS_BUILD_GIT_SHA` to the actual verified full `AGENT_PIN` for that installed venv. Switch or restore it with the venv on deployment or rollback. Leave it unset for unverified or modified builds. Confirm the authenticated same-origin `/server_info` returns the expected `build_git_sha`. Keep the package version for compatibility.
+
+Open Settings → Agent Canvas and compare the linked running revisions to the recorded pair. Canvas’s configured Server pin is a separate reference. Only a verified descendant on Canvas main shows a sidebar update. Server main is informational. Review the pair and use the maintenance procedure below for changes. The browser reads public commit metadata from `api.github.com` without credentials, caching results for 15 minutes. A blocked request or missing revision leaves the comparison unavailable and does not affect sign-in.
 
 ## Deploy, check and roll back
 

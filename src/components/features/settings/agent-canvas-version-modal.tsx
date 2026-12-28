@@ -1,254 +1,173 @@
-import React from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowUpCircle,
-  Check,
-  CheckCircle2,
-  Copy,
-  ExternalLink,
-  RefreshCw,
-} from "lucide-react";
-import {
-  AGENT_CANVAS_RELEASE_NOTES_URL,
-  AGENT_CANVAS_UPDATE_COMMANDS,
+  CANVAS_REPO,
+  SERVER_REPO,
+  type Repository,
+  type Revision,
+  type RevisionCheck,
 } from "#/api/agent-canvas-updates";
+import { BrandButton } from "#/components/features/settings/brand-button";
+import { BaseModalTitle } from "#/components/shared/modals/confirmation-modals/base-modal";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
+import {
+  MODAL_MAX_WIDTH_VIEWPORT,
+  ModalBody,
+} from "#/components/shared/modals/modal-body";
 import { ModalCloseButton } from "#/components/shared/modals/modal-close-button";
-import DockerIcon from "#/icons/docker.svg?react";
-import NpmIcon from "#/icons/npm.svg?react";
+import {
+  type useCanvasRevision,
+  useServerRevision,
+} from "#/hooks/query/use-source-revisions";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
-import { statusToneBadgeClassName } from "#/utils/status-tone-classes";
-import { copyToClipboard } from "#/utils/copy-to-clipboard";
-import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import defaults from "../../../../config/defaults.json";
 
-const COPY_FEEDBACK_MS = 2000;
+const MAIN_BRANCH = "main";
 
-type UpdateCommandTab = "npm" | "docker";
-
-const UPDATE_COMMAND_TABS: UpdateCommandTab[] = ["npm", "docker"];
-
-interface AgentCanvasVersionModalProps {
-  installedVersion: string;
-  latestVersion: string | null;
-  updateAvailable: boolean;
-  isChecking: boolean;
-  onCheckForUpdates: () => void;
-  onClose: () => void;
+function Commit({
+  repo,
+  label,
+  revision,
+}: {
+  repo: Repository;
+  label: string;
+  revision?: Revision;
+}) {
+  const { t } = useTranslation("openhands");
+  return (
+    <div className="text-sm">
+      <span className="text-muted">{label} </span>
+      {revision ? (
+        <a
+          className="font-mono underline"
+          href={`https://github.com/enyst/${repo}/commit/${revision.sha}`}
+          rel="noreferrer"
+          target="_blank"
+          title={revision.sha}
+        >
+          {revision.sha.slice(0, 10)}
+        </a>
+      ) : (
+        t(I18nKey.SETTINGS$RUNNING_VERSIONS_NOT_REPORTED)
+      )}
+      {revision?.title && <p className="break-words">{revision.title}</p>}
+    </div>
+  );
 }
 
-function getUpdateCommandTabLabelKey(tab: UpdateCommandTab): I18nKey {
-  return tab === "npm"
-    ? I18nKey.SETTINGS$VERSION_NPM_RECOMMENDED
-    : I18nKey.SETTINGS$VERSION_DOCKER;
-}
-
-function UpdateCommandTabIcon({ tab }: { tab: UpdateCommandTab }) {
-  if (tab === "npm") {
-    return <NpmIcon className="size-4 shrink-0" aria-hidden />;
-  }
-  return <DockerIcon className="size-5 shrink-0" aria-hidden />;
+function Source({
+  repo,
+  check,
+  checking,
+}: {
+  repo: Repository;
+  check?: RevisionCheck;
+  checking: boolean;
+}) {
+  const { t } = useTranslation("openhands");
+  const server = repo === SERVER_REPO;
+  const pin = defaults.agentServerSource.ref;
+  return (
+    <section className="flex w-full min-w-0 flex-col gap-2 border-t border-border pt-3">
+      <h3 className="font-semibold">{repo}</h3>
+      <Commit
+        repo={repo}
+        label={t(I18nKey.COMMON$RUNNING)}
+        revision={check?.running}
+      />
+      {server && (
+        <Commit
+          repo={repo}
+          label={t(I18nKey.SETTINGS$SOURCE_PIN)}
+          revision={{ sha: pin }}
+        />
+      )}
+      {check?.main && check.status !== "current" && (
+        <Commit
+          repo={repo}
+          label={
+            !server && check.status === "newer"
+              ? t(I18nKey.SETTINGS$SOURCE_AVAILABLE)
+              : MAIN_BRANCH
+          }
+          revision={check.main}
+        />
+      )}
+      <p className="text-xs text-muted" aria-live="polite">
+        {checking && t(I18nKey.SETTINGS$APP_UPDATE_CHECKING)}
+        {!checking && check?.status === "current" && (
+          <>
+            {MAIN_BRANCH} · {t(I18nKey.SETTINGS$APP_UPDATE_BADGE_UP_TO_DATE)}
+          </>
+        )}
+        {!checking &&
+          server &&
+          check?.status === "newer" &&
+          t(I18nKey.SETTINGS$SOURCE_SERVER_NEWER)}
+        {!checking &&
+          (!check || check.status === "unknown") &&
+          t(I18nKey.SETTINGS$VERSION_CHECK_UNAVAILABLE)}
+      </p>
+    </section>
+  );
 }
 
 export function AgentCanvasVersionModal({
-  installedVersion,
-  latestVersion,
-  updateAvailable,
-  isChecking,
-  onCheckForUpdates,
+  canvas,
   onClose,
-}: AgentCanvasVersionModalProps) {
+}: {
+  canvas: ReturnType<typeof useCanvasRevision>;
+  onClose: () => void;
+}) {
   const { t } = useTranslation("openhands");
-  const [selectedTab, setSelectedTab] = React.useState<UpdateCommandTab>("npm");
-  const [copied, setCopied] = React.useState(false);
-  const copiedTimeoutRef = React.useRef<number | null>(null);
-  const command =
-    selectedTab === "npm"
-      ? AGENT_CANVAS_UPDATE_COMMANDS.npm
-      : AGENT_CANVAS_UPDATE_COMMANDS.docker;
-
-  React.useEffect(
-    () => () => {
-      if (copiedTimeoutRef.current !== null) {
-        window.clearTimeout(copiedTimeoutRef.current);
-      }
-    },
-    [],
-  );
-
-  React.useEffect(() => {
-    setCopied(false);
-    if (copiedTimeoutRef.current !== null) {
-      window.clearTimeout(copiedTimeoutRef.current);
-      copiedTimeoutRef.current = null;
-    }
-  }, [selectedTab]);
-
-  const copyCommand = React.useCallback(async () => {
-    if (!(await copyToClipboard(command))) {
-      displayErrorToast(t(I18nKey.CHAT_INTERFACE$CHAT_MESSAGE_COPY_FAILED));
-      return;
-    }
-    setCopied(true);
-    if (copiedTimeoutRef.current !== null) {
-      window.clearTimeout(copiedTimeoutRef.current);
-    }
-    copiedTimeoutRef.current = window.setTimeout(() => {
-      setCopied(false);
-      copiedTimeoutRef.current = null;
-    }, COPY_FEEDBACK_MS);
-  }, [command, t]);
-
+  const server = useServerRevision();
+  const title = t(I18nKey.SETTINGS$APP_UPDATE_CARD_TITLE);
   return (
-    <ModalBackdrop
-      onClose={onClose}
-      aria-label={t(I18nKey.SETTINGS$VERSION_MODAL_ARIA_LABEL)}
-    >
-      <section className="relative flex w-130 dialog-viewport-width flex-col gap-5 rounded-xl border border-border bg-base-secondary p-6 shadow-xl">
+    <ModalBackdrop onClose={onClose} aria-label={title}>
+      <ModalBody
+        width="md"
+        className={cn(
+          "relative dialog-content-height items-start overflow-auto border border-border",
+          MODAL_MAX_WIDTH_VIEWPORT,
+        )}
+        testID="agent-canvas-update-modal"
+      >
         <ModalCloseButton
           onClose={onClose}
-          testId="agent-canvas-version-modal-close"
+          testId="close-agent-canvas-update-modal"
         />
-
-        <header className="flex items-center gap-3 pr-8">
-          {updateAvailable ? (
-            <ArrowUpCircle
-              className="size-7 shrink-0 text-info dark:text-canvas-update"
-              aria-hidden
-            />
-          ) : (
-            <CheckCircle2
-              className="size-7 shrink-0 text-status-success"
-              aria-hidden
-            />
-          )}
-          <h2 className="text-base font-semibold leading-6 text-contrast">
-            {t(
-              updateAvailable
-                ? I18nKey.SETTINGS$VERSION_UPDATE_AVAILABLE
-                : I18nKey.SETTINGS$VERSION_UP_TO_DATE_TITLE,
-            )}
-          </h2>
-          {updateAvailable && latestVersion ? (
-            <span
-              className={cn(
-                "rounded-full border border-info/30 px-2 py-0.5 text-xs font-semibold dark:border-transparent dark:bg-canvas-update-surface dark:text-canvas-update",
-                statusToneBadgeClassName.info,
-              )}
-            >
-              {latestVersion}
-            </span>
-          ) : null}
-        </header>
-
-        <div className="flex flex-col gap-1">
-          {updateAvailable && latestVersion ? (
-            <p className="text-sm text-canvas-version-copy">
-              {t(I18nKey.SETTINGS$VERSION_UPDATE_MESSAGE, {
-                installed: installedVersion,
-                latest: latestVersion,
-              })}{" "}
-              <a
-                href={AGENT_CANVAS_RELEASE_NOTES_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-contrast hover:text-canvas-version-copy"
-              >
-                {t(I18nKey.SETTINGS$VERSION_RELEASE_NOTES)}
-                <ExternalLink className="size-4 shrink-0" aria-hidden />
-              </a>
-            </p>
-          ) : (
-            <>
-              <p className="text-sm text-canvas-version-copy">
-                {t(I18nKey.SETTINGS$VERSION_INSTALLED, {
-                  version: installedVersion,
-                })}
-              </p>
-              {latestVersion ? (
-                <p className="whitespace-nowrap text-sm text-status-success">
-                  {t(I18nKey.SETTINGS$VERSION_LATEST_MESSAGE)}{" "}
-                  <a
-                    href={AGENT_CANVAS_RELEASE_NOTES_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-medium text-contrast hover:text-canvas-version-copy"
-                  >
-                    {t(I18nKey.SETTINGS$VERSION_RELEASE_NOTES)}
-                    <ExternalLink className="size-4 shrink-0" aria-hidden />
-                  </a>
-                </p>
-              ) : (
-                <p className="text-sm text-muted">
-                  {t(I18nKey.SETTINGS$VERSION_CHECK_UNAVAILABLE)}
-                </p>
-              )}
-            </>
-          )}
+        <div className="pr-10">
+          <BaseModalTitle title={title} />
         </div>
-
-        {updateAvailable ? (
-          <div>
-            <div className="flex justify-center">
-              {UPDATE_COMMAND_TABS.map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setSelectedTab(tab)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 pb-2 text-sm font-medium",
-                    selectedTab === tab
-                      ? "border-b border-contrast text-contrast"
-                      : "text-muted hover:text-contrast",
-                  )}
-                >
-                  <UpdateCommandTabIcon tab={tab} />
-                  {t(getUpdateCommandTabLabelKey(tab))}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-deep px-4 py-3">
-              <code className="min-w-0 flex-1 overflow-visible whitespace-nowrap font-mono text-sm text-contrast">
-                {command}
-              </code>
-              <button
-                type="button"
-                onClick={copyCommand}
-                aria-label={t(
-                  copied
-                    ? I18nKey.BUTTON$COPIED
-                    : I18nKey.SETTINGS$VERSION_COPY_COMMAND,
-                )}
-                disabled={copied}
-                className="shrink-0 text-muted hover:text-contrast disabled:hover:text-muted"
-              >
-                {copied ? (
-                  <Check className="size-4 text-status-success" aria-hidden />
-                ) : (
-                  <Copy className="size-4" aria-hidden />
-                )}
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {!updateAvailable ? (
-          <div className="flex flex-wrap gap-x-8 gap-y-3">
-            <button
-              type="button"
-              onClick={onCheckForUpdates}
-              className="inline-flex items-center gap-2 text-sm font-medium text-contrast hover:text-canvas-version-copy disabled:cursor-wait disabled:text-muted"
-              disabled={isChecking}
-            >
-              {t(I18nKey.SETTINGS$VERSION_CHECK_FOR_UPDATES)}
-              <RefreshCw
-                className={cn("size-4 shrink-0", isChecking && "animate-spin")}
-                aria-hidden
-              />
-            </button>
-          </div>
-        ) : null}
-      </section>
+        <div
+          data-testid="agent-canvas-update-status"
+          className="flex w-full min-w-0 flex-col gap-4"
+        >
+          <Source
+            repo={CANVAS_REPO}
+            check={canvas.data}
+            checking={canvas.isFetching}
+          />
+          <Source
+            repo={SERVER_REPO}
+            check={server.isEnabled ? server.data : undefined}
+            checking={server.isFetching}
+          />
+        </div>
+        <BrandButton
+          testId="agent-canvas-update-check-button"
+          type="button"
+          variant="secondary"
+          className="w-full"
+          isDisabled={canvas.isFetching || server.isFetching}
+          onClick={() => {
+            void canvas.refetch();
+            if (server.isEnabled) void server.refetch();
+          }}
+        >
+          {t(I18nKey.SETTINGS$APP_UPDATE_CHECK_BUTTON)}
+        </BrandButton>
+      </ModalBody>
     </ModalBackdrop>
   );
 }

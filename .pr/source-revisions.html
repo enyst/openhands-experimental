@@ -1,0 +1,1973 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Experimental source revisions</title>
+<style>body{margin:auto;padding:5vw;max-width:1080px;background:#fcfcf8;color:#182738;font:16px/1.55 system-ui}h1{font-size:clamp(28px,4vw,48px);line-height:1.13}h2{font-size:19px}a{color:#145484;overflow-wrap:anywhere}aside{padding:1em;background:#f9ecd8}svg{width:100%;font-size:17px}main{display:grid;grid-template-columns:240px minmax(0,1fr);gap:30px}nav{font-size:14px}nav a{display:block;margin:14px 0}article{padding:15px 0;border-top:1px solid #ccd3d5}pre{overflow:auto;background:#efefeb;padding:12px;font-size:12px}summary{cursor:pointer}small{color:#655e54}@media(max-width:720px){main{display:block}nav{display:none}}</style>
+<small>EXPERIMENTAL / REVIEW 124</small><h1>When should Canvas show an update?</h1>
+<aside>★ Only when Experimental main is a strict descendant of the running Canvas commit. <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/api/agent-canvas-updates.ts#L65-L80">checkRevision · lines 65–80</a></aside>
+<svg viewBox="0 0 910 170" role="img" aria-label="The old npm comparison offered install commands. A verified GitHub comparison now opens read-only source details.">
+<path stroke="#b6babd" stroke-width="2" d="M125 43H855M125 124H855"/>
+<g fill="#e7ebee"><rect x="105" y="12" width="216" height="62" rx="8"/><rect x="351" y="12" width="251" height="62" rx="8"/><rect x="634" y="12" width="270" height="62" rx="8"/></g>
+<g fill="#fbe8d6" stroke="#be7125"><rect x="105" y="93" width="216" height="62" rx="8"/><rect x="351" y="93" width="251" height="62" rx="8"/><rect x="634" y="93" width="270" height="62" rx="8"/></g>
+<g fill="#182738"><text x="0" y="49">Before</text><text x="0" y="130">After</text><g text-anchor="middle"><text x="213" y="49">Package version</text><text x="477" y="49">npm latest</text><text x="769" y="49">npm / Docker commands</text><text x="213" y="130">CANVAS_REVISION</text><text x="477" y="130">checkRevision → main</text><text x="769" y="130">AgentCanvasVersionModal</text></g></g></svg>
+<p>The Server comparison runs when the dialog opens. A newer Server main is informational. The paired pin remains unchanged. Missing build metadata disables that comparison. Public reads omit credentials, time out after eight seconds and cache results for 15 minutes.</p>
+<p><strong>Evidence</strong> · 161 focused checks and 8 Chrome cases passed at 1366 and 390 px. The production archive build embedded its exact commit. No live deployment was tested.</p><main><nav><a href="#f0">.gitattributes<br>+2 / −0</a><a href="#f1">canvas-revision.txt<br>+1 / −0</a><a href="#f2">README.md<br>+7 / −0</a><a href="#f3">agent-canvas-updates.test.ts<br>+98 / −29</a><a href="#f4">agent-canvas-updates.ts<br>+80 / −32</a><a href="#f5">canvas-revision.ts<br>+3 / −0</a><a href="#f6">running-versions-service.ts<br>+4 / −0</a><a href="#f7">agent-canvas-update-card.test.tsx<br>+56 / −190</a><a href="#f8">agent-canvas-update-card.tsx<br>+71 / −363</a><a href="#f9">agent-canvas-version-modal.tsx<br>+149 / −230</a><a href="#f10">agent-canvas-version-tile.tsx<br>+5 / −98</a><a href="#f11">query-keys.ts<br>+4 / −2</a><a href="#f12">use-latest-agent-canvas-version.ts<br>+0 / −26</a><a href="#f13">use-source-revisions.ts<br>+57 / −0</a><a href="#f14">translation.json<br>+54 / −0</a><a href="#f15">settings-handlers.ts<br>+2 / −0</a><a href="#f16">react-app-env.d.ts<br>+1 / −0</a><a href="#f17">source-revisions.spec.ts<br>+127 / −0</a><a href="#f18">vite.config.ts<br>+25 / −0</a></nav><div><article id="f0"><small>.gitattributes</small><h2>Stamp an archive with its Git commit</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/.gitattributes#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/.gitattributes#L1">After</a></p><details><summary>Inspect changes (+2 / −0)</summary><pre>diff --git a/.gitattributes b/.gitattributes
+index 332a0b8..563e0c2 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -4,3 +4,5 @@
+ *.png binary
+ *.ico binary
+ *.icns binary
++
++config/canvas-revision.txt export-subst</pre></details></article><article id="f1"><small>config/canvas-revision.txt</small><h2>Supply the archive placeholder</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/config/canvas-revision.txt#L1">After</a></p><details><summary>Inspect changes (+1 / −0)</summary><pre>diff --git a/config/canvas-revision.txt b/config/canvas-revision.txt
+new file mode 100644
+index 0000000..5369348
+--- /dev/null
++++ b/config/canvas-revision.txt
+@@ -0,0 +1 @@
++$Format:%H$</pre></details></article><article id="f2"><small>deploy/linode/README.md</small><h2>Record the deployed server revision alongside the venv</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/deploy/linode/README.md#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/deploy/linode/README.md#L1">After</a></p><details><summary>Inspect changes (+7 / −0)</summary><pre>diff --git a/deploy/linode/README.md b/deploy/linode/README.md
+index 3e2ae38..50c0166 100644
+--- a/deploy/linode/README.md
++++ b/deploy/linode/README.md
+@@ -31,12 +31,19 @@ export_source &quot;$AGENT_SRC&quot; &quot;$AGENT_PIN&quot; &quot;$BUILD_DIR/agent&quot;
+ (cd &quot;$BUILD_DIR/canvas&quot; &amp;&amp; HUSKY=0 ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci &amp;&amp; npm run build)
+ (cd &quot;$BUILD_DIR/agent&quot; &amp;&amp; UV_PROJECT_ENVIRONMENT=&quot;$BUILD_DIR/venv&quot; \
+   UV_LINK_MODE=copy uv sync --frozen --all-packages --no-dev --no-editable --python &quot;$PYTHON&quot;)
++test &quot;$(cat &quot;$BUILD_DIR/canvas/config/canvas-revision.txt&quot;)&quot; = &quot;$CANVAS_PIN&quot;
+ test -s &quot;$BUILD_DIR/canvas/build/index.html&quot;
+ &quot;$BUILD_DIR/venv/bin/python&quot; -I -c &#x27;import openhands.agent_server.api&#x27;
+ ```
+
+ If the VM lacks the objects, transfer the exact exports from a verified checkout and compare their digests. Record both pins, lockfile digests and build paths. Make the installed builds operator-owned and readable/executable by the service.
+
++### Source revisions in Settings
++
++Git archive stamps the Canvas commit into the bundle via `export-subst`. Use the untouched export. A clean Git production build can also identify its commit. Development, dirty, library and unstamped builds report no Canvas revision. Set the Agent Server unit’s `OPENHANDS_BUILD_GIT_SHA` to the actual verified full `AGENT_PIN` for that installed venv. Switch or restore it with the venv on deployment or rollback. Leave it unset for unverified or modified builds. Confirm the authenticated same-origin `/server_info` returns the expected `build_git_sha`. Keep the package version for compatibility.
++
++Open Settings → Agent Canvas and compare the linked running revisions to the recorded pair. Canvas’s configured Server pin is a separate reference. Only a verified descendant on Canvas main shows a sidebar update. Server main is informational. Review the pair and use the maintenance procedure below for changes. The browser reads public commit metadata from `api.github.com` without credentials, caching results for 15 minutes. A blocked request or missing revision leaves the comparison unavailable and does not affect sign-in.
++
+ ## Deploy, check and roll back
+
+ 1. Identify the live pair from the Canvas process directory and Agent Server interpreter. Review the **full** diff from each live pin, including intervening merges. Build and smoke-test the candidate pair with isolated state and fixtures.</pre></details></article><article id="f3"><small>src/api/agent-canvas-updates.test.ts</small><h2>Test equality, ancestry, invalid metadata and unavailable GitHub</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/api/agent-canvas-updates.test.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/api/agent-canvas-updates.test.ts#L1">After</a></p><details><summary>Inspect changes (+98 / −29)</summary><pre>diff --git a/src/api/agent-canvas-updates.test.ts b/src/api/agent-canvas-updates.test.ts
+index e2140cc..d6ad7aa 100644
+--- a/src/api/agent-canvas-updates.test.ts
++++ b/src/api/agent-canvas-updates.test.ts
+@@ -1,41 +1,110 @@
+-import { afterEach, describe, expect, it, vi } from &quot;vitest&quot;;
+-import { fetchLatestAgentCanvasVersion } from &quot;./agent-canvas-updates&quot;;
+-
+-function stubFetchResponse(response: Partial&lt;Response&gt;) {
+-  const fetchMock = vi.fn().mockResolvedValue(response as Response);
+-  vi.stubGlobal(&quot;fetch&quot;, fetchMock);
+-  return fetchMock;
+-}
++import { afterEach, expect, it, vi } from &quot;vitest&quot;;
++import { checkRevision, CANVAS_REPO } from &quot;./agent-canvas-updates&quot;;
+
++const running = &quot;a&quot;.repeat(64);
++const main = &quot;b&quot;.repeat(64);
++const commit = (sha: string) =&gt; ({
++  sha,
++  commit: {
++    message:
++      &quot;Merge pull request #42 from enyst/topic\n\nBetter previews\n\nDetails&quot;,
++  },
++});
++const request = vi.fn();
+ afterEach(() =&gt; {
+   vi.unstubAllGlobals();
++  request.mockReset();
+ });
+
+-describe(&quot;fetchLatestAgentCanvasVersion&quot;, () =&gt; {
+-  it(&quot;fetches the npm registry latest dist-tag and returns the trimmed version&quot;, async () =&gt; {
+-    const fetchMock = stubFetchResponse({
+-      ok: true,
+-      json: async () =&gt; ({ version: &quot; 1.6.0 &quot; }),
+-    });
+-
+-    await expect(fetchLatestAgentCanvasVersion()).resolves.toBe(&quot;1.6.0&quot;);
+-    expect(fetchMock).toHaveBeenCalledWith(
+-      &quot;https://registry.npmjs.org/@openhands/agent-canvas/latest&quot;,
+-      expect.objectContaining({ headers: { Accept: &quot;application/json&quot; } }),
+-    );
++it.each([
++  &quot;&quot;,
++  &quot;unknown&quot;,
++  &quot;abc1234&quot;,
++  running + &quot;-dirty&quot;,
++  &quot;../other&quot;,
++  &quot;a&quot;.repeat(40),
++])(&quot;rejects unverified revision %s without sending it&quot;, async (value) =&gt; {
++  vi.stubGlobal(&quot;fetch&quot;, request);
++  expect(await checkRevision(CANVAS_REPO, value)).toEqual({
++    status: &quot;unknown&quot;,
+   });
++  expect(request).not.toHaveBeenCalled();
++});
+
+-  it(&quot;rejects when the registry responds with an error status&quot;, async () =&gt; {
+-    stubFetchResponse({ ok: false, status: 503 });
+-
+-    await expect(fetchLatestAgentCanvasVersion()).rejects.toThrow(&quot;503&quot;);
++it(&quot;recognizes the running main and extracts the PR title&quot;, async () =&gt; {
++  vi.stubGlobal(
++    &quot;fetch&quot;,
++    request.mockResolvedValue(Response.json(commit(running))),
++  );
++  expect(await checkRevision(CANVAS_REPO, running)).toMatchObject({
++    status: &quot;current&quot;,
++    running: { sha: running, title: &quot;Better previews (#42)&quot; },
+   });
++  expect(request).toHaveBeenCalledTimes(1);
++});
+
+-  it(&quot;rejects when the response has no usable version field&quot;, async () =&gt; {
+-    stubFetchResponse({ ok: true, json: async () =&gt; ({ version: 42 }) });
+-
+-    await expect(fetchLatestAgentCanvasVersion()).rejects.toThrow(
+-      &quot;missing version&quot;,
++it.each([&quot;ahead&quot;, &quot;behind&quot;, &quot;diverged&quot;, &quot;identical&quot;])(
++  &quot;compares immutable commits for %s&quot;,
++  async (status) =&gt; {
++    vi.stubGlobal(
++      &quot;fetch&quot;,
++      request
++        .mockResolvedValueOnce(Response.json(commit(main)))
++        .mockResolvedValueOnce(
++          Response.json({
++            status,
++            ahead_by: 1,
++            behind_by: 0,
++            base_commit: commit(running),
++            merge_base_commit: commit(running),
++          }),
++        ),
++    );
++    expect(await checkRevision(CANVAS_REPO, running)).toMatchObject({
++      status: status === &quot;ahead&quot; ? &quot;newer&quot; : &quot;unknown&quot;,
++      running: { sha: running },
++      main: { sha: main },
++    });
++    expect(request).toHaveBeenLastCalledWith(
++      &quot;https://api.github.com/repos/enyst/openhands-experimental/compare/&quot; +
++        running +
++        &quot;...&quot; +
++        main +
++        &quot;?per_page=1&quot;,
++      expect.objectContaining({
++        credentials: &quot;omit&quot;,
++        redirect: &quot;error&quot;,
++        referrerPolicy: &quot;no-referrer&quot;,
++      }),
+     );
++  },
++);
++
++it(&quot;keeps the running hash on GitHub failures&quot;, async () =&gt; {
++  vi.stubGlobal(
++    &quot;fetch&quot;,
++    request.mockResolvedValue(new Response(null, { status: 403 })),
++  );
++  expect(await checkRevision(CANVAS_REPO, running)).toEqual({
++    status: &quot;unknown&quot;,
++    running: { sha: running },
+   });
+ });
++
++it(&quot;does not accept an ahead response without proof of ancestry&quot;, async () =&gt; {
++  vi.stubGlobal(
++    &quot;fetch&quot;,
++    request
++      .mockResolvedValueOnce(Response.json(commit(main)))
++      .mockResolvedValueOnce(
++        Response.json({
++          status: &quot;ahead&quot;,
++          ahead_by: 1,
++          behind_by: 0,
++          base_commit: commit(running),
++          merge_base_commit: commit(&quot;c&quot;.repeat(64)),
++        }),
++      ),
++  );
++  expect((await checkRevision(CANVAS_REPO, running)).status).toBe(&quot;unknown&quot;);
++});</pre></details></article><article id="f4"><small>src/api/agent-canvas-updates.ts</small><h2>Replace the npm lookup with two bounded public GitHub reads</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/api/agent-canvas-updates.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/api/agent-canvas-updates.ts#L1">After</a></p><details><summary>Inspect changes (+80 / −32)</summary><pre>diff --git a/src/api/agent-canvas-updates.ts b/src/api/agent-canvas-updates.ts
+index c04df39..73315de 100644
+--- a/src/api/agent-canvas-updates.ts
++++ b/src/api/agent-canvas-updates.ts
+@@ -1,37 +1,85 @@
+-/**
+- * Source of truth for &quot;is a newer Agent Canvas published?&quot;.
+- *
+- * The npm registry `latest` dist-tag endpoint is CORS-open and returns the
+- * abbreviated packument for that version as JSON. Isolated here so the
+- * release channel can change (e.g. GitHub releases) without touching the
+- * query hook or the settings update card.
+- */
+-const NPM_LATEST_VERSION_URL =
+-  &quot;https://registry.npmjs.org/@openhands/agent-canvas/latest&quot;;
++export const CANVAS_REPO = &quot;openhands-experimental&quot;;
++export const SERVER_REPO = &quot;openhands-agent-server&quot;;
++export type Repository = typeof CANVAS_REPO | typeof SERVER_REPO;
+
+-export const AGENT_CANVAS_RELEASE_NOTES_URL =
+-  &quot;https://github.com/OpenHands/OpenHands/releases&quot;;
++export interface Revision {
++  sha: string;
++  title?: string;
++}
++export interface RevisionCheck {
++  running?: Revision;
++  main?: Revision;
++  status: &quot;current&quot; | &quot;newer&quot; | &quot;unknown&quot;;
++}
+
+-/** Literal shell commands — intentionally not localized. */
+-export const AGENT_CANVAS_UPDATE_COMMANDS = {
+-  npm: &quot;npm install -g @openhands/agent-canvas@latest&quot;,
+-  docker: &quot;docker pull ghcr.io/openhands/agent-canvas:latest&quot;,
+-} as const;
++// Both Experimental repositories use SHA-256. A prefix, dirty suffix or
++// package version must never become part of a public request.
++export function exactRevision(value: unknown): string | undefined {
++  return typeof value === &quot;string&quot; &amp;&amp; /^[0-9a-f]{64}$/.test(value)
++    ? value
++    : undefined;
++}
+
+-export async function fetchLatestAgentCanvasVersion(
+-  signal?: AbortSignal,
+-): Promise&lt;string&gt; {
+-  const response = await fetch(NPM_LATEST_VERSION_URL, {
+-    signal,
+-    headers: { Accept: &quot;application/json&quot; },
+-  });
+-  if (!response.ok) {
+-    throw new Error(`npm registry responded ${response.status}`);
+-  }
+-  const body: unknown = await response.json();
+-  const version = (body as { version?: unknown } | null)?.version;
+-  if (typeof version !== &quot;string&quot; || !version.trim()) {
+-    throw new Error(&quot;npm registry response missing version&quot;);
++interface Commit {
++  sha?: unknown;
++  commit?: { message?: unknown };
++}
++
++function revision(data: Commit): Revision {
++  const sha = exactRevision(data.sha);
++  const message = data.commit?.message;
++  if (!sha || typeof message !== &quot;string&quot; || !message.trim())
++    throw new Error(&quot;Invalid commit&quot;);
++  const [subject, ...body] = message.trim().split(/\r?\n/);
++  const pr = /^Merge pull request (#\d+) from /.exec(subject);
++  const title = body.find((line) =&gt; line.trim())?.trim();
++  return {
++    sha,
++    title: (pr &amp;&amp; title ? `${title} (${pr[1]})` : subject).slice(0, 200),
++  };
++}
++
++export async function checkRevision(
++  repo: Repository,
++  value: unknown,
++): Promise&lt;RevisionCheck&gt; {
++  const sha = exactRevision(value);
++  if (!sha) return { status: &quot;unknown&quot; };
++  const result: RevisionCheck = { status: &quot;unknown&quot;, running: { sha } };
++  try {
++    const signal = AbortSignal.timeout(8000);
++    const read = async (path: string) =&gt; {
++      const response = await fetch(
++        `https://api.github.com/repos/enyst/${repo}/${path}`,
++        {
++          signal,
++          credentials: &quot;omit&quot;,
++          referrerPolicy: &quot;no-referrer&quot;,
++          redirect: &quot;error&quot;,
++          cache: &quot;no-store&quot;,
++        },
++      );
++      if (!response.ok) throw new Error(&quot;Revision unavailable&quot;);
++      return response.json();
++    };
++    const main = revision(await read(&quot;commits/main&quot;));
++    if (sha === main.sha) return { status: &quot;current&quot;, running: main, main };
++    // Freeze the head across calls. Only a strict descendant can be newer.
++    const comparison = await read(`compare/${sha}...${main.sha}?per_page=1`);
++    const running = revision(comparison.base_commit);
++    if (running.sha !== sha) return result;
++    result.running = running;
++    result.main = main;
++    if (
++      comparison.status === &quot;ahead&quot; &amp;&amp;
++      Number.isSafeInteger(comparison.ahead_by) &amp;&amp;
++      comparison.ahead_by &gt; 0 &amp;&amp;
++      comparison.behind_by === 0 &amp;&amp;
++      comparison.merge_base_commit?.sha === sha
++    )
++      result.status = &quot;newer&quot;;
++  } catch {
++    // Offline, rate-limited, or malformed. Never retain a previous update.
+   }
+-  return version.trim();
++  return result;
+ }</pre></details></article><article id="f5"><small>src/api/canvas-revision.ts</small><h2>Bind the running revision to the loaded bundle</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/api/canvas-revision.ts#L1">After</a></p><details><summary>Inspect changes (+3 / −0)</summary><pre>diff --git a/src/api/canvas-revision.ts b/src/api/canvas-revision.ts
+new file mode 100644
+index 0000000..8f8c55b
+--- /dev/null
++++ b/src/api/canvas-revision.ts
+@@ -0,0 +1,3 @@
++// Fixed in the bundle so a tab left open during a deployment still reports
++// the source it loaded.
++export const CANVAS_REVISION = __CANVAS_REVISION__;</pre></details></article><article id="f6"><small>src/api/running-versions-service.ts</small><h2>Read the optional Server build hash through the typed client</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/api/running-versions-service.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/api/running-versions-service.ts#L1">After</a></p><details><summary>Inspect changes (+4 / −0)</summary><pre>diff --git a/src/api/running-versions-service.ts b/src/api/running-versions-service.ts
+index f0ba231..04c4789 100644
+--- a/src/api/running-versions-service.ts
++++ b/src/api/running-versions-service.ts
+@@ -5,6 +5,7 @@ import type { ResolvedActiveBackend } from &quot;#/api/backend-registry/types&quot;;
+ import { callCloudProxy } from &quot;#/api/cloud/proxy&quot;;
+
+ export interface BackendRunningVersions {
++  buildRevision?: string;
+   serviceVersion: string | null;
+   sdkVersion: string | null;
+   toolsVersion: string | null;
+@@ -12,6 +13,7 @@ export interface BackendRunningVersions {
+ }
+
+ interface ServerInfoResponse {
++  build_git_sha?: unknown;
+   version?: unknown;
+   app_version?: unknown;
+   sdk_version?: unknown;
+@@ -29,6 +31,8 @@ function normalizeServerInfo(
+   info: ServerInfoResponse,
+ ): BackendRunningVersions | null {
+   const versions = {
++    buildRevision:
++      typeof info.build_git_sha === &quot;string&quot; ? info.build_git_sha : undefined,
+     serviceVersion: normalizeVersion(info.version ?? info.app_version),
+     sdkVersion: normalizeVersion(info.sdk_version),
+     toolsVersion: normalizeVersion(info.tools_version),</pre></details></article><article id="f7"><small>src/components/features/settings/agent-canvas-update-card.test.tsx</small><h2>Cover shared state, manual rechecks and locked Cloud</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/components/features/settings/agent-canvas-update-card.test.tsx#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/components/features/settings/agent-canvas-update-card.test.tsx#L1">After</a></p><details><summary>Inspect changes (+56 / −190)</summary><pre>diff --git a/src/components/features/settings/agent-canvas-update-card.test.tsx b/src/components/features/settings/agent-canvas-update-card.test.tsx
+index 330c41a..d912f0f 100644
+--- a/src/components/features/settings/agent-canvas-update-card.test.tsx
++++ b/src/components/features/settings/agent-canvas-update-card.test.tsx
+@@ -1,209 +1,75 @@
+ import { QueryClient, QueryClientProvider } from &quot;@tanstack/react-query&quot;;
+ import { fireEvent, render, screen, waitFor } from &quot;@testing-library/react&quot;;
+-import { afterEach, beforeEach, describe, expect, it, vi } from &quot;vitest&quot;;
+-import {
+-  AGENT_CANVAS_RELEASE_NOTES_URL,
+-  AGENT_CANVAS_UPDATE_COMMANDS,
+-} from &quot;#/api/agent-canvas-updates&quot;;
+-import { AGENT_CANVAS_CLIENT_VERSION } from &quot;#/api/client-source&quot;;
+-import {
+-  MODAL_MAX_WIDTH_VIEWPORT,
+-  MODAL_WIDTH_CLASS,
+-} from &quot;#/components/shared/modals/modal-body&quot;;
++import { afterEach, expect, it, vi } from &quot;vitest&quot;;
+ import { AgentCanvasUpdateCard } from &quot;./agent-canvas-update-card&quot;;
++import { AgentCanvasVersionTile } from &quot;./agent-canvas-version-tile&quot;;
+
+-const { fetchLatestVersionMock, getLockedCloudHostMock } = vi.hoisted(() =&gt; ({
+-  fetchLatestVersionMock: vi.fn(),
+-  getLockedCloudHostMock: vi.fn(),
++const { locked, check, backendVersions } = vi.hoisted(() =&gt; ({
++  locked: vi.fn(() =&gt; null as string | null),
++  check: vi.fn(),
++  backendVersions: vi.fn(),
+ }));
+-
+-vi.mock(&quot;#/api/agent-canvas-updates&quot;, async (importOriginal) =&gt; ({
+-  ...(await importOriginal&lt;typeof import(&quot;#/api/agent-canvas-updates&quot;)&gt;()),
+-  fetchLatestAgentCanvasVersion: fetchLatestVersionMock,
++vi.mock(&quot;#/api/canvas-revision&quot;, () =&gt; ({ CANVAS_REVISION: &quot;a&quot;.repeat(64) }));
++vi.mock(&quot;#/api/agent-canvas-updates&quot;, async (original) =&gt; ({
++  ...(await original&lt;typeof import(&quot;#/api/agent-canvas-updates&quot;)&gt;()),
++  checkRevision: check,
++}));
++vi.mock(&quot;#/api/agent-server-config&quot;, async (original) =&gt; ({
++  ...(await original&lt;typeof import(&quot;#/api/agent-server-config&quot;)&gt;()),
++  getLockedCloudHost: locked,
++}));
++vi.mock(&quot;#/api/running-versions-service&quot;, () =&gt; ({
++  default: { getBackendVersions: backendVersions },
+ }));
+
+-vi.mock(&quot;#/api/agent-server-config&quot;, async (importOriginal) =&gt; ({
+-  ...(await importOriginal&lt;typeof import(&quot;#/api/agent-server-config&quot;)&gt;()),
+-  getLockedCloudHost: getLockedCloudHostMock,
++vi.mock(&quot;#/contexts/active-backend-context&quot;, () =&gt; ({
++  useActiveBackend: () =&gt; ({
++    backend: {
++      kind: &quot;local&quot;,
++      id: &quot;default-local&quot;,
++      host: &quot;https://custom.example&quot;,
++    },
++  }),
+ }));
+
+ function renderCard() {
+-  const queryClient = new QueryClient();
+   return render(
+-    &lt;QueryClientProvider client={queryClient}&gt;
++    &lt;QueryClientProvider client={new QueryClient()}&gt;
+       &lt;AgentCanvasUpdateCard /&gt;
++      &lt;AgentCanvasVersionTile hideWhenUpToDate /&gt;
+     &lt;/QueryClientProvider&gt;,
+   );
+ }
+
+-beforeEach(() =&gt; {
+-  getLockedCloudHostMock.mockReturnValue(null);
+-});
+-
+-afterEach(() =&gt; {
+-  vi.clearAllMocks();
++afterEach(() =&gt; vi.resetAllMocks());
++
++it(&quot;shares results and removes the sidebar update after a failed recheck&quot;, async () =&gt; {
++  check
++    .mockResolvedValueOnce({
++      status: &quot;newer&quot;,
++      running: { sha: &quot;a&quot;.repeat(64) },
++      main: { sha: &quot;b&quot;.repeat(64), title: &quot;New previews&quot; },
++    })
++    .mockResolvedValue({ status: &quot;unknown&quot; });
++  renderCard();
++  fireEvent.click(await screen.findByTestId(&quot;agent-canvas-version-tile&quot;));
++  expect(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;)).toHaveTextContent(
++    &quot;New previews&quot;,
++  );
++  expect(check).toHaveBeenCalledTimes(1);
++  expect(backendVersions).not.toHaveBeenCalled();
++  fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-check-button&quot;));
++  await waitFor(() =&gt;
++    expect(screen.queryByTestId(&quot;agent-canvas-version-tile&quot;)).toBeNull(),
++  );
++  expect(screen.queryByTestId(&quot;agent-canvas-update-badge&quot;)).toBeNull();
++  fireEvent.click(screen.getByTestId(&quot;close-agent-canvas-update-modal&quot;));
++  expect(screen.queryByRole(&quot;dialog&quot;)).toBeNull();
+ });
+
+-describe(&quot;AgentCanvasUpdateCard&quot;, () =&gt; {
+-  it(&quot;shows the running version and an up-to-date badge when the registry matches it&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(AGENT_CANVAS_CLIENT_VERSION);
+-
+-    renderCard();
+-
+-    expect(screen.getByText(AGENT_CANVAS_CLIENT_VERSION)).toBeInTheDocument();
+-    expect(
+-      await screen.findByTestId(&quot;agent-canvas-update-badge&quot;),
+-    ).toHaveTextContent(&quot;SETTINGS$APP_UPDATE_BADGE_UP_TO_DATE&quot;);
+-  });
+-
+-  it(&quot;flags an available update when the registry reports a newer version&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(&quot;999.0.0&quot;);
+-
+-    renderCard();
+-    expect(
+-      await screen.findByTestId(&quot;agent-canvas-update-badge&quot;),
+-    ).toHaveTextContent(&quot;SETTINGS$APP_UPDATE_BADGE_UPDATE_AVAILABLE&quot;);
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-
+-    expect(screen.getByTestId(&quot;agent-canvas-update-status&quot;)).toHaveTextContent(
+-      &quot;SETTINGS$APP_UPDATE_AVAILABLE_MESSAGE&quot;,
+-    );
+-  });
+-
+-  it(&quot;treats a running version newer than the registry as up to date&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(&quot;0.0.1&quot;);
+-
+-    renderCard();
+-
+-    expect(
+-      await screen.findByTestId(&quot;agent-canvas-update-badge&quot;),
+-    ).toHaveTextContent(&quot;SETTINGS$APP_UPDATE_BADGE_UP_TO_DATE&quot;);
+-  });
+-
+-  it(&quot;shows no badge and a quiet inline message when the check fails&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockRejectedValue(new Error(&quot;offline&quot;));
+-
+-    renderCard();
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-
+-    expect(
+-      await screen.findByText(&quot;SETTINGS$APP_UPDATE_CHECK_FAILED&quot;),
+-    ).toBeInTheDocument();
+-    expect(
+-      screen.queryByTestId(&quot;agent-canvas-update-badge&quot;),
+-    ).not.toBeInTheDocument();
+-  });
+-
+-  it(&quot;opens update instructions in a modal when the header is clicked&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(&quot;999.0.0&quot;);
+-
+-    renderCard();
+-    expect(
+-      screen.queryByTestId(&quot;agent-canvas-update-modal&quot;),
+-    ).not.toBeInTheDocument();
+-    expect(
+-      screen.queryByTestId(&quot;agent-canvas-update-command-npm&quot;),
+-    ).not.toBeInTheDocument();
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-
+-    expect(screen.getByTestId(&quot;agent-canvas-update-modal&quot;)).toBeInTheDocument();
+-    expect(
+-      await screen.findByTestId(&quot;agent-canvas-update-command-npm&quot;),
+-    ).toHaveTextContent(AGENT_CANVAS_UPDATE_COMMANDS.npm);
+-    expect(
+-      screen.queryByTestId(&quot;agent-canvas-update-command-docker&quot;),
+-    ).not.toBeInTheDocument();
+-
+-    fireEvent.click(screen.getByRole(&quot;button&quot;, { name: /docker/i }));
+-    expect(
+-      screen.getByTestId(&quot;agent-canvas-update-command-docker&quot;),
+-    ).toHaveTextContent(AGENT_CANVAS_UPDATE_COMMANDS.docker);
+-    expect(
+-      screen.getByTestId(&quot;agent-canvas-update-release-notes&quot;),
+-    ).toHaveAttribute(&quot;href&quot;, AGENT_CANVAS_RELEASE_NOTES_URL);
+-  });
+-
+-  it(&quot;caps the 520px update dialog at 90vw so phone viewports cannot clip it&quot;, () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(AGENT_CANVAS_CLIENT_VERSION);
+-
+-    renderCard();
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-
+-    const modal = screen.getByTestId(&quot;agent-canvas-update-modal&quot;);
+-    expect(modal).toHaveClass(MODAL_WIDTH_CLASS.md);
+-    expect(modal).toHaveClass(MODAL_MAX_WIDTH_VIEWPORT);
+-  });
+-
+-  it(&quot;hides install commands when the app is already up to date&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(AGENT_CANVAS_CLIENT_VERSION);
+-
+-    renderCard();
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-
+-    expect(
+-      await screen.findByTestId(&quot;agent-canvas-update-release-notes&quot;),
+-    ).toBeInTheDocument();
+-    expect(
+-      screen.queryByTestId(&quot;agent-canvas-update-command-npm&quot;),
+-    ).not.toBeInTheDocument();
+-    expect(
+-      screen.queryByText(&quot;SETTINGS$APP_UPDATE_HOW_TO_UPDATE&quot;),
+-    ).not.toBeInTheDocument();
+-  });
+-
+-  it(&quot;closes the update modal from the close button&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(AGENT_CANVAS_CLIENT_VERSION);
+-
+-    renderCard();
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-    expect(screen.getByTestId(&quot;agent-canvas-update-modal&quot;)).toBeInTheDocument();
+-
+-    fireEvent.click(screen.getByTestId(&quot;close-agent-canvas-update-modal&quot;));
+-
+-    expect(
+-      screen.queryByTestId(&quot;agent-canvas-update-modal&quot;),
+-    ).not.toBeInTheDocument();
+-  });
+-
+-  it(&quot;re-checks the registry when Check for updates is clicked&quot;, async () =&gt; {
+-    fetchLatestVersionMock.mockResolvedValue(AGENT_CANVAS_CLIENT_VERSION);
+-
+-    renderCard();
+-    await screen.findByTestId(&quot;agent-canvas-update-badge&quot;);
+-    expect(fetchLatestVersionMock).toHaveBeenCalledTimes(1);
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-check-button&quot;));
+-
+-    await waitFor(() =&gt;
+-      expect(fetchLatestVersionMock).toHaveBeenCalledTimes(2),
+-    );
+-  });
+-
+-  it(&quot;copies the update command to the clipboard&quot;, async () =&gt; {
+-    const writeText = vi.fn().mockResolvedValue(undefined);
+-    Object.defineProperty(window.navigator, &quot;clipboard&quot;, {
+-      value: { writeText },
+-      configurable: true,
+-    });
+-    fetchLatestVersionMock.mockResolvedValue(&quot;999.0.0&quot;);
+-
+-    renderCard();
+-    fireEvent.click(screen.getByTestId(&quot;agent-canvas-update-toggle&quot;));
+-    await screen.findByTestId(&quot;agent-canvas-update-command-npm&quot;);
+-    fireEvent.click(screen.getByTestId(&quot;copy-to-clipboard&quot;));
+-
+-    expect(writeText).toHaveBeenCalledWith(AGENT_CANVAS_UPDATE_COMMANDS.npm);
+-  });
+-
+-  it(&quot;renders nothing and skips the check when locked to a cloud deployment&quot;, () =&gt; {
+-    getLockedCloudHostMock.mockReturnValue(&quot;https://app.openhands.dev&quot;);
+-    fetchLatestVersionMock.mockResolvedValue(AGENT_CANVAS_CLIENT_VERSION);
+-
+-    renderCard();
+-
+-    expect(
+-      screen.queryByTestId(&quot;agent-canvas-update-card&quot;),
+-    ).not.toBeInTheDocument();
+-    expect(fetchLatestVersionMock).not.toHaveBeenCalled();
+-  });
++it(&quot;does not check locked cloud installations&quot;, () =&gt; {
++  locked.mockReturnValue(&quot;https://app.openhands.dev&quot;);
++  renderCard();
++  expect(screen.queryByTestId(&quot;agent-canvas-update-card&quot;)).toBeNull();
++  expect(check).not.toHaveBeenCalled();
+ });</pre></details></article><article id="f8"><small>src/components/features/settings/agent-canvas-update-card.tsx</small><h2>Share the same revision summary between Settings and the sidebar</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/components/features/settings/agent-canvas-update-card.tsx#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/components/features/settings/agent-canvas-update-card.tsx#L1">After</a></p><details><summary>Inspect changes (+71 / −363)</summary><pre>diff --git a/src/components/features/settings/agent-canvas-update-card.tsx b/src/components/features/settings/agent-canvas-update-card.tsx
+index 3e434c4..b5ebb2f 100644
+--- a/src/components/features/settings/agent-canvas-update-card.tsx
++++ b/src/components/features/settings/agent-canvas-update-card.tsx
+@@ -1,385 +1,93 @@
+-import { useCallback, useEffect, useRef, useState } from &quot;react&quot;;
++import { useState } from &quot;react&quot;;
+ import { useTranslation } from &quot;react-i18next&quot;;
+-import {
+-  ArrowUpCircle,
+-  Check,
+-  CircleCheck,
+-  Copy,
+-  ExternalLink,
+-  RefreshCw,
+-} from &quot;lucide-react&quot;;
+-import {
+-  AGENT_CANVAS_RELEASE_NOTES_URL,
+-  AGENT_CANVAS_UPDATE_COMMANDS,
+-} from &quot;#/api/agent-canvas-updates&quot;;
+-import { compareAgentServerVersions } from &quot;#/api/agent-server-compatibility&quot;;
++import { ArrowUpCircle } from &quot;lucide-react&quot;;
+ import { getLockedCloudHost } from &quot;#/api/agent-server-config&quot;;
+-import { AGENT_CANVAS_CLIENT_VERSION } from &quot;#/api/client-source&quot;;
+-import { BrandButton } from &quot;#/components/features/settings/brand-button&quot;;
+-import { BaseModalTitle } from &quot;#/components/shared/modals/confirmation-modals/base-modal&quot;;
+-import { ModalBackdrop } from &quot;#/components/shared/modals/modal-backdrop&quot;;
+-import {
+-  MODAL_MAX_WIDTH_VIEWPORT,
+-  ModalBody,
+-} from &quot;#/components/shared/modals/modal-body&quot;;
+-import { ModalCloseButton } from &quot;#/components/shared/modals/modal-close-button&quot;;
+-import { useLatestAgentCanvasVersion } from &quot;#/hooks/query/use-latest-agent-canvas-version&quot;;
+-import DockerIcon from &quot;#/icons/docker.svg?react&quot;;
+-import NpmIcon from &quot;#/icons/npm.svg?react&quot;;
++import { exactRevision } from &quot;#/api/agent-canvas-updates&quot;;
++import { CANVAS_REVISION } from &quot;#/api/canvas-revision&quot;;
++import { useCanvasRevision } from &quot;#/hooks/query/use-source-revisions&quot;;
+ import { I18nKey } from &quot;#/i18n/declaration&quot;;
+-import { cn } from &quot;#/utils/utils&quot;;
+-import {
+-  statusToneBadgeClassName,
+-  statusToneBannerClassName,
+-} from &quot;#/utils/status-tone-classes&quot;;
+-import { copyToClipboard } from &quot;#/utils/copy-to-clipboard&quot;;
+-import { displayErrorToast } from &quot;#/utils/custom-toast-handlers&quot;;
++import { AgentCanvasVersionModal } from &quot;./agent-canvas-version-modal&quot;;
+
+-const COPY_FEEDBACK_MS = 2000;
+-
+-type UpdateCommandTab = &quot;npm&quot; | &quot;docker&quot;;
+-
+-const UPDATE_COMMAND_TABS: UpdateCommandTab[] = [&quot;npm&quot;, &quot;docker&quot;];
+-
+-function getUpdateCommandTabLabelKey(tab: UpdateCommandTab): I18nKey {
+-  return tab === &quot;npm&quot;
+-    ? I18nKey.SETTINGS$VERSION_NPM_RECOMMENDED
+-    : I18nKey.SETTINGS$VERSION_DOCKER;
+-}
+-
+-function UpdateCommandTabIcon({ tab }: { tab: UpdateCommandTab }) {
+-  if (tab === &quot;npm&quot;) {
+-    return &lt;NpmIcon className=&quot;size-4 shrink-0&quot; aria-hidden /&gt;;
+-  }
+-  return &lt;DockerIcon className=&quot;size-5 shrink-0&quot; aria-hidden /&gt;;
+-}
+-
+-function UpdateCommandTabs() {
++export function AgentCanvasUpdateCard({
++  hideWhenUpToDate = false,
++}: {
++  hideWhenUpToDate?: boolean;
++}) {
+   const { t } = useTranslation(&quot;openhands&quot;);
+-  const [selectedTab, setSelectedTab] = useState&lt;UpdateCommandTab&gt;(&quot;npm&quot;);
+-  const [copied, setCopied] = useState(false);
+-  const copiedTimeoutRef = useRef&lt;number | null&gt;(null);
+-  const command =
+-    selectedTab === &quot;npm&quot;
+-      ? AGENT_CANVAS_UPDATE_COMMANDS.npm
+-      : AGENT_CANVAS_UPDATE_COMMANDS.docker;
+-
+-  useEffect(
+-    () =&gt; () =&gt; {
+-      if (copiedTimeoutRef.current !== null) {
+-        window.clearTimeout(copiedTimeoutRef.current);
+-      }
+-    },
+-    [],
+-  );
+-
+-  useEffect(() =&gt; {
+-    setCopied(false);
+-    if (copiedTimeoutRef.current !== null) {
+-      window.clearTimeout(copiedTimeoutRef.current);
+-      copiedTimeoutRef.current = null;
+-    }
+-  }, [selectedTab]);
+-
+-  const copyCommand = useCallback(async () =&gt; {
+-    if (!(await copyToClipboard(command))) {
+-      displayErrorToast(t(I18nKey.CHAT_INTERFACE$CHAT_MESSAGE_COPY_FAILED));
+-      return;
+-    }
+-    setCopied(true);
+-    if (copiedTimeoutRef.current !== null) {
+-      window.clearTimeout(copiedTimeoutRef.current);
+-    }
+-    copiedTimeoutRef.current = window.setTimeout(() =&gt; {
+-      setCopied(false);
+-      copiedTimeoutRef.current = null;
+-    }, COPY_FEEDBACK_MS);
+-  }, [command, t]);
+-
++  const [open, setOpen] = useState(false);
++  const locked = getLockedCloudHost() !== null;
++  const canvas = useCanvasRevision(!locked);
++  if (locked) return null;
++  const { data } = canvas;
++  const newer = data?.status === &quot;newer&quot;;
++  const running = exactRevision(CANVAS_REVISION);
++  const featured = newer ? data.main : data?.running;
++  const show = !hideWhenUpToDate || newer;
+   return (
+-    &lt;div className=&quot;w-full&quot;&gt;
+-      &lt;div className=&quot;flex justify-center&quot;&gt;
+-        {UPDATE_COMMAND_TABS.map((tab) =&gt; (
++    &lt;&gt;
++      {show &amp;&amp; (
++        &lt;section data-testid=&quot;agent-canvas-update-card&quot;&gt;
+           &lt;button
+-            key={tab}
+             type=&quot;button&quot;
+-            onClick={() =&gt; setSelectedTab(tab)}
+-            className={cn(
+-              &quot;inline-flex items-center gap-1.5 px-3 pb-2 text-sm font-medium&quot;,
+-              selectedTab === tab
+-                ? &quot;border-b border-contrast text-contrast&quot;
+-                : &quot;text-muted hover:text-contrast&quot;,
+-            )}
+-          &gt;
+-            &lt;UpdateCommandTabIcon tab={tab} /&gt;
+-            {t(getUpdateCommandTabLabelKey(tab))}
+-          &lt;/button&gt;
+-        ))}
+-      &lt;/div&gt;
+-      &lt;div className=&quot;flex items-center gap-3 rounded-lg border border-border bg-surface-deep px-4 py-3&quot;&gt;
+-        &lt;code
+-          data-testid={
+-            selectedTab === &quot;npm&quot;
+-              ? &quot;agent-canvas-update-command-npm&quot;
+-              : &quot;agent-canvas-update-command-docker&quot;
+-          }
+-          className=&quot;min-w-0 flex-1 overflow-visible whitespace-nowrap font-mono text-sm text-contrast&quot;
+-        &gt;
+-          {command}
+-        &lt;/code&gt;
+-        &lt;button
+-          type=&quot;button&quot;
+-          data-testid=&quot;copy-to-clipboard&quot;
+-          onClick={copyCommand}
+-          aria-label={t(
+-            copied
+-              ? I18nKey.BUTTON$COPIED
+-              : I18nKey.SETTINGS$VERSION_COPY_COMMAND,
+-          )}
+-          disabled={copied}
+-          className=&quot;shrink-0 text-muted hover:text-contrast disabled:hover:text-muted&quot;
+-        &gt;
+-          {copied ? (
+-            &lt;Check className=&quot;size-4 text-status-success&quot; aria-hidden /&gt;
+-          ) : (
+-            &lt;Copy className=&quot;size-4&quot; aria-hidden /&gt;
+-          )}
+-        &lt;/button&gt;
+-      &lt;/div&gt;
+-    &lt;/div&gt;
+-  );
+-}
+-
+-interface AgentCanvasUpdateModalProps {
+-  onClose: () =&gt; void;
+-  latestVersion: string | undefined;
+-  isPending: boolean;
+-  isFetching: boolean;
+-  updateAvailable: boolean;
+-  upToDate: boolean;
+-  onCheckForUpdates: () =&gt; void;
+-}
+-
+-function AgentCanvasUpdateModal({
+-  onClose,
+-  latestVersion,
+-  isPending,
+-  isFetching,
+-  updateAvailable,
+-  upToDate,
+-  onCheckForUpdates,
+-}: AgentCanvasUpdateModalProps) {
+-  const { t } = useTranslation(&quot;openhands&quot;);
+-
+-  return (
+-    &lt;ModalBackdrop onClose={onClose}&gt;
+-      &lt;ModalBody
+-        width=&quot;md&quot;
+-        className={cn(
+-          &quot;relative flex dialog-content-height flex-col items-start overflow-auto border border-border&quot;,
+-          MODAL_MAX_WIDTH_VIEWPORT,
+-        )}
+-        testID=&quot;agent-canvas-update-modal&quot;
+-      &gt;
+-        &lt;ModalCloseButton
+-          onClose={onClose}
+-          testId=&quot;close-agent-canvas-update-modal&quot;
+-        /&gt;
+-        &lt;div className=&quot;flex w-full flex-col gap-2 pr-10&quot;&gt;
+-          &lt;BaseModalTitle title={t(I18nKey.SETTINGS$APP_UPDATE_CARD_TITLE)} /&gt;
+-          &lt;div className=&quot;flex items-center gap-1.5 text-xs&quot;&gt;
+-            &lt;span className=&quot;text-text-dim&quot;&gt;
+-              {t(I18nKey.SETTINGS$APP_UPDATE_VERSION_LABEL)}
+-            &lt;/span&gt;
+-            &lt;span className=&quot;text-contrast&quot;&gt;{AGENT_CANVAS_CLIENT_VERSION}&lt;/span&gt;
+-          &lt;/div&gt;
+-        &lt;/div&gt;
+-
+-        &lt;div className=&quot;flex w-full flex-col gap-3&quot;&gt;
+-          &lt;BrandButton
+-            testId=&quot;agent-canvas-update-check-button&quot;
+-            type=&quot;button&quot;
+-            variant=&quot;secondary&quot;
+-            className=&quot;w-full&quot;
+-            isDisabled={isFetching}
+-            aria-busy={isFetching}
+-            onClick={onCheckForUpdates}
+-            startContent={
+-              &lt;RefreshCw
+-                className={cn(&quot;size-4&quot;, isFetching &amp;&amp; &quot;animate-spin&quot;)}
+-                aria-hidden
+-              /&gt;
++            aria-haspopup=&quot;dialog&quot;
++            data-testid={
++              hideWhenUpToDate
++                ? &quot;agent-canvas-version-tile&quot;
++                : &quot;agent-canvas-update-toggle&quot;
+             }
++            onClick={() =&gt; setOpen(true)}
++            className=&quot;flex w-full min-w-0 flex-col gap-1 rounded-md border border-border bg-base-secondary px-3 py-2 text-left text-xs text-muted hover:bg-surface-raised&quot;
+           &gt;
+-            {t(I18nKey.SETTINGS$APP_UPDATE_CHECK_BUTTON)}
+-          &lt;/BrandButton&gt;
+-
+-          &lt;div data-testid=&quot;agent-canvas-update-status&quot; className=&quot;w-full&quot;&gt;
+-            {isPending || isFetching ? (
+-              &lt;span className=&quot;text-xs text-muted&quot;&gt;
+-                {t(I18nKey.SETTINGS$APP_UPDATE_CHECKING)}
++            &lt;span className=&quot;flex w-full items-center gap-2&quot;&gt;
++              &lt;span className=&quot;flex-1 truncate text-sm font-semibold text-contrast&quot;&gt;
++                {t(I18nKey.SETTINGS$APP_UPDATE_CARD_TITLE)}
+               &lt;/span&gt;
+-            ) : updateAvailable ? (
+-              &lt;div
+-                className={cn(
+-                  &quot;flex items-start gap-2 rounded-lg px-3 py-2 text-xs dark:border-canvas-update/30 dark:bg-canvas-update-surface dark:text-canvas-update&quot;,
+-                  statusToneBannerClassName.info,
+-                )}
+-              &gt;
+-                &lt;ArrowUpCircle className=&quot;size-4 shrink-0&quot; aria-hidden /&gt;
+-                &lt;span&gt;
+-                  {t(I18nKey.SETTINGS$APP_UPDATE_AVAILABLE_MESSAGE, {
+-                    version: latestVersion,
+-                  })}{&quot; &quot;}
+-                  &lt;a
+-                    data-testid=&quot;agent-canvas-update-release-notes&quot;
+-                    href={AGENT_CANVAS_RELEASE_NOTES_URL}
+-                    target=&quot;_blank&quot;
+-                    rel=&quot;noopener noreferrer&quot;
+-                    className=&quot;inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-contrast hover:text-canvas-version-copy&quot;
+-                  &gt;
+-                    {t(I18nKey.SETTINGS$VERSION_RELEASE_NOTES)}
+-                    &lt;ExternalLink className=&quot;size-3.5 shrink-0&quot; aria-hidden /&gt;
+-                  &lt;/a&gt;
+-                &lt;/span&gt;
+-              &lt;/div&gt;
+-            ) : upToDate ? (
+-              &lt;div
+-                className={cn(
+-                  &quot;flex items-start gap-2 rounded-lg px-3 py-2 text-xs dark:border-status-success/30 dark:bg-status-success/10 dark:text-status-success&quot;,
+-                  statusToneBannerClassName.success,
+-                )}
++              {newer &amp;&amp; (
++                &lt;ArrowUpCircle
++                  aria-hidden
++                  className=&quot;size-4 shrink-0 text-info dark:text-canvas-update&quot;
++                /&gt;
++              )}
++            &lt;/span&gt;
++            &lt;span&gt;
++              {t(I18nKey.COMMON$RUNNING)}{&quot; &quot;}
++              &lt;code&gt;
++                {running?.slice(0, 10) ??
++                  t(I18nKey.SETTINGS$RUNNING_VERSIONS_NOT_REPORTED)}
++              &lt;/code&gt;
++            &lt;/span&gt;
++            {newer &amp;&amp; (
++              &lt;span
++                data-testid=&quot;agent-canvas-update-badge&quot;
++                className=&quot;text-info dark:text-canvas-update&quot;
+               &gt;
+-                &lt;CircleCheck className=&quot;size-4 shrink-0&quot; aria-hidden /&gt;
+-                &lt;span&gt;
+-                  {t(I18nKey.SETTINGS$APP_UPDATE_LATEST_MESSAGE)}{&quot; &quot;}
+-                  &lt;a
+-                    data-testid=&quot;agent-canvas-update-release-notes&quot;
+-                    href={AGENT_CANVAS_RELEASE_NOTES_URL}
+-                    target=&quot;_blank&quot;
+-                    rel=&quot;noopener noreferrer&quot;
+-                    className=&quot;inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-contrast hover:text-canvas-version-copy&quot;
+-                  &gt;
+-                    {t(I18nKey.SETTINGS$VERSION_RELEASE_NOTES)}
+-                    &lt;ExternalLink className=&quot;size-3.5 shrink-0&quot; aria-hidden /&gt;
+-                  &lt;/a&gt;
+-                &lt;/span&gt;
+-              &lt;/div&gt;
+-            ) : (
+-              &lt;span className=&quot;text-xs text-muted&quot;&gt;
+-                {t(I18nKey.SETTINGS$APP_UPDATE_CHECK_FAILED)}
++                {t(I18nKey.SETTINGS$SOURCE_AVAILABLE)}{&quot; &quot;}
++                &lt;code&gt;{featured?.sha.slice(0, 10)}&lt;/code&gt;
+               &lt;/span&gt;
+             )}
+-          &lt;/div&gt;
+-
+-          {updateAvailable ? (
+-            &lt;div className=&quot;flex w-full flex-col border-t border-border pt-3&quot;&gt;
+-              &lt;span className=&quot;text-sm font-medium text-contrast&quot;&gt;
+-                {t(I18nKey.SETTINGS$APP_UPDATE_HOW_TO_UPDATE)}
+-              &lt;/span&gt;
+-              &lt;span className=&quot;mt-1 mb-4 text-sm text-text-dim&quot;&gt;
+-                {t(I18nKey.SETTINGS$APP_UPDATE_RUN_COMMANDS)}
+-              &lt;/span&gt;
+-              &lt;UpdateCommandTabs /&gt;
+-            &lt;/div&gt;
+-          ) : null}
+-        &lt;/div&gt;
+-      &lt;/ModalBody&gt;
+-    &lt;/ModalBackdrop&gt;
+-  );
+-}
+-
+-interface AgentCanvasUpdateCardProps {
+-  /** When true, omit the card unless an update is available (main sidebar). */
+-  hideWhenUpToDate?: boolean;
+-}
+-
+-/**
+- * Information-only version/update card for settings and the main sidebar.
+- * Opens update details in a modal. Never blocks or toasts; check failures
+- * degrade to a quiet inline message. Hidden in locked-to-Cloud deployments —
+- * the hosted canvas has no npm/docker install to update.
+- */
+-export function AgentCanvasUpdateCard({
+-  hideWhenUpToDate = false,
+-}: AgentCanvasUpdateCardProps) {
+-  const { t } = useTranslation(&quot;openhands&quot;);
+-  const [isModalOpen, setIsModalOpen] = useState(false);
+-  const isLockedToCloud = getLockedCloudHost() !== null;
+-  const latestVersionQuery = useLatestAgentCanvasVersion({
+-    enabled: !isLockedToCloud,
+-  });
+-
+-  if (isLockedToCloud) return null;
+-
+-  const latestVersion = latestVersionQuery.data;
+-  const comparison =
+-    latestVersion !== undefined
+-      ? compareAgentServerVersions(latestVersion, AGENT_CANVAS_CLIENT_VERSION)
+-      : null;
+-  const updateAvailable = comparison === 1;
+-  // 0 or -1: running the npm latest or newer (local dev build).
+-  const upToDate = comparison !== null &amp;&amp; comparison &lt;= 0;
+-
+-  if (hideWhenUpToDate &amp;&amp; !updateAvailable) return null;
+-
+-  return (
+-    &lt;&gt;
+-      &lt;section data-testid=&quot;agent-canvas-update-card&quot;&gt;
+-        &lt;button
+-          type=&quot;button&quot;
+-          onClick={() =&gt; setIsModalOpen(true)}
+-          aria-haspopup=&quot;dialog&quot;
+-          data-testid=&quot;agent-canvas-update-toggle&quot;
+-          className=&quot;flex w-full cursor-pointer flex-col gap-1 rounded-md border border-border bg-base-secondary px-3 py-2 text-left hover:bg-surface-raised&quot;
+-        &gt;
+-          &lt;span className=&quot;flex w-full items-center gap-2&quot;&gt;
+-            &lt;span className=&quot;flex-1 truncate text-sm font-semibold leading-5 text-contrast&quot;&gt;
+-              {t(I18nKey.SETTINGS$APP_UPDATE_CARD_TITLE)}
+-            &lt;/span&gt;
+-            {comparison !== null &amp;&amp; (
++            {data?.status === &quot;current&quot; &amp;&amp; (
+               &lt;span
+                 data-testid=&quot;agent-canvas-update-badge&quot;
+-                className={cn(
+-                  &quot;inline-flex shrink-0 items-center gap-1 text-3xs font-medium leading-none&quot;,
+-                  updateAvailable
+-                    ? cn(
+-                        &quot;rounded-full border border-info/30 px-1.5 py-0.5 dark:border-transparent dark:bg-canvas-update-surface dark:text-canvas-update&quot;,
+-                        statusToneBadgeClassName.info,
+-                      )
+-                    : &quot;text-success&quot;,
+-                )}
++                className=&quot;text-success&quot;
+               &gt;
+-                {updateAvailable ? (
+-                  &lt;ArrowUpCircle className=&quot;size-3 shrink-0&quot; aria-hidden /&gt;
+-                ) : (
+-                  &lt;CircleCheck className=&quot;size-3 shrink-0&quot; aria-hidden /&gt;
+-                )}
+-                {t(
+-                  updateAvailable
+-                    ? I18nKey.SETTINGS$APP_UPDATE_BADGE_UPDATE_AVAILABLE
+-                    : I18nKey.SETTINGS$APP_UPDATE_BADGE_UP_TO_DATE,
+-                )}
++                {t(I18nKey.SETTINGS$APP_UPDATE_BADGE_UP_TO_DATE)}
+               &lt;/span&gt;
+             )}
+-          &lt;/span&gt;
+-
+-          &lt;span className=&quot;flex items-center gap-1.5 text-xs leading-5 text-muted&quot;&gt;
+-            &lt;span&gt;{t(I18nKey.SETTINGS$APP_UPDATE_VERSION_LABEL)}&lt;/span&gt;
+-            &lt;span className=&quot;text-contrast&quot;&gt;{AGENT_CANVAS_CLIENT_VERSION}&lt;/span&gt;
+-          &lt;/span&gt;
+-        &lt;/button&gt;
+-      &lt;/section&gt;
+-
+-      {isModalOpen &amp;&amp; (
+-        &lt;AgentCanvasUpdateModal
+-          onClose={() =&gt; setIsModalOpen(false)}
+-          latestVersion={latestVersion}
+-          isPending={latestVersionQuery.isPending}
+-          isFetching={latestVersionQuery.isFetching}
+-          updateAvailable={updateAvailable}
+-          upToDate={upToDate}
+-          onCheckForUpdates={() =&gt; latestVersionQuery.refetch()}
++            {featured?.title &amp;&amp; (
++              &lt;span
++                className=&quot;line-clamp-2 w-full break-words text-contrast&quot;
++                title={featured.title}
++              &gt;
++                {featured.title}
++              &lt;/span&gt;
++            )}
++          &lt;/button&gt;
++        &lt;/section&gt;
++      )}
++      {open &amp;&amp; (
++        &lt;AgentCanvasVersionModal
++          canvas={canvas}
++          onClose={() =&gt; setOpen(false)}
+         /&gt;
+       )}
+     &lt;/&gt;</pre></details></article><article id="f9"><small>src/components/features/settings/agent-canvas-version-modal.tsx</small><h2>Replace install commands with exact source links and separate Server details</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/components/features/settings/agent-canvas-version-modal.tsx#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/components/features/settings/agent-canvas-version-modal.tsx#L1">After</a></p><details><summary>Inspect changes (+149 / −230)</summary><pre>diff --git a/src/components/features/settings/agent-canvas-version-modal.tsx b/src/components/features/settings/agent-canvas-version-modal.tsx
+index 0794956..c348ef8 100644
+--- a/src/components/features/settings/agent-canvas-version-modal.tsx
++++ b/src/components/features/settings/agent-canvas-version-modal.tsx
+@@ -1,254 +1,173 @@
+-import React from &quot;react&quot;;
+ import { useTranslation } from &quot;react-i18next&quot;;
+ import {
+-  ArrowUpCircle,
+-  Check,
+-  CheckCircle2,
+-  Copy,
+-  ExternalLink,
+-  RefreshCw,
+-} from &quot;lucide-react&quot;;
+-import {
+-  AGENT_CANVAS_RELEASE_NOTES_URL,
+-  AGENT_CANVAS_UPDATE_COMMANDS,
++  CANVAS_REPO,
++  SERVER_REPO,
++  type Repository,
++  type Revision,
++  type RevisionCheck,
+ } from &quot;#/api/agent-canvas-updates&quot;;
++import { BrandButton } from &quot;#/components/features/settings/brand-button&quot;;
++import { BaseModalTitle } from &quot;#/components/shared/modals/confirmation-modals/base-modal&quot;;
+ import { ModalBackdrop } from &quot;#/components/shared/modals/modal-backdrop&quot;;
++import {
++  MODAL_MAX_WIDTH_VIEWPORT,
++  ModalBody,
++} from &quot;#/components/shared/modals/modal-body&quot;;
+ import { ModalCloseButton } from &quot;#/components/shared/modals/modal-close-button&quot;;
+-import DockerIcon from &quot;#/icons/docker.svg?react&quot;;
+-import NpmIcon from &quot;#/icons/npm.svg?react&quot;;
++import {
++  type useCanvasRevision,
++  useServerRevision,
++} from &quot;#/hooks/query/use-source-revisions&quot;;
+ import { I18nKey } from &quot;#/i18n/declaration&quot;;
+ import { cn } from &quot;#/utils/utils&quot;;
+-import { statusToneBadgeClassName } from &quot;#/utils/status-tone-classes&quot;;
+-import { copyToClipboard } from &quot;#/utils/copy-to-clipboard&quot;;
+-import { displayErrorToast } from &quot;#/utils/custom-toast-handlers&quot;;
+-
+-const COPY_FEEDBACK_MS = 2000;
++import defaults from &quot;../../../../config/defaults.json&quot;;
+
+-type UpdateCommandTab = &quot;npm&quot; | &quot;docker&quot;;
+-
+-const UPDATE_COMMAND_TABS: UpdateCommandTab[] = [&quot;npm&quot;, &quot;docker&quot;];
+-
+-interface AgentCanvasVersionModalProps {
+-  installedVersion: string;
+-  latestVersion: string | null;
+-  updateAvailable: boolean;
+-  isChecking: boolean;
+-  onCheckForUpdates: () =&gt; void;
+-  onClose: () =&gt; void;
+-}
++const MAIN_BRANCH = &quot;main&quot;;
+
+-function getUpdateCommandTabLabelKey(tab: UpdateCommandTab): I18nKey {
+-  return tab === &quot;npm&quot;
+-    ? I18nKey.SETTINGS$VERSION_NPM_RECOMMENDED
+-    : I18nKey.SETTINGS$VERSION_DOCKER;
++function Commit({
++  repo,
++  label,
++  revision,
++}: {
++  repo: Repository;
++  label: string;
++  revision?: Revision;
++}) {
++  const { t } = useTranslation(&quot;openhands&quot;);
++  return (
++    &lt;div className=&quot;text-sm&quot;&gt;
++      &lt;span className=&quot;text-muted&quot;&gt;{label} &lt;/span&gt;
++      {revision ? (
++        &lt;a
++          className=&quot;font-mono underline&quot;
++          href={`https://github.com/enyst/${repo}/commit/${revision.sha}`}
++          rel=&quot;noreferrer&quot;
++          target=&quot;_blank&quot;
++          title={revision.sha}
++        &gt;
++          {revision.sha.slice(0, 10)}
++        &lt;/a&gt;
++      ) : (
++        t(I18nKey.SETTINGS$RUNNING_VERSIONS_NOT_REPORTED)
++      )}
++      {revision?.title &amp;&amp; &lt;p className=&quot;break-words&quot;&gt;{revision.title}&lt;/p&gt;}
++    &lt;/div&gt;
++  );
+ }
+
+-function UpdateCommandTabIcon({ tab }: { tab: UpdateCommandTab }) {
+-  if (tab === &quot;npm&quot;) {
+-    return &lt;NpmIcon className=&quot;size-4 shrink-0&quot; aria-hidden /&gt;;
+-  }
+-  return &lt;DockerIcon className=&quot;size-5 shrink-0&quot; aria-hidden /&gt;;
++function Source({
++  repo,
++  check,
++  checking,
++}: {
++  repo: Repository;
++  check?: RevisionCheck;
++  checking: boolean;
++}) {
++  const { t } = useTranslation(&quot;openhands&quot;);
++  const server = repo === SERVER_REPO;
++  const pin = defaults.agentServerSource.ref;
++  return (
++    &lt;section className=&quot;flex w-full min-w-0 flex-col gap-2 border-t border-border pt-3&quot;&gt;
++      &lt;h3 className=&quot;font-semibold&quot;&gt;{repo}&lt;/h3&gt;
++      &lt;Commit
++        repo={repo}
++        label={t(I18nKey.COMMON$RUNNING)}
++        revision={check?.running}
++      /&gt;
++      {server &amp;&amp; (
++        &lt;Commit
++          repo={repo}
++          label={t(I18nKey.SETTINGS$SOURCE_PIN)}
++          revision={{ sha: pin }}
++        /&gt;
++      )}
++      {check?.main &amp;&amp; check.status !== &quot;current&quot; &amp;&amp; (
++        &lt;Commit
++          repo={repo}
++          label={
++            !server &amp;&amp; check.status === &quot;newer&quot;
++              ? t(I18nKey.SETTINGS$SOURCE_AVAILABLE)
++              : MAIN_BRANCH
++          }
++          revision={check.main}
++        /&gt;
++      )}
++      &lt;p className=&quot;text-xs text-muted&quot; aria-live=&quot;polite&quot;&gt;
++        {checking &amp;&amp; t(I18nKey.SETTINGS$APP_UPDATE_CHECKING)}
++        {!checking &amp;&amp; check?.status === &quot;current&quot; &amp;&amp; (
++          &lt;&gt;
++            {MAIN_BRANCH} · {t(I18nKey.SETTINGS$APP_UPDATE_BADGE_UP_TO_DATE)}
++          &lt;/&gt;
++        )}
++        {!checking &amp;&amp;
++          server &amp;&amp;
++          check?.status === &quot;newer&quot; &amp;&amp;
++          t(I18nKey.SETTINGS$SOURCE_SERVER_NEWER)}
++        {!checking &amp;&amp;
++          (!check || check.status === &quot;unknown&quot;) &amp;&amp;
++          t(I18nKey.SETTINGS$VERSION_CHECK_UNAVAILABLE)}
++      &lt;/p&gt;
++    &lt;/section&gt;
++  );
+ }
+
+ export function AgentCanvasVersionModal({
+-  installedVersion,
+-  latestVersion,
+-  updateAvailable,
+-  isChecking,
+-  onCheckForUpdates,
++  canvas,
+   onClose,
+-}: AgentCanvasVersionModalProps) {
++}: {
++  canvas: ReturnType&lt;typeof useCanvasRevision&gt;;
++  onClose: () =&gt; void;
++}) {
+   const { t } = useTranslation(&quot;openhands&quot;);
+-  const [selectedTab, setSelectedTab] = React.useState&lt;UpdateCommandTab&gt;(&quot;npm&quot;);
+-  const [copied, setCopied] = React.useState(false);
+-  const copiedTimeoutRef = React.useRef&lt;number | null&gt;(null);
+-  const command =
+-    selectedTab === &quot;npm&quot;
+-      ? AGENT_CANVAS_UPDATE_COMMANDS.npm
+-      : AGENT_CANVAS_UPDATE_COMMANDS.docker;
+-
+-  React.useEffect(
+-    () =&gt; () =&gt; {
+-      if (copiedTimeoutRef.current !== null) {
+-        window.clearTimeout(copiedTimeoutRef.current);
+-      }
+-    },
+-    [],
+-  );
+-
+-  React.useEffect(() =&gt; {
+-    setCopied(false);
+-    if (copiedTimeoutRef.current !== null) {
+-      window.clearTimeout(copiedTimeoutRef.current);
+-      copiedTimeoutRef.current = null;
+-    }
+-  }, [selectedTab]);
+-
+-  const copyCommand = React.useCallback(async () =&gt; {
+-    if (!(await copyToClipboard(command))) {
+-      displayErrorToast(t(I18nKey.CHAT_INTERFACE$CHAT_MESSAGE_COPY_FAILED));
+-      return;
+-    }
+-    setCopied(true);
+-    if (copiedTimeoutRef.current !== null) {
+-      window.clearTimeout(copiedTimeoutRef.current);
+-    }
+-    copiedTimeoutRef.current = window.setTimeout(() =&gt; {
+-      setCopied(false);
+-      copiedTimeoutRef.current = null;
+-    }, COPY_FEEDBACK_MS);
+-  }, [command, t]);
+-
++  const server = useServerRevision();
++  const title = t(I18nKey.SETTINGS$APP_UPDATE_CARD_TITLE);
+   return (
+-    &lt;ModalBackdrop
+-      onClose={onClose}
+-      aria-label={t(I18nKey.SETTINGS$VERSION_MODAL_ARIA_LABEL)}
+-    &gt;
+-      &lt;section className=&quot;relative flex w-130 dialog-viewport-width flex-col gap-5 rounded-xl border border-border bg-base-secondary p-6 shadow-xl&quot;&gt;
++    &lt;ModalBackdrop onClose={onClose} aria-label={title}&gt;
++      &lt;ModalBody
++        width=&quot;md&quot;
++        className={cn(
++          &quot;relative dialog-content-height items-start overflow-auto border border-border&quot;,
++          MODAL_MAX_WIDTH_VIEWPORT,
++        )}
++        testID=&quot;agent-canvas-update-modal&quot;
++      &gt;
+         &lt;ModalCloseButton
+           onClose={onClose}
+-          testId=&quot;agent-canvas-version-modal-close&quot;
++          testId=&quot;close-agent-canvas-update-modal&quot;
+         /&gt;
+-
+-        &lt;header className=&quot;flex items-center gap-3 pr-8&quot;&gt;
+-          {updateAvailable ? (
+-            &lt;ArrowUpCircle
+-              className=&quot;size-7 shrink-0 text-info dark:text-canvas-update&quot;
+-              aria-hidden
+-            /&gt;
+-          ) : (
+-            &lt;CheckCircle2
+-              className=&quot;size-7 shrink-0 text-status-success&quot;
+-              aria-hidden
+-            /&gt;
+-          )}
+-          &lt;h2 className=&quot;text-base font-semibold leading-6 text-contrast&quot;&gt;
+-            {t(
+-              updateAvailable
+-                ? I18nKey.SETTINGS$VERSION_UPDATE_AVAILABLE
+-                : I18nKey.SETTINGS$VERSION_UP_TO_DATE_TITLE,
+-            )}
+-          &lt;/h2&gt;
+-          {updateAvailable &amp;&amp; latestVersion ? (
+-            &lt;span
+-              className={cn(
+-                &quot;rounded-full border border-info/30 px-2 py-0.5 text-xs font-semibold dark:border-transparent dark:bg-canvas-update-surface dark:text-canvas-update&quot;,
+-                statusToneBadgeClassName.info,
+-              )}
+-            &gt;
+-              {latestVersion}
+-            &lt;/span&gt;
+-          ) : null}
+-        &lt;/header&gt;
+-
+-        &lt;div className=&quot;flex flex-col gap-1&quot;&gt;
+-          {updateAvailable &amp;&amp; latestVersion ? (
+-            &lt;p className=&quot;text-sm text-canvas-version-copy&quot;&gt;
+-              {t(I18nKey.SETTINGS$VERSION_UPDATE_MESSAGE, {
+-                installed: installedVersion,
+-                latest: latestVersion,
+-              })}{&quot; &quot;}
+-              &lt;a
+-                href={AGENT_CANVAS_RELEASE_NOTES_URL}
+-                target=&quot;_blank&quot;
+-                rel=&quot;noopener noreferrer&quot;
+-                className=&quot;inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-contrast hover:text-canvas-version-copy&quot;
+-              &gt;
+-                {t(I18nKey.SETTINGS$VERSION_RELEASE_NOTES)}
+-                &lt;ExternalLink className=&quot;size-4 shrink-0&quot; aria-hidden /&gt;
+-              &lt;/a&gt;
+-            &lt;/p&gt;
+-          ) : (
+-            &lt;&gt;
+-              &lt;p className=&quot;text-sm text-canvas-version-copy&quot;&gt;
+-                {t(I18nKey.SETTINGS$VERSION_INSTALLED, {
+-                  version: installedVersion,
+-                })}
+-              &lt;/p&gt;
+-              {latestVersion ? (
+-                &lt;p className=&quot;whitespace-nowrap text-sm text-status-success&quot;&gt;
+-                  {t(I18nKey.SETTINGS$VERSION_LATEST_MESSAGE)}{&quot; &quot;}
+-                  &lt;a
+-                    href={AGENT_CANVAS_RELEASE_NOTES_URL}
+-                    target=&quot;_blank&quot;
+-                    rel=&quot;noopener noreferrer&quot;
+-                    className=&quot;inline-flex items-center gap-1.5 font-medium text-contrast hover:text-canvas-version-copy&quot;
+-                  &gt;
+-                    {t(I18nKey.SETTINGS$VERSION_RELEASE_NOTES)}
+-                    &lt;ExternalLink className=&quot;size-4 shrink-0&quot; aria-hidden /&gt;
+-                  &lt;/a&gt;
+-                &lt;/p&gt;
+-              ) : (
+-                &lt;p className=&quot;text-sm text-muted&quot;&gt;
+-                  {t(I18nKey.SETTINGS$VERSION_CHECK_UNAVAILABLE)}
+-                &lt;/p&gt;
+-              )}
+-            &lt;/&gt;
+-          )}
++        &lt;div className=&quot;pr-10&quot;&gt;
++          &lt;BaseModalTitle title={title} /&gt;
+         &lt;/div&gt;
+-
+-        {updateAvailable ? (
+-          &lt;div&gt;
+-            &lt;div className=&quot;flex justify-center&quot;&gt;
+-              {UPDATE_COMMAND_TABS.map((tab) =&gt; (
+-                &lt;button
+-                  key={tab}
+-                  type=&quot;button&quot;
+-                  onClick={() =&gt; setSelectedTab(tab)}
+-                  className={cn(
+-                    &quot;inline-flex items-center gap-1.5 px-3 pb-2 text-sm font-medium&quot;,
+-                    selectedTab === tab
+-                      ? &quot;border-b border-contrast text-contrast&quot;
+-                      : &quot;text-muted hover:text-contrast&quot;,
+-                  )}
+-                &gt;
+-                  &lt;UpdateCommandTabIcon tab={tab} /&gt;
+-                  {t(getUpdateCommandTabLabelKey(tab))}
+-                &lt;/button&gt;
+-              ))}
+-            &lt;/div&gt;
+-            &lt;div className=&quot;flex items-center gap-3 rounded-lg border border-border bg-surface-deep px-4 py-3&quot;&gt;
+-              &lt;code className=&quot;min-w-0 flex-1 overflow-visible whitespace-nowrap font-mono text-sm text-contrast&quot;&gt;
+-                {command}
+-              &lt;/code&gt;
+-              &lt;button
+-                type=&quot;button&quot;
+-                onClick={copyCommand}
+-                aria-label={t(
+-                  copied
+-                    ? I18nKey.BUTTON$COPIED
+-                    : I18nKey.SETTINGS$VERSION_COPY_COMMAND,
+-                )}
+-                disabled={copied}
+-                className=&quot;shrink-0 text-muted hover:text-contrast disabled:hover:text-muted&quot;
+-              &gt;
+-                {copied ? (
+-                  &lt;Check className=&quot;size-4 text-status-success&quot; aria-hidden /&gt;
+-                ) : (
+-                  &lt;Copy className=&quot;size-4&quot; aria-hidden /&gt;
+-                )}
+-              &lt;/button&gt;
+-            &lt;/div&gt;
+-          &lt;/div&gt;
+-        ) : null}
+-
+-        {!updateAvailable ? (
+-          &lt;div className=&quot;flex flex-wrap gap-x-8 gap-y-3&quot;&gt;
+-            &lt;button
+-              type=&quot;button&quot;
+-              onClick={onCheckForUpdates}
+-              className=&quot;inline-flex items-center gap-2 text-sm font-medium text-contrast hover:text-canvas-version-copy disabled:cursor-wait disabled:text-muted&quot;
+-              disabled={isChecking}
+-            &gt;
+-              {t(I18nKey.SETTINGS$VERSION_CHECK_FOR_UPDATES)}
+-              &lt;RefreshCw
+-                className={cn(&quot;size-4 shrink-0&quot;, isChecking &amp;&amp; &quot;animate-spin&quot;)}
+-                aria-hidden
+-              /&gt;
+-            &lt;/button&gt;
+-          &lt;/div&gt;
+-        ) : null}
+-      &lt;/section&gt;
++        &lt;div
++          data-testid=&quot;agent-canvas-update-status&quot;
++          className=&quot;flex w-full min-w-0 flex-col gap-4&quot;
++        &gt;
++          &lt;Source
++            repo={CANVAS_REPO}
++            check={canvas.data}
++            checking={canvas.isFetching}
++          /&gt;
++          &lt;Source
++            repo={SERVER_REPO}
++            check={server.isEnabled ? server.data : undefined}
++            checking={server.isFetching}
++          /&gt;
++        &lt;/div&gt;
++        &lt;BrandButton
++          testId=&quot;agent-canvas-update-check-button&quot;
++          type=&quot;button&quot;
++          variant=&quot;secondary&quot;
++          className=&quot;w-full&quot;
++          isDisabled={canvas.isFetching || server.isFetching}
++          onClick={() =&gt; {
++            void canvas.refetch();
++            if (server.isEnabled) void server.refetch();
++          }}
++        &gt;
++          {t(I18nKey.SETTINGS$APP_UPDATE_CHECK_BUTTON)}
++        &lt;/BrandButton&gt;
++      &lt;/ModalBody&gt;
+     &lt;/ModalBackdrop&gt;
+   );
+ }</pre></details></article><article id="f10"><small>src/components/features/settings/agent-canvas-version-tile.tsx</small><h2>Use the same card with a verified-update visibility rule</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/components/features/settings/agent-canvas-version-tile.tsx#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/components/features/settings/agent-canvas-version-tile.tsx#L1">After</a></p><details><summary>Inspect changes (+5 / −98)</summary><pre>diff --git a/src/components/features/settings/agent-canvas-version-tile.tsx b/src/components/features/settings/agent-canvas-version-tile.tsx
+index e84b59a..add0e2e 100644
+--- a/src/components/features/settings/agent-canvas-version-tile.tsx
++++ b/src/components/features/settings/agent-canvas-version-tile.tsx
+@@ -1,102 +1,9 @@
+-import React from &quot;react&quot;;
+-import { useTranslation } from &quot;react-i18next&quot;;
+-import { ArrowUpCircle, CheckCircle2 } from &quot;lucide-react&quot;;
+-import { compareAgentServerVersions } from &quot;#/api/agent-server-compatibility&quot;;
+-import { getLockedCloudHost } from &quot;#/api/agent-server-config&quot;;
+-import { AGENT_CANVAS_CLIENT_VERSION } from &quot;#/api/client-source&quot;;
+-import { useLatestAgentCanvasVersion } from &quot;#/hooks/query/use-latest-agent-canvas-version&quot;;
+-import { I18nKey } from &quot;#/i18n/declaration&quot;;
+-import { cn } from &quot;#/utils/utils&quot;;
+-import { AgentCanvasVersionModal } from &quot;./agent-canvas-version-modal&quot;;
++import { AgentCanvasUpdateCard } from &quot;./agent-canvas-update-card&quot;;
+
+-interface AgentCanvasVersionTileProps {
+-  className?: string;
+-  /** When true, the tile is omitted unless an update is available. */
+-  hideWhenUpToDate?: boolean;
+-}
+-
+-/**
+- * Main-sidebar tile that opens the update-specific version modal.
+- * Hidden when the install is already up to date; settings uses
+- * AgentCanvasUpdateCard instead.
+- */
+ export function AgentCanvasVersionTile({
+-  className,
+   hideWhenUpToDate = false,
+-}: AgentCanvasVersionTileProps) {
+-  const { t } = useTranslation(&quot;openhands&quot;);
+-  const [isModalOpen, setIsModalOpen] = React.useState(false);
+-  const isLockedToCloud = getLockedCloudHost() !== null;
+-  const latestVersionQuery = useLatestAgentCanvasVersion({
+-    enabled: !isLockedToCloud,
+-  });
+-
+-  if (isLockedToCloud) return null;
+-
+-  const installedVersion = AGENT_CANVAS_CLIENT_VERSION;
+-  const latestVersion = latestVersionQuery.data ?? null;
+-  const comparison =
+-    latestVersion !== null
+-      ? compareAgentServerVersions(latestVersion, installedVersion)
+-      : null;
+-  const updateAvailable = comparison === 1;
+-
+-  if (hideWhenUpToDate &amp;&amp; !updateAvailable) return null;
+-
+-  return (
+-    &lt;&gt;
+-      &lt;button
+-        type=&quot;button&quot;
+-        data-testid=&quot;agent-canvas-version-tile&quot;
+-        onClick={() =&gt; setIsModalOpen(true)}
+-        aria-label={t(I18nKey.SETTINGS$VERSION_TILE_ARIA_LABEL)}
+-        className={cn(
+-          &quot;flex w-full items-center gap-3 rounded-md border border-border bg-base-secondary px-3 py-2 text-left hover:bg-surface-raised&quot;,
+-          className,
+-        )}
+-      &gt;
+-        &lt;span className=&quot;min-w-0 flex-1&quot;&gt;
+-          &lt;span className=&quot;block truncate text-sm font-semibold leading-5 text-contrast&quot;&gt;
+-            {updateAvailable
+-              ? t(I18nKey.SETTINGS$VERSION_TILE_NEW_VERSION)
+-              : t(I18nKey.SETTINGS$VERSION_PRODUCT_NAME)}
+-          &lt;/span&gt;
+-          &lt;span className=&quot;flex min-w-0 items-center gap-1.5 truncate text-xs leading-5&quot;&gt;
+-            &lt;span className=&quot;text-muted&quot;&gt;
+-              {t(I18nKey.SETTINGS$APP_UPDATE_VERSION_LABEL)}
+-            &lt;/span&gt;
+-            &lt;span className=&quot;truncate text-contrast&quot;&gt;
+-              {updateAvailable &amp;&amp; latestVersion
+-                ? latestVersion
+-                : installedVersion}
+-            &lt;/span&gt;
+-          &lt;/span&gt;
+-        &lt;/span&gt;
+-        {updateAvailable ? (
+-          &lt;ArrowUpCircle
+-            className=&quot;size-5 shrink-0 text-info dark:text-canvas-update&quot;
+-            aria-hidden
+-          /&gt;
+-        ) : (
+-          &lt;CheckCircle2
+-            className=&quot;size-5 shrink-0 text-status-success&quot;
+-            aria-hidden
+-          /&gt;
+-        )}
+-      &lt;/button&gt;
+-
+-      {isModalOpen ? (
+-        &lt;AgentCanvasVersionModal
+-          installedVersion={installedVersion}
+-          latestVersion={latestVersion}
+-          updateAvailable={updateAvailable}
+-          isChecking={latestVersionQuery.isFetching}
+-          onCheckForUpdates={() =&gt; {
+-            void latestVersionQuery.refetch();
+-          }}
+-          onClose={() =&gt; setIsModalOpen(false)}
+-        /&gt;
+-      ) : null}
+-    &lt;/&gt;
+-  );
++}: {
++  hideWhenUpToDate?: boolean;
++}) {
++  return &lt;AgentCanvasUpdateCard hideWhenUpToDate={hideWhenUpToDate} /&gt;;
+ }</pre></details></article><article id="f11"><small>src/hooks/query/query-keys.ts</small><h2>Key the checks by build and backend identity</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/hooks/query/query-keys.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/hooks/query/query-keys.ts#L1">After</a></p><details><summary>Inspect changes (+4 / −2)</summary><pre>diff --git a/src/hooks/query/query-keys.ts b/src/hooks/query/query-keys.ts
+index feb5689..65fc22e 100644
+--- a/src/hooks/query/query-keys.ts
++++ b/src/hooks/query/query-keys.ts
+@@ -206,8 +206,10 @@ export const MEMBERS_QUERY_KEYS = {
+ } as const;
+
+ export const APP_UPDATE_QUERY_KEYS = {
+-  /** Latest published @openhands/agent-canvas version (npm `latest` dist-tag). */
+-  latestVersion: [&quot;agent-canvas-latest-version&quot;] as const,
++  server: (id: string, host: string, connection?: number) =&gt;
++    [&quot;experimental-server-revision&quot;, id, host, connection] as const,
++  revision: (repo: string, sha?: string) =&gt;
++    [&quot;experimental-revision&quot;, repo, sha] as const,
+ } as const;
+
+ export const RUNNING_VERSIONS_QUERY_KEYS = {</pre></details></article><article id="f12"><small>src/hooks/query/use-latest-agent-canvas-version.ts</small><h2>Retire the upstream release query</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/hooks/query/use-latest-agent-canvas-version.ts#L1">Before</a></p><details><summary>Inspect changes (+0 / −26)</summary><pre>diff --git a/src/hooks/query/use-latest-agent-canvas-version.ts b/src/hooks/query/use-latest-agent-canvas-version.ts
+deleted file mode 100644
+index e7be1c9..0000000
+--- a/src/hooks/query/use-latest-agent-canvas-version.ts
++++ /dev/null
+@@ -1,26 +0,0 @@
+-import { useQuery } from &quot;@tanstack/react-query&quot;;
+-import { fetchLatestAgentCanvasVersion } from &quot;#/api/agent-canvas-updates&quot;;
+-import { APP_UPDATE_QUERY_KEYS } from &quot;./query-keys&quot;;
+-
+-/**
+- * Latest published Agent Canvas version (npm `latest` dist-tag).
+- *
+- * Information-only: failures must stay quiet (`meta.disableToast`) — the
+- * settings update card renders them inline. The card&#x27;s &quot;Check for updates&quot;
+- * button is `refetch()`, which bypasses `staleTime`.
+- */
+-export function useLatestAgentCanvasVersion({
+-  enabled = true,
+-}: { enabled?: boolean } = {}) {
+-  return useQuery({
+-    queryKey: APP_UPDATE_QUERY_KEYS.latestVersion,
+-    queryFn: ({ signal }) =&gt; fetchLatestAgentCanvasVersion(signal),
+-    enabled,
+-    // Offline/air-gapped must settle into the quiet inline state immediately
+-    // rather than sitting through exponential backoff.
+-    retry: false,
+-    refetchOnWindowFocus: false,
+-    staleTime: 1000 * 60 * 60, // the settings sidebar remounts per navigation; don&#x27;t hammer npm
+-    meta: { disableToast: true },
+-  });
+-}</pre></details></article><article id="f13"><small>src/hooks/query/use-source-revisions.ts</small><h2>Cache each comparison and exclude custom or managed server targets</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/hooks/query/use-source-revisions.ts#L1">After</a></p><details><summary>Inspect changes (+57 / −0)</summary><pre>diff --git a/src/hooks/query/use-source-revisions.ts b/src/hooks/query/use-source-revisions.ts
+new file mode 100644
+index 0000000..3df1579
+--- /dev/null
++++ b/src/hooks/query/use-source-revisions.ts
+@@ -0,0 +1,57 @@
++import { useQuery } from &quot;@tanstack/react-query&quot;;
++import {
++  CANVAS_REPO,
++  SERVER_REPO,
++  checkRevision,
++  type RevisionCheck,
++} from &quot;#/api/agent-canvas-updates&quot;;
++import { CANVAS_REVISION } from &quot;#/api/canvas-revision&quot;;
++import RunningVersionsService from &quot;#/api/running-versions-service&quot;;
++import { useActiveBackend } from &quot;#/contexts/active-backend-context&quot;;
++import { APP_UPDATE_QUERY_KEYS } from &quot;./query-keys&quot;;
++
++const options = {
++  retry: false,
++  staleTime: 15 * 60_000,
++  gcTime: 15 * 60_000,
++  refetchOnWindowFocus: false,
++  networkMode: &quot;always&quot;,
++  meta: { disableToast: true },
++} as const;
++
++export function useCanvasRevision(enabled: boolean) {
++  return useQuery({
++    ...options,
++    enabled,
++    queryKey: APP_UPDATE_QUERY_KEYS.revision(CANVAS_REPO, CANVAS_REVISION),
++    queryFn: () =&gt; checkRevision(CANVAS_REPO, CANVAS_REVISION),
++  });
++}
++
++export function useServerRevision() {
++  const active = useActiveBackend();
++  const { backend } = active;
++  // A seeded backend can be edited. Check its actual target, including path,
++  // before passing a server-reported revision to the public repository.
++  const hosted =
++    backend.kind === &quot;local&quot; &amp;&amp;
++    !backend.marsSessionId &amp;&amp;
++    typeof window !== &quot;undefined&quot; &amp;&amp;
++    backend.host === window.location.origin;
++  // Keep credentials out of the key; connectionRevision tracks edits.
++  // eslint-disable-next-line @tanstack/query/exhaustive-deps
++  return useQuery&lt;RevisionCheck&gt;({
++    ...options,
++    enabled: hosted,
++    queryKey: APP_UPDATE_QUERY_KEYS.server(
++      backend.id,
++      hosted ? backend.host : &quot;&quot;,
++      backend.connectionRevision,
++    ),
++    queryFn: async () =&gt; {
++      if (!hosted) return { status: &quot;unknown&quot; };
++      const versions = await RunningVersionsService.getBackendVersions(active);
++      return checkRevision(SERVER_REPO, versions?.buildRevision);
++    },
++  });
++}</pre></details></article><article id="f14"><small>src/i18n/translation.json</small><h2>Translate availability, pin and informational Server labels</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/i18n/translation.json#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/i18n/translation.json#L1">After</a></p><details><summary>Inspect changes (+54 / −0)</summary><pre>diff --git a/src/i18n/translation.json b/src/i18n/translation.json
+index b7adea0..46c4a6d 100644
+--- a/src/i18n/translation.json
++++ b/src/i18n/translation.json
+@@ -32561,6 +32561,60 @@
+     &quot;ca&quot;: &quot;No cal cap clau d&#x27;API. El servidor gestiona el flux d&#x27;OAuth automàticament.&quot;,
+     &quot;id&quot;: &quot;Tidak perlu kunci API. Server menangani alur OAuth secara otomatis.&quot;
+   },
++  &quot;SETTINGS$SOURCE_AVAILABLE&quot;: {
++    &quot;en&quot;: &quot;Available&quot;,
++    &quot;ja&quot;: &quot;利用可能&quot;,
++    &quot;zh-CN&quot;: &quot;可用&quot;,
++    &quot;zh-TW&quot;: &quot;可用&quot;,
++    &quot;ko-KR&quot;: &quot;사용 가능&quot;,
++    &quot;no&quot;: &quot;Tilgjengelig&quot;,
++    &quot;it&quot;: &quot;Disponibile&quot;,
++    &quot;pt&quot;: &quot;Disponível&quot;,
++    &quot;es&quot;: &quot;Disponible&quot;,
++    &quot;ar&quot;: &quot;متاح&quot;,
++    &quot;fr&quot;: &quot;Disponible&quot;,
++    &quot;tr&quot;: &quot;Mevcut&quot;,
++    &quot;de&quot;: &quot;Verfügbar&quot;,
++    &quot;uk&quot;: &quot;Доступно&quot;,
++    &quot;ca&quot;: &quot;Disponible&quot;,
++    &quot;id&quot;: &quot;Tersedia&quot;
++  },
++  &quot;SETTINGS$SOURCE_PIN&quot;: {
++    &quot;en&quot;: &quot;Canvas pin&quot;,
++    &quot;ja&quot;: &quot;Canvas の固定先&quot;,
++    &quot;zh-CN&quot;: &quot;Canvas 固定版本&quot;,
++    &quot;zh-TW&quot;: &quot;Canvas 固定版本&quot;,
++    &quot;ko-KR&quot;: &quot;Canvas 고정 버전&quot;,
++    &quot;no&quot;: &quot;Festet av Canvas&quot;,
++    &quot;it&quot;: &quot;Fissata da Canvas&quot;,
++    &quot;pt&quot;: &quot;Fixada pelo Canvas&quot;,
++    &quot;es&quot;: &quot;Fijada por Canvas&quot;,
++    &quot;ar&quot;: &quot;إصدار Canvas المثبت&quot;,
++    &quot;fr&quot;: &quot;Épinglée par Canvas&quot;,
++    &quot;tr&quot;: &quot;Canvas sabitlemesi&quot;,
++    &quot;de&quot;: &quot;Von Canvas festgelegt&quot;,
++    &quot;uk&quot;: &quot;Закріплено Canvas&quot;,
++    &quot;ca&quot;: &quot;Fixada per Canvas&quot;,
++    &quot;id&quot;: &quot;Disematkan Canvas&quot;
++  },
++  &quot;SETTINGS$SOURCE_SERVER_NEWER&quot;: {
++    &quot;en&quot;: &quot;Server main is newer. The Canvas pin is unchanged.&quot;,
++    &quot;ja&quot;: &quot;サーバーの main が新しくなりました。Canvas の固定先は変わりません。&quot;,
++    &quot;zh-CN&quot;: &quot;服务器 main 较新。Canvas 固定版本不变。&quot;,
++    &quot;zh-TW&quot;: &quot;伺服器 main 較新。Canvas 固定版本不變。&quot;,
++    &quot;ko-KR&quot;: &quot;서버 main이 더 최신입니다. Canvas 고정 버전은 그대로입니다.&quot;,
++    &quot;no&quot;: &quot;Serverens main er nyere. Canvas bruker samme festede versjon.&quot;,
++    &quot;it&quot;: &quot;Il ramo main del server è più recente. La versione fissata da Canvas non cambia.&quot;,
++    &quot;pt&quot;: &quot;O main do servidor é mais recente. A versão fixada pelo Canvas não muda.&quot;,
++    &quot;es&quot;: &quot;La rama main del servidor es más reciente. La versión fijada por Canvas no cambia.&quot;,
++    &quot;ar&quot;: &quot;فرع main للخادم أحدث. إصدار Canvas المثبت لم يتغير.&quot;,
++    &quot;fr&quot;: &quot;La branche main du serveur est plus récente. La version épinglée par Canvas reste inchangée.&quot;,
++    &quot;tr&quot;: &quot;Sunucunun main dalı daha yeni. Canvas sabitlemesi değişmedi.&quot;,
++    &quot;de&quot;: &quot;Der main-Branch des Servers ist neuer. Die Canvas-Vorgabe bleibt unverändert.&quot;,
++    &quot;uk&quot;: &quot;Гілка main сервера новіша. Закріплена Canvas версія без змін.&quot;,
++    &quot;ca&quot;: &quot;La branca main del servidor és més recent. La versió fixada per Canvas no canvia.&quot;,
++    &quot;id&quot;: &quot;Cabang main server lebih baru. Versi yang disematkan Canvas tetap sama.&quot;
++  },
+   &quot;SETTINGS$APP_UPDATE_CARD_TITLE&quot;: {
+     &quot;en&quot;: &quot;Agent Canvas&quot;,
+     &quot;ja&quot;: &quot;Agent Canvas&quot;,</pre></details></article><article id="f15"><small>src/mocks/settings-handlers.ts</small><h2>Model the pinned Server in the mock app</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/mocks/settings-handlers.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/mocks/settings-handlers.ts#L1">After</a></p><details><summary>Inspect changes (+2 / −0)</summary><pre>diff --git a/src/mocks/settings-handlers.ts b/src/mocks/settings-handlers.ts
+index d4d3835..299de7c 100644
+--- a/src/mocks/settings-handlers.ts
++++ b/src/mocks/settings-handlers.ts
+@@ -1,3 +1,4 @@
++import defaults from &quot;../../config/defaults.json&quot;;
+ import { http, delay, HttpResponse } from &quot;msw&quot;;
+ import { WebClientConfig } from &quot;#/api/option-service/option.types&quot;;
+ import type { SaveProfileRequest } from &quot;#/api/profiles-service/profiles-service.api&quot;;
+@@ -764,6 +765,7 @@ export const SETTINGS_HANDLERS = [
+       uptime: 0,
+       idle_time: 0,
+       version: MOCK_AGENT_SERVER_VERSION,
++      build_git_sha: defaults.agentServerSource.ref,
+       capabilities: [
+         &quot;subscription_custom_model_ids_v1&quot;,
+         &quot;conversation_configuration_additions_v1&quot;,</pre></details></article><article id="f16"><small>src/react-app-env.d.ts</small><h2>Declare the build value for app and library</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/react-app-env.d.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/react-app-env.d.ts#L1">After</a></p><details><summary>Inspect changes (+1 / −0)</summary><pre>diff --git a/src/react-app-env.d.ts b/src/react-app-env.d.ts
+index f58a292..2907a9f 100644
+--- a/src/react-app-env.d.ts
++++ b/src/react-app-env.d.ts
+@@ -15,3 +15,4 @@ declare const __AGENT_CANVAS_DEV_FEATURE_POLICY__: {
+
+ declare const __OPENHANDS_TYPESCRIPT_CLIENT_VERSION__: string;
+ declare const __OPENHANDS_EXTENSIONS_VERSION__: string;
++declare const __CANVAS_REVISION__: string;</pre></details></article><article id="f17"><small>tests/e2e/source-revisions.spec.ts</small><h2>Exercise both real entry points in desktop and phone layouts</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/tests/e2e/source-revisions.spec.ts#L1">After</a></p><details><summary>Inspect changes (+127 / −0)</summary><pre>diff --git a/tests/e2e/source-revisions.spec.ts b/tests/e2e/source-revisions.spec.ts
+new file mode 100644
+index 0000000..adc6d40
+--- /dev/null
++++ b/tests/e2e/source-revisions.spec.ts
+@@ -0,0 +1,127 @@
++import { expect, test } from &quot;@playwright/test&quot;;
++import defaults from &quot;../../config/defaults.json&quot; with { type: &quot;json&quot; };
++
++const running = &quot;a&quot;.repeat(64);
++const pin = defaults.agentServerSource.ref;
++
++for (const width of [1366, 390]) {
++  for (const state of [&quot;same&quot;, &quot;newer&quot;, &quot;unknown&quot;, &quot;diverged&quot;]) {
++    test(`Experimental source revisions • ${state} • ${width}`, async ({
++      page,
++    }) =&gt; {
++      test.setTimeout(60000);
++      await page.setViewportSize({ width, height: 844 });
++      await page.addInitScript(() =&gt; {
++        localStorage.setItem(&quot;analytics-consent&quot;, &quot;false&quot;);
++        localStorage.setItem(&quot;openhands-telemetry-consent&quot;, &quot;denied&quot;);
++        localStorage.setItem(&quot;openhands-telemetry-first-use&quot;, &quot;true&quot;);
++        localStorage.setItem(&quot;openhands-onboarded&quot;, &quot;1&quot;);
++        localStorage.setItem(
++          &quot;openhands-backends&quot;,
++          JSON.stringify([
++            {
++              id: &quot;default-local&quot;,
++              name: &quot;Local&quot;,
++              host: location.origin,
++              kind: &quot;local&quot;,
++              apiKey: &quot;&quot;,
++            },
++          ]),
++        );
++        localStorage.setItem(
++          &quot;openhands-active-backend&quot;,
++          JSON.stringify({ backendId: &quot;default-local&quot;, orgId: null }),
++        );
++      });
++      await page.route(/posthog|z\.openhands\.dev/, (route) =&gt; route.abort());
++      // MSW owns the application&#x27;s service worker. Stub public GitHub reads
++      // before they reach it, leaving the typed server client intact.
++      await page.addInitScript(
++        ({ state, running, pin }) =&gt; {
++          Object.defineProperty(window, &quot;__CANVAS_REVISION__&quot;, {
++            get: () =&gt; running,
++            set: () =&gt; {},
++          });
++          const realFetch = window.fetch;
++          const commit = (sha: string, message: string) =&gt; ({
++            sha,
++            commit: { message },
++          });
++          window.fetch = async (input, init) =&gt; {
++            const url = input instanceof Request ? input.url : String(input);
++            if (!url.startsWith(&quot;https://api.github.com/repos/enyst/&quot;))
++              return realFetch(input, init);
++
++            const server = url.includes(&quot;openhands-agent-server&quot;);
++            if (!server &amp;&amp; state === &quot;unknown&quot;)
++              return new Response(null, { status: 503 });
++            const base = server ? pin : running;
++            const main = server
++              ? &quot;c&quot;.repeat(64)
++              : state === &quot;same&quot;
++                ? running
++                : &quot;b&quot;.repeat(64);
++            const diverged = !server &amp;&amp; state === &quot;diverged&quot;;
++            return Response.json(
++              url.endsWith(&quot;commits/main&quot;)
++                ? commit(
++                    main,
++                    server ? &quot;Server changes&quot; : &quot;Canvas improvements&quot;,
++                  )
++                : {
++                    status: diverged ? &quot;diverged&quot; : &quot;ahead&quot;,
++                    ahead_by: 1,
++                    behind_by: diverged ? 1 : 0,
++                    base_commit: commit(base, &quot;Running build&quot;),
++                    merge_base_commit: { sha: base },
++                  },
++            );
++          };
++        },
++        { state, running, pin },
++      );
++      await page.goto(&quot;/&quot;);
++      const consent = page.getByTestId(&quot;telemetry-consent-form&quot;);
++      await expect(consent).toBeVisible({ timeout: 30000 });
++      await consent.getByRole(&quot;checkbox&quot;).uncheck();
++      await consent.getByTestId(&quot;confirm-telemetry-preferences&quot;).click();
++      if (width &lt; 600)
++        await page.getByTestId(&quot;sidebar-mobile-menu-toggle&quot;).click();
++      const tile = page
++        .getByTestId(&quot;agent-canvas-version-tile&quot;)
++        .filter({ visible: true });
++      const modal = page.getByTestId(&quot;agent-canvas-update-modal&quot;);
++      if (state === &quot;newer&quot;) {
++        await expect(tile).toContainText(&quot;Canvas improvements&quot;);
++        await tile.click();
++        await expect(modal).toContainText(&quot;Available bbbbbbbbbb&quot;);
++        await page.getByTestId(&quot;close-agent-canvas-update-modal&quot;).click();
++      } else await expect(tile).toHaveCount(0);
++      await page.getByRole(&quot;link&quot;, { name: &quot;Settings&quot;, exact: true }).click();
++      const card = page
++        .getByTestId(&quot;agent-canvas-update-toggle&quot;)
++        .filter({ visible: true });
++      await expect(card).toContainText(&quot;Running aaaaaaaaaa&quot;);
++      if (state === &quot;newer&quot;)
++        await expect(card).toContainText(&quot;Available bbbbbbbbbb&quot;);
++      if (state === &quot;same&quot;) await expect(card).toContainText(&quot;Up to date&quot;);
++      await card.click();
++      await expect(modal).toContainText(&quot;Server main is newer&quot;);
++      await expect(modal.locator(`a[href$=&quot;/${pin}&quot;]`)).toHaveCount(2);
++      if (state === &quot;unknown&quot; || state === &quot;diverged&quot;) {
++        await expect(modal).toContainText(&quot;Unable to check&quot;);
++        await expect(card.getByTestId(&quot;agent-canvas-update-badge&quot;)).toHaveCount(
++          0,
++        );
++      }
++      await expect(modal.locator(`a[href$=&quot;/${running}&quot;]`)).toBeVisible();
++      expect(
++        await modal.evaluate(
++          (el) =&gt;
++            el.scrollWidth &lt;= el.clientWidth &amp;&amp;
++            el.getBoundingClientRect().right &lt;= innerWidth,
++        ),
++      ).toBe(true);
++    });
++  }
++}</pre></details></article><article id="f18"><small>vite.config.ts</small><h2>Resolve the reviewed archive or a clean production checkout</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/vite.config.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/vite.config.ts#L1">After</a></p><details><summary>Inspect changes (+25 / −0)</summary><pre>diff --git a/vite.config.ts b/vite.config.ts
+index c9e3275..ce1b30a 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,5 +1,7 @@
+ /// &lt;reference types=&quot;vitest&quot; /&gt;
+ /// &lt;reference types=&quot;vite-plugin-svgr/client&quot; /&gt;
++import { execFileSync } from &quot;node:child_process&quot;;
++import { existsSync, readFileSync } from &quot;node:fs&quot;;
+ import { fileURLToPath } from &quot;node:url&quot;;
+ import { createRequire } from &quot;node:module&quot;;
+ import { readFile } from &quot;node:fs/promises&quot;;
+@@ -17,6 +19,26 @@ import {
+ import { resolveFeaturePolicy } from &quot;./scripts/feature-policy.mjs&quot;;
+ import { resolvePackageVersion } from &quot;./scripts/resolve-package-version.mjs&quot;;
+
++function canvasRevision() {
++  try {
++    // git archive substitutes the reviewed commit even without a .git directory.
++    if (!existsSync(&quot;.git&quot;))
++      return readFileSync(&quot;config/canvas-revision.txt&quot;, &quot;utf8&quot;).trim();
++    const git = (...args: string[]) =&gt;
++      execFileSync(&quot;git&quot;, args, {
++        encoding: &quot;utf8&quot;,
++        stdio: [&quot;ignore&quot;, &quot;pipe&quot;, &quot;ignore&quot;],
++      }).trim();
++    const head = git(&quot;rev-parse&quot;, &quot;HEAD&quot;);
++    return git(&quot;status&quot;, &quot;--porcelain&quot;, &quot;--untracked-files=normal&quot;) ||
++      git(&quot;rev-parse&quot;, &quot;HEAD&quot;) !== head
++      ? &quot;&quot;
++      : head;
++  } catch {
++    return &quot;&quot;;
++  }
++}
++
+ const LIB_ENTRY = fileURLToPath(new URL(&quot;./src/index.ts&quot;, import.meta.url));
+ const LIB_EXTERNALS = [
+   &quot;react&quot;,
+@@ -154,6 +176,9 @@ export default defineConfig(({ command, mode }) =&gt; {
+   return {
+     base,
+     define: {
++      __CANVAS_REVISION__: JSON.stringify(
++        command === &quot;build&quot; &amp;&amp; !isLibraryBuild ? canvasRevision() : &quot;&quot;,
++      ),
+       // Empty string for library builds so consumers aren&#x27;t bound to this
+       // machine&#x27;s node_modules path; agent-server-adapter falls back to
+       // &quot;public&quot; when the value is falsy.</pre></details></article></div></main></html>

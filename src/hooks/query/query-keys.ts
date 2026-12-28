@@ -206,8 +206,10 @@ export const MEMBERS_QUERY_KEYS = {
 } as const;
 
 export const APP_UPDATE_QUERY_KEYS = {
-  /** Latest published @openhands/agent-canvas version (npm `latest` dist-tag). */
-  latestVersion: ["agent-canvas-latest-version"] as const,
+  server: (id: string, host: string, connection?: number) =>
+    ["experimental-server-revision", id, host, connection] as const,
+  revision: (repo: string, sha?: string) =>
+    ["experimental-revision", repo, sha] as const,
 } as const;
 
 export const RUNNING_VERSIONS_QUERY_KEYS = {

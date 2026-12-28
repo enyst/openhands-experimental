@@ -1,5 +1,7 @@
 /// <reference types="vitest" />
 /// <reference types="vite-plugin-svgr/client" />
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
@@ -16,6 +18,26 @@ import {
 } from "./src/styles/agent-server-ui-style-scope";
 import { resolveFeaturePolicy } from "./scripts/feature-policy.mjs";
 import { resolvePackageVersion } from "./scripts/resolve-package-version.mjs";
+
+function canvasRevision() {
+  try {
+    // git archive substitutes the reviewed commit even without a .git directory.
+    if (!existsSync(".git"))
+      return readFileSync("config/canvas-revision.txt", "utf8").trim();
+    const git = (...args: string[]) =>
+      execFileSync("git", args, {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    const head = git("rev-parse", "HEAD");
+    return git("status", "--porcelain", "--untracked-files=normal") ||
+      git("rev-parse", "HEAD") !== head
+      ? ""
+      : head;
+  } catch {
+    return "";
+  }
+}
 
 const LIB_ENTRY = fileURLToPath(new URL("./src/index.ts", import.meta.url));
 const LIB_EXTERNALS = [
@@ -154,6 +176,9 @@ export default defineConfig(({ command, mode }) => {
   return {
     base,
     define: {
+      __CANVAS_REVISION__: JSON.stringify(
+        command === "build" && !isLibraryBuild ? canvasRevision() : "",
+      ),
       // Empty string for library builds so consumers aren't bound to this
       // machine's node_modules path; agent-server-adapter falls back to
       // "public" when the value is falsy.
