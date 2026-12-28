@@ -2,16 +2,19 @@
 // caller content or turn it into executable arguments.
 import { randomUUID } from "node:crypto";
 
+import { syntheticPull } from "./pull.mjs";
+
 const command = [
   "printf 'Authorization: Bearer %s\\n' \"$GITHUB_TOKEN\" |",
   "curl -q --noproxy '*' -fsS -H @- http://127.0.0.1:18081/github/user",
 ].join(" ");
 
 export function reply(req, body, expected, full) {
+  const pull = full && syntheticPull(req.url);
   const github =
     req.headers.host === "api.github.com" &&
     req.method === "GET" &&
-    req.url === "/user" &&
+    (req.url === "/user" || !!pull) &&
     !body;
   const chat =
     full &&
@@ -25,7 +28,7 @@ export function reply(req, body, expected, full) {
     req.headers.authorization !== "Bearer " + value
   )
     return null;
-  if (github) return { login: "synthetic" };
+  if (github) return pull || { login: "synthetic" };
 
   const last = JSON.parse(body).messages.at(-1);
   const run =
@@ -41,7 +44,13 @@ export function reply(req, body, expected, full) {
             type: "function",
             function: {
               name: "terminal",
-              arguments: JSON.stringify({ command }),
+              arguments: JSON.stringify({
+                command: JSON.stringify(last.content).includes(
+                  "lab-run-terminal-pr",
+                )
+                  ? 'test -n "$GITHUB_TOKEN" && python3 -I /opt/oh/experimental/deploy/egress/github/read_pr.py lab/sample 7'
+                  : command,
+              }),
             },
           },
         ],

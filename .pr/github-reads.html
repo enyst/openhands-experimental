@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read one repository through the protected gate</title>
+<style>body{font:18px/1.55 system-ui;max-width:42rem;margin:auto;padding:4vw}h1,h2{font-family:Georgia,serif}code{overflow-wrap:anywhere}li{margin-block:1em}</style>
+<h1>Read a PR with ordinary gh</h1>
+<p>A single guest hostname is enough to test transparent HTTPS. Keep certificate issuance out of the gateway and the real token out of the client.</p>
+<ol><li>In the isolated guest, gh sends an intentional lease to the normal GitHub API hostname. Only the guest maps it to private HAProxy.</li>
+<li>Node checks the lease, native record, deployment scope and exact GET. It makes an independent verified HTTPS request and projects selected JSON fields.</li>
+<li>The client checks counts, distinct names and both commit IDs across pagination. An incomplete read produces no report.</li></ol>
+<h2>Release gate</h2><p>See deploy/egress/github/README.md for the disposable service check. Source fixtures exercise the policy independently of systemd and HAProxy. No review writes or live credentials.</p></html>

@@ -3,17 +3,25 @@ import { request } from "node:http";
 import { test } from "node:test";
 import { fixture } from "./egress-fixture.mjs";
 
-function call(f, token, path = "/github/user", body = "") {
+function call(
+  f,
+  token,
+  path = "/github/user",
+  body = "",
+  host = "gate",
+  scheme = "Bearer",
+) {
   return new Promise((resolve, reject) => {
     const req = request(
       {
         socketPath: f.socket,
-        host: "gate",
+        host,
         path,
         agent: false,
         method: body || path === "/mint" ? "POST" : "GET",
         headers: {
-          authorization: "Bearer " + token,
+          host,
+          authorization: scheme + " " + token,
           "content-type": "application/json",
         },
       },
@@ -133,4 +141,62 @@ test("a late response cannot revive an expired lease", async (t) => {
   f.mode("slow");
   assert.equal((await call(f, token)).status, 200);
   assert.equal((await call(f, token)).status, 401);
+});
+
+test("normal GitHub reads require both opt-ins and only return projected data", async (t) => {
+  const repo = "lab/sample";
+  const path = "/repos/lab/sample/pulls/7";
+  const f = await fixture(t, repo);
+  const mint = async (scope) =>
+    call(f, f.register("GITHUB_TOKEN", scope), "/mint");
+  const query = (token, url = path, scheme = "token") =>
+    call(f, token, url, "", "api.github.com", scheme);
+  assert.equal((await query((await mint()).data, path, "Bearer")).status, 403);
+  assert.equal((await mint("lab/other")).status, 401);
+  const token = (await mint(repo)).data;
+  assert.equal((await call(f, token)).status, 403);
+  assert.equal((await call(f, token, path)).status, 403);
+  for (const other of [
+    "/repos/lab/other/pulls/7",
+    path + "/reviews",
+    path + "/files?per_page=100&page=31",
+  ])
+    assert.equal((await query(token, other)).status, 403);
+  assert.equal(
+    (await call(f, token, path, "{}", "api.github.com")).status,
+    403,
+  );
+  assert.equal(f.seen.length, 0);
+  const pr = JSON.parse((await query(token)).data);
+  assert.equal(pr.head.sha, "a".repeat(64));
+  assert.equal(pr.body, undefined);
+  assert.equal(pr.changed_files, 101);
+  for (const page of [1, 2]) {
+    const files = JSON.parse(
+      (await query(token, path + "/files?per_page=100&page=" + page, "Bearer"))
+        .data,
+    );
+    assert.equal(files.length, page === 1 ? 100 : 1);
+    assert.equal(files[0].patch, undefined);
+  }
+  assert.equal(f.seen.length, 3);
+  assert.ok(
+    f.seen.every(
+      ([host, , accepted, inBody]) =>
+        host === "api.github.com" && accepted && !inBody,
+    ),
+  );
+  f.mode("redirect");
+  assert.equal((await query(token)).status, 502);
+  f.mode("echo");
+  assert.equal((await query(token)).status, 502);
+  f.remove();
+  assert.equal((await query(token)).status, 401);
+});
+
+test("repository registration is unusable without an enabled gate", async (t) => {
+  const f = await fixture(t);
+  const ref = f.register("GITHUB_TOKEN", "lab/sample");
+  assert.equal((await call(f, ref, "/mint")).status, 401);
+  assert.equal(f.seen.length, 0);
 });

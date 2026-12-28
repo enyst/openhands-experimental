@@ -1,0 +1,27 @@
+[Unit]
+Description=Private GitHub API TLS endpoint for the isolated agent
+BindsTo=oh-box-route.service
+After=oh-box-route.service
+JoinsNamespaceOf=oh-box-route.service
+
+[Service]
+Type=notify
+User=oh-github
+Group=oh-egress
+LoadCredential=github.pem:/run/oh-github/github.pem
+ExecStart=/usr/sbin/haproxy -Ws -f /opt/oh/experimental/deploy/egress/github/haproxy.cfg
+PrivateNetwork=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+RestrictNamespaces=yes
+ProtectProc=invisible
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+LimitCORE=0
+UMask=0077

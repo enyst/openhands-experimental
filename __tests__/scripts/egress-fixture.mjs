@@ -9,7 +9,9 @@ import { manage, listen } from "../../front/egress.mjs";
 
 // Exercise the Secret Service adapter with an in-memory secret-tool double.
 // No platform auto-detection or native session, even on a developer Mac.
-export async function fixture(t) {
+import { syntheticPull } from "../../deploy/egress/verify/pull.mjs";
+
+export async function fixture(t, repository) {
   const entries = new Map();
   const keyring = createSecretServiceStore({
     run(_exe, [op, ...args], options) {
@@ -60,6 +62,8 @@ export async function fixture(t) {
     ]);
     res.setHeader("x-private", value);
     if (mode === "redirect") res.writeHead(302, { location: "/other" });
+    if (mode === "ok" && req.url.startsWith("/repos/"))
+      return res.end(JSON.stringify(syntheticPull(req.url)));
     res.end(
       JSON.stringify(
         mode === "echo"
@@ -93,6 +97,7 @@ export async function fixture(t) {
   let now = 0;
   const start = () =>
     listen(socket, keyring, {
+      repository,
       clock: () => now,
       audit: (event) => audit.push(event),
       send: (options, callback) =>
@@ -111,9 +116,9 @@ export async function fixture(t) {
   let gate = await start();
   const close = () => new Promise((resolve) => gate.close(resolve));
   t.after(close);
-  const register = (name = "GITHUB_TOKEN") => {
+  const register = (name = "GITHUB_TOKEN", scope) => {
     const value = randomBytes(30).toString("hex");
-    const ref = manage(keyring, "set", name, value);
+    const ref = manage(keyring, "set", name, value, scope);
     values.push(value);
     expected.set(
       name === "GITHUB_TOKEN" ? "api.github.com" : "api.openai.com",
