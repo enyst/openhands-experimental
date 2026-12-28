@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { test } from "node:test";
+import { render } from "../../deploy/egress/hosts/render.mjs";
 import { fixture } from "./egress-fixture.mjs";
 
 function call(
@@ -199,4 +200,120 @@ test("repository registration is unusable without an enabled gate", async (t) =>
   const ref = f.register("GITHUB_TOKEN", "lab/sample");
   assert.equal((await call(f, ref, "/mint")).status, 401);
   assert.equal(f.seen.length, 0);
+});
+
+const reports = {
+  name: "OH_HOST_REPORTS",
+  host: "reports.example.test",
+  path: "/v1/status",
+};
+const feed = {
+  name: "OH_HOST_FEED",
+  host: "feed.example.test",
+  path: "/v2/items",
+};
+const routes = JSON.stringify([reports, feed]);
+
+test("guest relay pairs each approved SNI, authority and exact URL", () => {
+  const { hosts, haproxy } = render(routes);
+  assert.equal(
+    hosts,
+    "127.0.0.1 localhost reports.example.test feed.example.test\n::1 localhost\n",
+  );
+  for (const [i, { host, path }] of [reports, feed].entries()) {
+    assert.ok(
+      haproxy.includes("acl s" + i + " ssl_fc_sni -m str " + host + "\n"),
+    );
+    assert.ok(
+      haproxy.includes("acl h" + i + " req.hdr(host) -m str " + host + "\n"),
+    );
+    assert.ok(haproxy.includes("acl p" + i + " url -m str " + path + "\n"));
+  }
+  assert.ok(haproxy.includes("deny unless s0 h0 p0 or s1 h1 p1\n"));
+  assert.ok(!hosts.includes("github"));
+  assert.ok(render(routes, "lab/sample").hosts.includes("api.github.com"));
+  assert.throws(() => render(routes, "bad"));
+  for (const invalid of [
+    { host: "*.example.test" },
+    { host: "api.github.com" },
+    { host: "127.0.0.1" },
+    { name: "GITHUB_TOKEN" },
+    { path: "/mint" },
+    { path: "/reports?x=1" },
+    { header: "X-Other" },
+  ])
+    assert.throws(() => render(JSON.stringify([{ ...reports, ...invalid }])));
+  assert.throws(() => render(JSON.stringify([reports, reports])));
+  assert.throws(() => render(undefined));
+});
+
+test("approved hosts require the corresponding lease, GET, path and Bearer", async (t) => {
+  const f = await fixture(t, undefined, routes);
+  const mint = async (grant) =>
+    (await call(f, f.registerHost(grant), "/mint")).data;
+  const first = await mint(reports);
+  const second = await mint(feed);
+  for (const [token, grant] of [
+    [first, reports],
+    [second, feed],
+  ]) {
+    assert.deepEqual(await call(f, token, grant.path, "", grant.host), {
+      status: 200,
+      data: '{"status":"synthetic"}',
+    });
+  }
+  assert.deepEqual(
+    f.seen,
+    [reports, feed].map((g) => [g.host, g.path, true, false]),
+  );
+  const get = (token, host = reports.host, path = reports.path, scheme) =>
+    call(f, token, path, "", host, scheme);
+  assert.equal((await get("")).status, 401);
+  assert.equal((await get(second)).status, 403);
+  assert.equal((await get(first, feed.host)).status, 403);
+  assert.equal((await get(first, reports.host, feed.path)).status, 403);
+  assert.equal(
+    (await get(first, reports.host, reports.path, "token")).status,
+    401,
+  );
+  assert.equal(
+    (await call(f, first, reports.path, "{}", reports.host)).status,
+    403,
+  );
+  assert.equal(f.seen.length, 2);
+  for (const mode of ["redirect", "echo"]) {
+    f.mode(mode);
+    assert.equal((await get(first)).status, 502);
+  }
+  assert.ok(f.clean([f.audit, f.host("GET")]));
+});
+
+test("host rotation, restart, idle expiry, changed grant and revocation", async (t) => {
+  const f = await fixture(t, undefined, routes);
+  const ref = f.registerHost(reports);
+  const mint = (ref) => call(f, ref, "/mint");
+  const read = async (token) =>
+    (await call(f, token, reports.path, "", reports.host)).status;
+  const first = (await mint(ref)).data;
+  const initial = f.host("GET").body.grants[0];
+  const next = f.registerHost(initial);
+  assert.equal(f.host("DELETE", initial).status, 409);
+  assert.equal((await mint(ref)).status, 401);
+  assert.equal(await read(first), 401);
+  const lease = (await mint(next)).data;
+  assert.equal(await read(lease), 200);
+  await f.restart();
+  assert.equal(await read(lease), 401);
+  const fresh = (await mint(next)).data;
+  f.advance(15);
+  assert.equal(await read(fresh), 401);
+  await f.restart(JSON.stringify([{ ...reports, path: "/v2/status" }]));
+  assert.equal((await mint(next)).status, 401);
+  assert.equal(f.host("GET").status, 409);
+  await f.restart(routes);
+  const last = (await mint(next)).data;
+  assert.equal(f.host("DELETE", f.host("GET").body.grants[0]).status, 204);
+  assert.equal(await read(last), 401);
+  assert.equal((await mint(next)).status, 401);
+  assert.equal(f.seen.length, 1);
 });

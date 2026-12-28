@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a protected API token</title>
+<style>body{font:18px/1.55 system-ui;max-width:48rem;margin:auto;padding:4vw}h1,h2{font-family:Georgia,serif}img{display:block;max-width:100%;height:auto}code{overflow-wrap:anywhere}</style>
+<h1>Choose a destination in Secrets</h1>
+<p>Each approved host has its own card. Check the exact GET path and Bearer scheme. Only the signed-in member front receives the token. The Settings client sends a reference to Agent Server.</p>
+<h2>Replace on desktop</h2><img src="member-host-1080.png" alt="Write-only Edit form for reports.example.test with a second approved host below">
+<h2>Add on mobile</h2><img src="member-host-390.png" alt="Two host cards, with the empty add form open for reports.example.test">
+<h2>Verification</h2><p>A fresh Chrome profile opened SecretsSettingsScreen in a local Vite harness after a synthetic member sign-in. The Node front used an in-memory Secret Service tool double. A loopback bridge forwarded Settings requests to the Server FastAPI TestClient. The harness checked reference-only writes, rotation, reload, empty edit fields and revocation before unlinking. Only blank forms were captured.</p>
+<p>Verify F14.protected-host covers the separate disconnected Linux guest, packaged HAProxy and private native store. These screenshots show the member flow only.</p></html>

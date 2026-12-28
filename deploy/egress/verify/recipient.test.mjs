@@ -53,3 +53,31 @@ test("a single fixed terminal request, then a redaction-safe answer", () => {
   assert.equal(respond("tool", "lab-run-terminal").finish_reason, "stop");
   assert.equal(respond("user", "hello").finish_reason, "stop");
 });
+
+test("approved host terminal GET uses only the named stand-in", () => {
+  const reports = {
+    method: "GET",
+    url: "/v1/status",
+    headers: { ...headers, host: "reports.example.test" },
+  };
+  const expected = (name) => (name === "OH_HOST_REPORTS" ? key : null);
+  assert.deepEqual(reply(reports, "", expected, true), { status: "synthetic" });
+  assert.equal(reply(reports, "", expected, false), null);
+  assert.equal(
+    reply(reports, "", () => null, true),
+    null,
+  );
+  const tool = reply(
+    request,
+    chat("user", "lab-run-terminal-host"),
+    () => key,
+    true,
+  ).choices[0].message.tool_calls[0].function;
+  const { command } = JSON.parse(tool.arguments);
+  assert.match(command, /OH_HOST_REPORTS/);
+  assert.match(
+    command,
+    /--cacert .*https:\/\/reports.example.test\/v1\/status/,
+  );
+  assert.ok(!command.includes(key));
+});

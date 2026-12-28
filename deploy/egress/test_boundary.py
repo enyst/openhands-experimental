@@ -37,6 +37,7 @@ class BoundaryTests(unittest.TestCase):
             ("environment", {"DBUS_SESSION_BUS_ADDRESS": "fixture"}),
             ("environment", {"OH_SESSION_API_KEYS_1": "fixture"}),
             ("environment", {"GITHUB_TOKEN": "fixture"}),
+            ("environment", {"OH_HOST_REPORTS": "fixture"}),
             ("environment", {"OH_DEFERRED_INIT": "1"}),
         ):
             with self.subTest(field=field), self.assertRaises(ValueError):

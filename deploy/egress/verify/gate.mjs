@@ -94,6 +94,7 @@ async function start() {
     chmodSync("/run/oh-egress/fixture.sock", 0o660);
   }
   await listen("/run/oh-egress/gate.sock", store, {
+    routes: full ? process.env.OH_EGRESS_TOKEN_ROUTES : undefined,
     repository: full ? process.env.OH_EGRESS_GITHUB_REPOSITORY : undefined,
     send: (options, callback) =>
       https.request(

@@ -293,7 +293,22 @@ export function startFront(
 
   const prefixed = createRouter(config.routes);
   const agentServer = prefixed(AGENT_SERVER_ROUTE);
-  const proxy = createProxyHandlers({ label: `front:${config.port}` });
+  // httpxy attaches a new timeout listener on every keep-alive request.
+  // Re-arm the same two-minute idle budget without retaining old requests.
+  const proxy = createProxyHandlers({
+    label: `front:${config.port}`,
+    timeout: 0,
+  });
+  const watched = new WeakSet();
+  function forward(req, res, target, options) {
+    const socket = req.socket;
+    socket.setTimeout(120_000);
+    if (!watched.has(socket)) {
+      watched.add(socket);
+      socket.once("timeout", () => socket.destroy());
+    }
+    proxy.proxyHttp(req, res, target, options);
+  }
   const uninstallDiagnostics = proxy.installDiagnostics();
 
   const server = createServer((req, res) => {
@@ -310,7 +325,7 @@ export function startFront(
       // Pages. A navigation without a session goes to sign-in first.
       if (canvasAuth.guardPage(req, res)) return;
       canvasAuth.stripSessionCookie(req);
-      proxy.proxyHttp(req, res, config.defaultBackend);
+      forward(req, res, config.defaultBackend);
       return;
     }
 
@@ -336,7 +351,7 @@ export function startFront(
     // No upstream gets the member session cookie.
     canvasAuth.stripSessionCookie(req);
     if (backend !== agentServer) {
-      proxy.proxyHttp(req, res, backend);
+      forward(req, res, backend);
       return;
     }
     openGuardedAgent(agentServer).then((agent) => {
@@ -369,13 +384,13 @@ export function startFront(
       const filter = currentFilter();
       if (filter && canvasAuth.readsOnly(req)) {
         filter.prepare(req);
-        proxy.proxyHttp(req, res, backend, {
+        forward(req, res, backend, {
           agent,
           onResponse: filter.checkResponse,
         });
         return;
       }
-      proxy.proxyHttp(req, res, backend, { agent });
+      forward(req, res, backend, { agent });
     });
   });
 

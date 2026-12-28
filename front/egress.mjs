@@ -11,6 +11,8 @@ import { manage, registry } from "./egress-policy.mjs";
 
 import { githubRead } from "./github-reads.mjs";
 
+import { hostGrants } from "./host-grants.mjs";
+
 export { manage };
 const messages = {
   401: "Unknown or expired credential. Resolve the protected reference again.",
@@ -88,6 +90,7 @@ export async function listen(
     clock = () => performance.now(),
     send = request,
     repository,
+    routes,
     audit = (event) => console.log(JSON.stringify(event)),
   } = {},
 ) {
@@ -102,7 +105,7 @@ export async function listen(
     stat.mode & 0o027
   )
     throw Error("Use a trusted private socket directory");
-  const leases = registry(store, clock, repository);
+  const leases = registry(store, clock, repository, hostGrants(routes));
   const server = createServer(
     { requestTimeout: 15000, headersTimeout: 10000 },
     async (req, res) => {
@@ -150,6 +153,12 @@ export async function listen(
           if (!entry.policy) return finish(403);
         } else if (!bearer) return finish(401);
         const { policy } = entry;
+        if (
+          policy.matchHost &&
+          (req.headersDistinct.host?.length !== 1 ||
+            req.headers.host !== policy.host)
+        )
+          return finish(403);
         if (req.method !== policy.method || req.url !== policy.route)
           return finish(403);
         if (policy.method === "POST") {
@@ -208,6 +217,7 @@ async function main([action, target, ...extra]) {
     process.umask(0o077);
     const server = await listen(target, store, {
       repository: process.env.OH_EGRESS_GITHUB_REPOSITORY,
+      routes: process.env.OH_EGRESS_TOKEN_ROUTES,
     });
     for (const sig of ["SIGINT", "SIGTERM"])
       process.once(sig, () => server.close());

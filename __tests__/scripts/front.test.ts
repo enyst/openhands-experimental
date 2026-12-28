@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { mkdtempSync } from "node:fs";
 import {
+  Agent as HttpAgent,
   createServer,
   get,
   type IncomingMessage,
@@ -20,6 +21,7 @@ import {
 } from "../../front/server.mjs";
 import { WebSocket, WebSocketServer } from "ws";
 import { createExitFilter, decisionModel } from "../../auth/exit-filter.mjs";
+import { createCanvasAuth, resolveAuthConfig } from "../../auth/index.mjs";
 import { openMemberStore } from "../../auth/store.mjs";
 import {
   agentServerTrust,
@@ -327,7 +329,12 @@ describe("front/server.mjs with its upstreams", () => {
         `http://${loopbackHost}:${pagesPort}`,
       ]),
     );
-    front = await startFront(config, { env });
+    const auth = createCanvasAuth({
+      env,
+      config: resolveAuthConfig({ env, host: loopbackHost, port: frontPort })!,
+      keyring: null,
+    });
+    front = await startFront(config, { env, auth });
     port = (front.address() as AddressInfo).port;
     origin = `http://${loopbackHost}:${port}`;
   });
@@ -366,6 +373,31 @@ describe("front/server.mjs with its upstreams", () => {
       sock.on("error", () => resolve(""));
     });
   }
+
+  it("bounds idle listeners across repeated member requests", async () => {
+    const client = new HttpAgent({ keepAlive: true, maxSockets: 1 });
+    const counts: number[] = [];
+    const measure = (req: IncomingMessage) => {
+      if (req.url === "/vscode/fixture")
+        counts.push(req.socket.listenerCount("timeout"));
+    };
+    front.on("request", measure);
+    try {
+      for (let i = 0; i < 16; i++) {
+        await new Promise<void>((resolve, reject) => {
+          get(origin + "/vscode/fixture", { agent: client }, (response) => {
+            response.once("end", resolve);
+            response.resume();
+          }).on("error", reject);
+        });
+      }
+      expect(counts).toHaveLength(16);
+      expect(new Set(counts).size).toBe(1);
+    } finally {
+      front.off("request", measure);
+      client.destroy();
+    }
+  });
 
   it("answers /auth itself and sends a page navigation without a session to sign-in", async () => {
     seen.length = 0;

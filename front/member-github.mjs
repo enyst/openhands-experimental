@@ -3,11 +3,41 @@
 import { manage } from "./egress-policy.mjs";
 import { validRepository } from "./github-reads.mjs";
 
-const name = "GITHUB_TOKEN";
-const host = "api.github.com";
+import { hostGrants, matchesGrant } from "./host-grants.mjs";
+
+export function memberHosts(store, raw, method, input) {
+  try {
+    const grants = hostGrants(raw);
+    if (method === "GET") {
+      const rows = [];
+      for (const grant of grants) {
+        const result = registration(store, grant, method);
+        if (result.status !== 200) return result;
+        rows.push(result.body);
+      }
+      return { status: 200, body: { grants: rows } };
+    }
+    const grant = grants.find((item) => matchesGrant(item, input));
+    return grant ? registration(store, grant, method, input) : { status: 409 };
+  } catch {
+    return { status: 503 };
+  }
+}
 
 export function memberGitHub(store, repository, method, input) {
   if (!validRepository(repository)) return { status: 404 };
+  return registration(
+    store,
+    { host: "api.github.com", repository },
+    method,
+    input,
+  );
+}
+
+function registration(store, scope, method, input) {
+  const { repository, host } = scope;
+  const name = scope.name ?? "GITHUB_TOKEN";
+  const grant = scope.name ? scope : undefined;
   if (store?.kind !== "keychain") return { status: 503 };
   try {
     const raw = store.read("canvas-egress-v1-" + name);
@@ -16,14 +46,15 @@ export function memberGitHub(store, repository, method, input) {
     // requires operator action. Never adopt or overwrite it from this form.
     if (
       raw !== null &&
-      (record?.repository !== repository ||
+      ((grant
+        ? !matchesGrant(grant, record?.grant)
+        : record?.repository !== repository) ||
         typeof record.version !== "string" ||
         !/^[\w-]{43}$/.test(record.version))
     )
       return { status: 409 };
     const version = record?.version ?? null;
-    if (method === "GET")
-      return { status: 200, body: { host, repository, version } };
+    if (method === "GET") return { status: 200, body: { ...scope, version } };
     if (!["POST", "DELETE"].includes(method)) return { status: 405 };
     if (
       input?.repository !== repository ||
@@ -42,7 +73,15 @@ export function memberGitHub(store, repository, method, input) {
     )
       return { status: 400 };
     // The write returns only the new stand-in reference for the Settings SDK.
-    const reference = manage(store, "set", name, input.token, repository, true);
+    const reference = manage(
+      store,
+      "set",
+      name,
+      input.token,
+      repository,
+      true,
+      grant,
+    );
     return { status: 200, body: { reference } };
   } catch {
     return { status: 503 };

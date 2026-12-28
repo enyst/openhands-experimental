@@ -9,7 +9,25 @@ const command = [
   "curl -q --noproxy '*' -fsS -H @- http://127.0.0.1:18081/github/user",
 ].join(" ");
 
+const hostCommand = [
+  "printf 'Authorization: Bearer %s\\n' \"$OH_HOST_REPORTS\" |",
+  "curl -q --noproxy '*' --cacert /etc/oh-github/ca.pem -fsS -H @- https://reports.example.test/v1/status",
+].join(" ");
+
 export function reply(req, body, expected, full) {
+  if (
+    full &&
+    req.headers.host === "reports.example.test" &&
+    req.url === "/v1/status" &&
+    req.method === "GET" &&
+    !body
+  ) {
+    const value = expected("OH_HOST_REPORTS");
+    return /^fixture-[a-f0-9]{60}$/.test(value) &&
+      req.headers.authorization === "Bearer " + value
+      ? { status: "synthetic" }
+      : null;
+  }
   const pull = full && syntheticPull(req.url);
   const github =
     req.headers.host === "api.github.com" &&
@@ -49,7 +67,11 @@ export function reply(req, body, expected, full) {
                   "lab-run-terminal-pr",
                 )
                   ? 'test -n "$GITHUB_TOKEN" && python3 -I /opt/oh/experimental/deploy/egress/github/read_pr.py lab/sample 7'
-                  : command,
+                  : JSON.stringify(last.content).includes(
+                        "lab-run-terminal-host",
+                      )
+                    ? hostCommand
+                    : command,
               }),
             },
           },
