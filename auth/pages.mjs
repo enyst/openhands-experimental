@@ -69,19 +69,11 @@ const OPENHANDS_MARK = readFileSync(
   "utf8",
 ).trim();
 
-const SIGN_IN_STYLE = `
-  html { color-scheme: light dark; }
-  .brand { display: block; width: 3.75rem; height: auto; margin: 0 auto 1.15rem; }
-  .brand [fill="white"] { fill: currentColor; }
-  .card > h1 { font-size: 1.4rem; margin: 0; }
-  .intro { margin: .55rem 0 1.4rem; }
-  @media (prefers-color-scheme: light) {
-    body { background: #f7f8fa; color: #171b24; }
-    p { color: #525a67; }
-    button, a.button { background: #fff; border-color: #b5bdcb; color: #171b24; }
-    button:hover, a.button:hover { background: #edf0f5; }
-    .error { color: #a12828; }
-  }`;
+const SIGN_IN_STYLE = readFileSync(
+  new URL("./sign-in.css", import.meta.url),
+  "utf8",
+);
+const LAB = readFileSync(new URL("./lab.svg", import.meta.url), "utf8");
 
 export const escapeHtml = (text) =>
   String(text).replace(
@@ -115,7 +107,7 @@ export function renderSignInPage({
     .join("\n");
   const guestBlock = guest
     ? `<div data-guest>
-<button type="button" data-guest-button>${copy.guest}</button>
+<button type="button" class="secondary" data-guest-button>${copy.guest}</button>
 ${siteKey ? `<div data-sitekey="${escapeHtml(siteKey)}"></div>` : ""}
 <p class="note">${copy.guestNote}</p>
 </div>`
@@ -130,14 +122,16 @@ ${siteKey ? `<div data-sitekey="${escapeHtml(siteKey)}"></div>` : ""}
 <style>${STYLE}${SIGN_IN_STYLE}</style>
 </head>
 <body><main class="card">
-${OPENHANDS_MARK}
-<h1>${copy.title}</h1>
+<div class="figure">${OPENHANDS_MARK}${LAB}</div>
+<h1 dir="ltr">OpenHands <em>Experimental</em></h1>
 <p class="intro">${escapeHtml(copy.intro)}</p>
-<p id="invite" data-read="${escapeHtml(copy.inviteRead)}" data-write="${escapeHtml(copy.inviteWrite)}" hidden></p>
-<p id="error" data-fallback="${escapeHtml(copy.failed)}" class="error"${message ? "" : " hidden"}>${message ? escapeHtml(message) : ""}</p>
+<div class="methods">
+<p id="invite" role="status" data-read="${escapeHtml(copy.inviteRead)}" data-write="${escapeHtml(copy.inviteWrite)}" hidden></p>
+<p id="error" role="alert" data-fallback="${escapeHtml(copy.failed)}" class="error"${message ? "" : " hidden"}>${message ? escapeHtml(message) : ""}</p>
 ${buttons}
 ${guestBlock}
 ${none}
+</div>
 </main>
 <script src="/auth/sign-in.js"></script>
 </body>
