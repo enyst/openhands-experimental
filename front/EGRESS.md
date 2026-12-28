@@ -1,0 +1,83 @@
+# Protected credentials (opt in)
+
+The front user owns registration and a separate Node process. The public
+front, sign-in, scoped application keys and launchers are unchanged. Use
+this only with a trusted front user and a separate, unprivileged agent user.
+The existing two-user split alone does not start this service.
+
+## Operating contract
+
+* Use the front user's unlocked Keychain or Secret Service session, trusted
+  PATH, binaries, environment and code outside all agent-writable directories.
+  Keep home, keyring and D-Bus session private. Disable process diagnostics,
+  core dumps, tracing, HTTP debug logs and shell tracing. Do not share a UID.
+* Give only the gate and intended agent access to a dedicated group. Provision
+  a canonical gate-owned socket directory mode 0750 beneath trusted parents,
+  e.g. /run/oh-egress, with that group. Use this group as the gate's primary
+  group so the socket (0660) is accessible. Use a supervisor with a fresh
+  runtime directory on restart. A stale socket stops startup.
+* As that trusted user run `node front/egress.mjs serve /run/oh-egress/gate.sock`.
+  No network listener, management endpoint, file fallback or TLS interception.
+  The gate reads native entries synchronously at mint and use. A slow keyring
+  can stall this separate process. Use a dedicated instance per trust domain.
+* Pipe a single token from a trusted no-echo prompt to
+  `node front/egress.mjs set GITHUB_TOKEN` or replace the name with
+  `OPENAI_API_KEY`. Never use argv, environment variables, a literal shell
+  command, a file or a conversation to supply a token. Registration emits
+  only a scoped `gate:v1:NAME:<random>` reference. Treat it as sensitive.
+  Each name has one slot. Save only that reference in the paired runtime.
+  The ordinary Secrets form is still an agent-side store. It cannot safely
+  receive a protected value. Prefer newly issued narrow credentials, retire
+  previous keys separately and start a fresh session after migration.
+* Run `node front/egress.mjs delete GITHUB_TOKEN` on the trusted side to
+  revoke the native entry before removing its agent-side reference.
+  Removing just the reference does not revoke copies. Serialize administrative
+  operations. If registration or deletion fails, stop the gate until repaired.
+  Replacement changes generation and requires distributing a new reference.
+  Requests already dispatched can complete. Restart clears every lease,
+  while references survive until rotation or deletion.
+
+## Protocol for any runtime
+
+Use HTTP over this Unix socket exclusively. POST /mint with Authorization
+Bearer followed by the reference, no body. A 200 response contains an
+opaque ohs1_ stand-in (32 random bytes, 15 minutes idle, up to 4096 active,
+oldest evicted first). Present it as a Bearer credential to one matching route.
+
+| Registration | Local route | Fixed HTTPS destination |
+| --- | --- | --- |
+| GITHUB_TOKEN | GET /github/user | api.github.com/user |
+| OPENAI_API_KEY | POST /openai/v1/chat/completions | api.openai.com/v1/chat/completions |
+
+The latter supports non-streaming gpt-4o-mini JSON. Request limit 1 MiB,
+response limit 4 MiB. The gate constructs headers and destination, never
+follows redirects and only relays successful JSON, checking for a literal
+credential in the reserialized response. Upstreams are trusted to keep
+credentials private. No general defense against a malicious recipient.
+The audit stream has time, operation, status and known slot on use only.
+Unknown or expired credentials return 401, unsupported requests 403, upstream
+failure 502 and store errors 503. Treat all errors or missing sockets as
+terminal for that request. Never retry with a real key.
+
+This protects only these explicit requests. No transparent gh, git, SSH,
+CONNECT, signing, query credentials, database, OAuth files, ACP refresh,
+streaming, custom URLs or general outbound enforcement. Direct connections
+never obtain substitution. Group members with references can use their
+grants, including incurring provider costs. There is no per-chat fence.
+
+## Verify · F14 agent access
+
+Run `node --test __tests__/scripts/egress.node.mjs` with Node 24, curl and
+OpenSSL. The test drives a temporary socket, the Secret Service adapter
+with an in-memory tool double, and a disposable loopback TLS origin. Check
+header delivery, no returned credential, scope, expiry, rotation, deletion,
+refusal, restart and audit. No developer Keychain access.
+
+Separate release gate on a disposable two-user Linux VM only. Use an empty
+temporary Secret Service session, synthetic data and the same loopback
+fixture. Confirm the trusted CLI can register, rotate and delete, the agent
+can use the socket, an unrelated user cannot connect, the agent cannot
+read the trusted directory or keyring session, and stopping the gate fails
+protected calls. Verify ownership and process isolation there. These are
+unverified OS checks. A future transparent egress project needs separate
+kernel routing, trust rollout, protocol policy and VM tests.
