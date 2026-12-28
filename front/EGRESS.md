@@ -121,7 +121,7 @@ Require HTTPS outside loopback. Disable body capture, tracing and disk
 buffering on every hop in front of /auth. Do not run simultaneous CLI,
 agent or browser changes to the shared slot.
 
-Only the **Protected GitHub token** card under Settings → Secrets talks to
+For GitHub, only the **Protected GitHub token** card under Settings → Secrets talks to
 the native store. Ordinary forms and chat requests retain their existing
 semantics. A signed-in human writer uses the local member backend, chooses
 Add secret in the card, verifies the fixed API host, repository and
@@ -143,3 +143,16 @@ once revocation is confirmed. The UI cannot verify that an independently
 edited protected row points to the current generation. Check with a fresh
 synthetic read. A legacy or mismatched native slot requires the original
 operator to reconcile it. Never paste the token into a fallback form.
+
+## Approved host cards
+
+The optional [offline host recipe](../deploy/egress/hosts/README.md)
+adds a separate card per approved HTTPS GET. Keep the private native
+store, secure local writer origin and capture restrictions above. The
+operator supplies public OH_EGRESS_TOKEN_ROUTES metadata. Each card
+identifies one exact destination and protected slot. Use only the masked
+field in the matching card. The header is fixed to Authorization Bearer.
+The existing two-step link, rotation and revoke-first deletion rules apply.
+Do not offer a grant to an untrusted or credential-reflecting endpoint.
+Outside that guest there is no routing or trust setup. Leave the variable
+unset to omit the cards and disable generic grants.

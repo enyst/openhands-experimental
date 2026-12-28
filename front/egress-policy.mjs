@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 
 import { validRepository } from "./github-reads.mjs";
 
+import { hostSlot, matchesGrant } from "./host-grants.mjs";
+
 const policies = new Map([
   [
     "GITHUB_TOKEN",
@@ -35,8 +37,10 @@ export function manage(
   value,
   repository,
   memberManaged = false,
+  grant,
 ) {
-  if (!store || !policies.has(name)) throw Error("Unsupported gate credential");
+  if (!store || (!policies.has(name) && !hostSlot(name)))
+    throw Error("Unsupported gate credential");
   const key = account(name);
   if (action === "delete") {
     // The shared Secret Service adapter tolerates clear errors. Retire the
@@ -53,11 +57,14 @@ export function manage(
     (name !== "GITHUB_TOKEN" || !validRepository(repository))
   )
     throw Error("Invalid repository");
+  if (hostSlot(name) && (!memberManaged || grant?.name !== name))
+    throw Error("Missing approved host");
   const reference = "gate:v1:" + name + ":" + randomId();
   const record = JSON.stringify({
     reference,
     value,
     repository,
+    grant,
     version: memberManaged ? randomId() : undefined,
   });
   store.write(key, record);
@@ -67,14 +74,29 @@ export function manage(
 
 export const idle = 15 * 60_000;
 
-export function registry(store, clock, repository) {
+export function registry(store, clock, repository, grants = []) {
   const leases = new Map();
   function current(reference) {
     const name = reference?.split(":")[2];
     const policy = policies.get(name);
-    if (!policy) return;
+    const grant = grants.find((item) => item.name === name);
+    if (!policy && !grant) return;
     const record = JSON.parse(store.read(account(name)));
     if (record?.reference !== reference || !valid(record.value)) return;
+    if (grant) {
+      if (!matchesGrant(grant, record.grant)) return;
+      return {
+        name,
+        value: record.value,
+        policy: {
+          host: grant.host,
+          method: "GET",
+          path: grant.path,
+          route: grant.path,
+          matchHost: true,
+        },
+      };
+    }
     if (Object.hasOwn(record, "repository")) {
       if (
         name !== "GITHUB_TOKEN" ||

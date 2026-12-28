@@ -243,7 +243,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F11 | [Provider connections](F11-provider-connections.md) | add, edit, rotate key, delete connections; profiles from a connection | `/settings/llm` | fresh run; DeepSeek key | 21 |
 | F12 | [Model router](F12-model-router.md) | meta-profiles, templates, run on first message, routing effect | `/settings/meta-llm` | LLM profiles | 26 |
 | F13 | [Agent profiles](F13-agent-profiles.md) | OpenHands and ACP profiles, editor, name rules, active profile, MCP and secret scoping | `/settings/agents` | fresh run; LLM | 27 |
-| F14 | [Secrets](F14-secrets.md) | list, add, edit, rename, delete, agent access | `/settings/secrets` | LLM for agent access, paired Local builds for protected edits | 18 |
+| F14 | [Secrets](F14-secrets.md) | list, add, edit, rename, delete, agent access | `/settings/secrets` | LLM for agent access, paired Local builds for protected edits | 19 |
 | F15 | [Condenser, agent context and verification](F15-agent-behavior-settings.md) | condenser fields, agent context, confirmation mode and critic, their effect on runs | `/settings/condenser`, `/agent-context`, `/verification`, `/runtime` | LLM for the effects | 26 |
 | F16 | [Application settings](F16-application-settings.md) | language, theme, analytics, sound, checklist, quiet conversation view, title model, voice input, git identity | `/settings/app` | LLM for title and git checks | 24 |
 | F17 | [Customize hub and MCP servers](F17-mcp-servers.md) | catalog, install, test, edit, delete, custom servers, agent use | **Customize**, `/mcp` | `uvx`/`npx`; LLM | 34 |
@@ -268,7 +268,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F36 | [Project documents and channels](F36-documents.md) | Markdown documents with versions and authors, comments on quoted text, agent replies and resolves, stale saves refused, channels in the sidebar and their pages, read-member view | **Open** on a project file, `/projects/<id>/files/<name>`, sidebar Channels and its +, `/channels/<name>` | `projects` flag; Agent Server with the document routes (enyst/openhands-agent-server#64); real LLM for the agent loop | 10 |
 | F37 | [Connections](F37-connections.md) | connecting Slack, asking the agent from a channel or direct message, who can use it, approvals, pause, revoked key, disconnect, read view | Settings → **Connections**, command menu, `/settings/connections`; Slack | F33's stand-in run and the Slack stand-in; LLM | 11 |
 
-37 families, 1024 sub-features. `control-openhands map ids` lists every ID with its file.
+37 families, 1025 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 

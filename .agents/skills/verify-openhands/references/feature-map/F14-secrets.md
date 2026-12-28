@@ -5,7 +5,7 @@ adds, edits and deletes them under Settings → Secrets; saved values are never
 shown again, and every new conversation receives them as environment variables.
 For opt-in protected slots, Local Settings stores a reference. A supported
 command gets a short-lived stand-in from the gate. Never enter a native key in the ordinary form.
-The optional protected GitHub card writes directly to the member front.
+The optional protected GitHub and host cards write directly to the member front.
 
 Source: `src/api/member-github.ts`, `front/member-github.mjs`, `src/routes/secrets-settings.tsx`, `src/components/features/settings/secrets-settings/`, `src/api/secrets-service.ts`, `src/components/features/conversation/secret-request-card.tsx`, `src/services/secret-request.ts`, `src/stores/secret-request-store.ts`, `src/constants/secret-request.ts`, `src/api/request-secret-client-tool.ts`.
 
@@ -33,6 +33,8 @@ Server: F18.
 - `F14.protected-replace`: Edit rejects ordinary text and references for another slot, accepts a matching replacement and lets the user remove the row.
 
 - `F14.protected-member`: the optional writer-only card registers, rotates and revokes a GitHub PR token on this host.
+
+- `F14.protected-host`: each configured HTTPS GET has a writer-only token card and a named protected slot.
 
 ## How to get to it (user POV)
 
@@ -218,6 +220,22 @@ Preconditions:
   Confirm native revocation, no remaining GITHUB_TOKEN row and no success
   with an old lease. A read member or signed-in agent must have no card.
   With storage unavailable require an error without a fallback write.
+
+- **Approved host (`F14.protected-host`).** Follow deploy/egress/hosts/README.md
+  with the synthetic reports.example.test route in a disconnected guest.
+  Sign in as a human writer and open Settings → Secrets at 390 and 1080 px.
+  Check the host, slot and exact GET path. Click `testid=host-OH_HOST_REPORTS-open`
+  and verify Authorization Bearer and an empty masked
+  `testid=host-OH_HOST_REPORTS-token`. Without tracing or recording, have
+  the harness fill its synthetic value, click `testid=host-OH_HOST_REPORTS-save`
+  and reload. Require protected scope, no readback and no ordinary unlink
+  action for the slot. Send lab-run-terminal-host in a new scoped
+  conversation. Require the synthetic status. Edit with a fresh fixture
+  and repeat. Click `testid=host-OH_HOST_REPORTS-delete` then
+  `testid=confirmation-modal >> testid=confirm-button`. Check revocation,
+  no reports row and either remaining rows or `testid=secrets-empty`.
+  Check a reader has no card or retry error. Unavailable storage must
+  show a writer error and never fall back to ordinary storage.
 
 ## Gotchas
 

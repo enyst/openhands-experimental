@@ -2015,6 +2015,65 @@ describe("protected GitHub registration", () => {
     expect(host.toAgentServer).toHaveLength(0);
   });
 
+  it("limits named host changes to the configured grant and signed-in writer", async () => {
+    const path = "/auth/protected-hosts";
+    const grant = {
+      name: "OH_HOST_REPORTS",
+      host: "reports.example.test",
+      path: "/v1/status",
+    };
+    const keyring = keyringWithSecrets();
+    const account = "canvas-egress-v1-" + grant.name;
+    let entry: string | null = null;
+    const read = keyring.read;
+    keyring.read = (key) => (key === account ? entry : read(key));
+    keyring.write = (key, value) => {
+      if (key !== account) throw Error();
+      entry = value;
+    };
+    keyring.remove = () => {
+      entry = null;
+    };
+    const host = await startHost(
+      { OH_EGRESS_TOKEN_ROUTES: JSON.stringify([grant]) },
+      { keyring },
+    );
+    const writer = await signedInWriter(host);
+    const create = { ...grant, version: null, token: "fixture-host-token" };
+    expect((await browser(host).post(path, create)).status).toBe(401);
+    const agent = browser(host);
+    const key = await makeKey(writer, "write");
+    expect(
+      (
+        await agent.post(
+          "/auth/key-session",
+          {},
+          { Authorization: "Bearer " + key.secret },
+        )
+      ).status,
+    ).toBe(204);
+    expect((await agent.post(path, create)).status).toBe(403);
+    expect(
+      (await writer.post(path, { ...create, path: "/other" })).status,
+    ).toBe(409);
+    const created = await writer.post(path, create);
+    expect(await created.json()).toEqual({
+      reference: expect.stringMatching(/^gate:v1:OH_HOST_REPORTS:[\w-]{43}$/),
+    });
+    const current = await (await writer.get(path)).json();
+    expect(current).toEqual({
+      grants: [{ ...grant, version: expect.stringMatching(/^[\w-]{43}$/) }],
+    });
+    expect((await writer.send("DELETE", path, current.grants[0])).status).toBe(
+      204,
+    );
+    expect(entry).toBeNull();
+    expect(
+      readFileSync(join(host.stateDir, "audit.jsonl"), "utf8"),
+    ).not.toContain(create.token);
+    expect(host.toAgentServer).toHaveLength(0);
+  });
+
   it("stores only with a native adapter and never echoes a token or discloses a stored reference", async () => {
     // Use the real adapter contract with an in-memory backend for this slot.
     const keyring = keyringWithSecrets();

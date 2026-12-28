@@ -27,7 +27,7 @@ def check(*, uid, owner, host, current, interfaces, status, environment):
         "OPENAI_API_KEY",
     }
     if forbidden.intersection(environment) or any(
-        key.startswith("OH_SESSION_API_KEYS_") for key in environment
+        key.startswith(("OH_SESSION_API_KEYS_", "OH_HOST_")) for key in environment
     ):
         raise ValueError("unexpected service environment")
 

@@ -3,9 +3,12 @@ import { ShieldCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  changeGitHub,
+  changeRegistration,
   githubHeader,
   githubMetadata,
+  hostMetadata,
+  WriterRequired,
+  type HostRegistration,
   githubSlot,
   isMemberHost,
   type Registration,
@@ -29,21 +32,38 @@ export function useGitHubRegistration() {
     queryFn: githubMetadata,
     refetchOnWindowFocus: false,
   });
+  const hosts = useQuery({
+    queryKey: ["protected-hosts", backend.id, backend.connectionRevision],
+    enabled,
+    retry: false,
+    gcTime: 0,
+    queryFn: hostMetadata,
+    refetchOnWindowFocus: false,
+  });
   return {
+    hosts:
+      enabled && !(hosts.error instanceof WriterRequired)
+        ? (hosts.data ?? [])
+        : [],
+    hostPending:
+      enabled && (hosts.isPending || hosts.isFetching || hosts.isError),
+    hostError:
+      enabled && hosts.isError && !(hosts.error instanceof WriterRequired),
+    denied: enabled && query.error instanceof WriterRequired,
     registration: enabled ? query.data : null,
     unavailable: enabled && query.isError,
     checking: enabled && (query.isPending || query.isFetching),
   };
 }
 
-export function GitHubToken({
+export function ProtectedToken({
   registration,
   existing,
   unavailable,
   pending,
   setPending,
 }: {
-  registration?: Registration | null;
+  registration?: Registration | HostRegistration | null;
   existing?: CustomSecretWithoutValue;
   unavailable: boolean;
   pending: boolean;
@@ -54,6 +74,10 @@ export function GitHubToken({
   const field = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"edit" | "delete" | null>(null);
   const [failed, setFailed] = useState(false);
+  const hostGrant =
+    registration && "name" in registration ? registration : null;
+  const slot = hostGrant?.name ?? githubSlot;
+  const id = hostGrant ? `host-${slot}` : "protected";
   const installed = !!registration?.version;
   const occupied = !!existing && (!installed || existing.scope !== GATE_SCOPE);
   const error = (
@@ -72,35 +96,44 @@ export function GitHubToken({
     setPending(true);
     setFailed(false);
     try {
-      await changeGitHub(registration, token);
+      await changeRegistration(registration, token);
     } catch {
       setFailed(true);
     } finally {
       await Promise.all(
-        ["protected-github", "secrets", "secrets-search"].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          "protected-hosts",
+          "protected-github",
+          "secrets",
+          "secrets-search",
+        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
       setPending(false);
     }
   };
   return (
     <section
-      aria-label={t(I18nKey.SECRETS$GITHUB_TITLE)}
-      data-testid="protected-github"
+      aria-label={t(
+        hostGrant ? I18nKey.SECRETS$HOST_TOKEN : I18nKey.SECRETS$GITHUB_TITLE,
+      )}
+      data-testid={hostGrant ? id : "protected-github"}
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-sm font-medium">
           <ShieldCheck aria-hidden className="size-4" />
-          {t(I18nKey.SECRETS$GITHUB_TITLE)}
+          {t(
+            hostGrant
+              ? I18nKey.SECRETS$HOST_TOKEN
+              : I18nKey.SECRETS$GITHUB_TITLE,
+          )}
         </h3>
         {mode !== "edit" && (
           <div className="flex flex-wrap gap-2">
             {installed && (
               <BrandButton
                 type="button"
-                testId="protected-delete"
+                testId={hostGrant ? id + "-delete" : "protected-delete"}
                 variant="ghost-danger"
                 isDisabled={pending || unavailable}
                 onClick={() => setMode("delete")}
@@ -111,7 +144,7 @@ export function GitHubToken({
             {!occupied && (
               <BrandButton
                 type="button"
-                testId="protected-open"
+                testId={hostGrant ? id + "-open" : "protected-open"}
                 variant="secondary"
                 isDisabled={pending || unavailable}
                 onClick={() => setMode("edit")}
@@ -127,19 +160,31 @@ export function GitHubToken({
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <div>
           {t(I18nKey.BACKEND$HOST_LABEL)}
-          <div className="font-mono">{registration.host}</div>
+          <div className="break-all font-mono" dir="ltr">
+            {registration.host}
+          </div>
         </div>
         <div>
-          {t(I18nKey.CONVERSATION$REPOSITORY)}
-          <div className="break-all font-mono">{registration.repository}</div>
+          {hostGrant ? (
+            <code>{`${hostGrant.name} · GET`}</code>
+          ) : (
+            t(I18nKey.CONVERSATION$REPOSITORY)
+          )}
+          <div className="break-all font-mono">
+            {"repository" in registration
+              ? registration.repository
+              : registration.path}
+          </div>
         </div>
       </div>
       <p className="text-sm text-tertiary-light">
-        {t(I18nKey.SECRETS$GITHUB_SCOPE)}
+        {t(
+          hostGrant ? I18nKey.SECRETS$HOST_SCOPE : I18nKey.SECRETS$GITHUB_SCOPE,
+        )}
       </p>
       {occupied && (
         <p role="status">
-          {githubSlot} · {t(I18nKey.SECRETS$SECRET_ALREADY_EXISTS)}
+          {slot} · {t(I18nKey.SECRETS$SECRET_ALREADY_EXISTS)}
         </p>
       )}
       {mode === "edit" && !occupied && (
@@ -156,12 +201,12 @@ export function GitHubToken({
             <code>{githubHeader}</code>
           </p>
           <label className="flex flex-col gap-1 text-sm">
-            {githubSlot}
+            {slot}
             <input
               ref={field}
               className={formControlSettingsFieldClassName}
               type="password"
-              data-testid="protected-token"
+              data-testid={hostGrant ? id + "-token" : "protected-token"}
               autoComplete="new-password"
               spellCheck={false}
               required
@@ -182,7 +227,7 @@ export function GitHubToken({
             <BrandButton
               type="submit"
               variant="primary"
-              testId="protected-save"
+              testId={hostGrant ? id + "-save" : "protected-save"}
               isDisabled={pending || unavailable}
             >
               {installed

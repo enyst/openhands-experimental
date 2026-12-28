@@ -5,7 +5,7 @@ import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
 import { useSearchSecrets } from "#/hooks/query/use-get-secrets";
 import { useDeleteSecret } from "#/hooks/mutation/use-delete-secret";
 import {
-  GitHubToken,
+  ProtectedToken,
   useGitHubRegistration,
 } from "#/components/features/settings/secrets-settings/github-token";
 import { githubSlot } from "#/api/member-github";
@@ -43,20 +43,32 @@ export function SecretsSettingsScreen() {
     onLoadMore,
   } = useSearchSecrets();
 
-  const { registration, unavailable, checking } = useGitHubRegistration();
+  const {
+    registration,
+    unavailable,
+    checking,
+    denied,
+    hosts,
+    hostPending,
+    hostError,
+  } = useGitHubRegistration();
   const [changingRegistration, setChangingRegistration] = React.useState(false);
   const existing = allSecrets?.find((secret) => secret.name === githubSlot);
   // An ordinary delete only unlinks the row. Never offer it while native
   // ownership is unknown, or between revocation and the list refresh.
-  const managed =
-    existing?.scope === GATE_SCOPE &&
-    (checking ||
-      unavailable ||
-      changingRegistration ||
-      !!registration?.version);
-  const secrets = managed
-    ? allSecrets.filter((secret) => secret !== existing)
-    : allSecrets;
+  const managed = (secret: { name: string; scope?: string }) =>
+    secret.scope === GATE_SCOPE &&
+    ((secret.name === githubSlot &&
+      (checking ||
+        unavailable ||
+        changingRegistration ||
+        !!registration?.version)) ||
+      (secret.name.startsWith("OH_HOST_") &&
+        (hostPending ||
+          changingRegistration ||
+          hosts.some((h) => h.name === secret.name && h.version))));
+  const secrets = allSecrets?.filter((secret) => !managed(secret));
+  const protectedRows = allSecrets?.some(managed);
 
   const { mutate: deleteSecret } = useDeleteSecret();
 
@@ -102,7 +114,11 @@ export function SecretsSettingsScreen() {
   };
 
   const onConfirmDeleteSecret = () => {
-    if (selectedSecret === githubSlot && managed) {
+    if (
+      allSecrets?.some(
+        (secret) => secret.name === selectedSecret && managed(secret),
+      )
+    ) {
       setConfirmationModalIsVisible(false);
       return;
     }
@@ -150,14 +166,31 @@ export function SecretsSettingsScreen() {
         </div>
       ) : null}
 
-      {view === "list" && !isLoadingSecrets && (
-        <GitHubToken
+      {view === "list" && !isLoadingSecrets && !denied && (
+        <ProtectedToken
           registration={registration}
           existing={existing}
           unavailable={unavailable}
           pending={changingRegistration}
           setPending={setChangingRegistration}
         />
+      )}
+      {view === "list" &&
+        !isLoadingSecrets &&
+        hosts.map((grant) => (
+          <ProtectedToken
+            key={grant.name}
+            registration={grant}
+            existing={allSecrets?.find((secret) => secret.name === grant.name)}
+            unavailable={hostError}
+            pending={changingRegistration}
+            setPending={setChangingRegistration}
+          />
+        ))}
+      {view === "list" && hostError && hosts.length === 0 && (
+        <p role="alert" className="text-sm text-feedback-error">
+          {t(I18nKey.SECRETS$GITHUB_FAILURE)}
+        </p>
       )}
       {isFormView ? (
         <div className="flex flex-col gap-2">
@@ -170,7 +203,7 @@ export function SecretsSettingsScreen() {
         </div>
       ) : null}
 
-      {(isLoadingSecrets || (checking && managed)) && view === "list" && (
+      {(isLoadingSecrets || (checking && protectedRows)) && view === "list" && (
         <ul>
           <SecretListItemSkeleton />
           <SecretListItemSkeleton />
@@ -180,7 +213,7 @@ export function SecretsSettingsScreen() {
 
       {view === "list" &&
         !isLoadingSecrets &&
-        !managed &&
+        !protectedRows &&
         secrets?.length === 0 && (
           <div
             data-testid="secrets-empty"

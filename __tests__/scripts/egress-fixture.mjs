@@ -11,7 +11,9 @@ import { manage, listen } from "../../front/egress.mjs";
 // No platform auto-detection or native session, even on a developer Mac.
 import { syntheticPull } from "../../deploy/egress/verify/pull.mjs";
 
-export async function fixture(t, repository) {
+import { memberHosts } from "../../front/member-github.mjs";
+
+export async function fixture(t, repository, routes) {
   const entries = new Map();
   const keyring = createSecretServiceStore({
     run(_exe, [op, ...args], options) {
@@ -62,6 +64,8 @@ export async function fixture(t, repository) {
     ]);
     res.setHeader("x-private", value);
     if (mode === "redirect") res.writeHead(302, { location: "/other" });
+    if (mode === "ok" && req.headers.host.endsWith(".example.test"))
+      return res.end(JSON.stringify({ status: "synthetic" }));
     if (mode === "ok" && req.url.startsWith("/repos/"))
       return res.end(JSON.stringify(syntheticPull(req.url)));
     res.end(
@@ -98,6 +102,7 @@ export async function fixture(t, repository) {
   const start = () =>
     listen(socket, keyring, {
       repository,
+      routes,
       clock: () => now,
       audit: (event) => audit.push(event),
       send: (options, callback) =>
@@ -131,11 +136,25 @@ export async function fixture(t, repository) {
     audit,
     seen,
     register,
+    host: (method, input) => memberHosts(keyring, routes, method, input),
+    registerHost(grant) {
+      const token = "fixture-" + randomBytes(30).toString("hex");
+      const result = memberHosts(keyring, routes, "POST", {
+        version: null,
+        ...grant,
+        token,
+      });
+      if (result.status !== 200) throw Error("Registration failed");
+      values.push(token);
+      expected.set(grant.host, token);
+      return result.body.reference;
+    },
     remove: () => manage(keyring, "delete", "GITHUB_TOKEN"),
     advance: (minutes) => {
       now += minutes * 60_000;
     },
-    restart: async () => {
+    restart: async (nextRoutes = routes) => {
+      routes = nextRoutes;
       await close();
       gate = await start();
     },
