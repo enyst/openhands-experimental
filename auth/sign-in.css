@@ -60,9 +60,12 @@ body::before {
   width: 100%;
   height: auto;
 }
+.figure .experiment {
+  transform: scaleX(-1);
+}
 .figure .brand {
   position: absolute;
-  left: 2%;
+  right: 2%;
   top: 28%;
   width: 19%;
 }
