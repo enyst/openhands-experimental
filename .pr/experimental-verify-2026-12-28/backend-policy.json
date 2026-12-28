@@ -1,7 +1,8 @@
 {
-  "canvasPin": "e292491db7313007320a7cc777a57eb27c9ac55577949e16fb8e03fd5152b29a",
+  "canvasPin": "627c2b107d1512bdd0de3e37ef0ee68bfe0e69c36bfedf5bec9800c64befc41e",
   "serverSource": {
-    "pinnedServer": "99d282b3321be1d3083a1fdf9b12ec64f6c6f20ef332faca0307583806c06132",
+    "pinnedServer": "cca8bf29627a6dc963632fb784fc8ce1de2826031e0b0795bccaf547b07305fe",
+    "installation": "editable",
     "packages": {
       "agent_server": {
         "source": "openhands-agent-server/openhands/agent_server",
@@ -19,8 +20,7 @@
         "source": "openhands-workspace/openhands/workspace",
         "matchesPinnedCheckout": true
       }
-    },
-    "installation": "editable"
+    }
   },
   "runtimeVersions": {
     "agentServer": "1.67.0",
@@ -28,13 +28,13 @@
   },
   "doctor": {
     "default": [
-      "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
-      "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
+      "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas-cu",
+      "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas-cu",
       "port ingress:18800 listening: open",
       "port agentServer:18801 listening: open",
       "port frontend:18803 listening: open",
-      "served build matches this checkout's build inputs: served=dd21a8af6a53f2ed run=dd21a8af6a53f2ed revision=e292491db731",
-      "checkout build inputs unchanged since launch: launch=dd21a8af6a53f2ed now=dd21a8af6a53f2ed",
+      "served build matches this checkout's build inputs: served=218d78f63b65a264 run=218d78f63b65a264 revision=627c2b107d15",
+      "checkout build inputs unchanged since launch: launch=218d78f63b65a264 now=218d78f63b65a264",
       "unauthenticated API rejected: status=401",
       "authenticated settings readable: status=200",
       "agent-server reachable: version=1.67.0",
@@ -43,13 +43,13 @@
       "UI loads without page errors: markers=none pageErrors=0 testidsInDom=0 (hidden included)"
     ],
     "disabled": [
-      "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
-      "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas/bi",
+      "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas-cu",
+      "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/experimental-verify-2026-12-28/canvas-cu",
       "port ingress:18800 listening: open",
       "port agentServer:18801 listening: open",
       "port frontend:18803 listening: open",
-      "served build matches this checkout's build inputs: served=dd21a8af6a53f2ed run=dd21a8af6a53f2ed revision=e292491db731",
-      "checkout build inputs unchanged since launch: launch=dd21a8af6a53f2ed now=dd21a8af6a53f2ed",
+      "served build matches this checkout's build inputs: served=218d78f63b65a264 run=218d78f63b65a264 revision=627c2b107d15",
+      "checkout build inputs unchanged since launch: launch=218d78f63b65a264 now=218d78f63b65a264",
       "unauthenticated API rejected: status=401",
       "authenticated settings readable: status=200",
       "agent-server reachable: version=1.67.0",
@@ -61,14 +61,14 @@
   "bootBrowser": {
     "desktop": {
       "status": 200,
-      "marker": "dd21a8af6a53f2ed",
+      "marker": "218d78f63b65a264",
       "width": 1440,
       "height": 1000,
       "path": "/conversations"
     },
     "phone": {
       "status": 200,
-      "marker": "dd21a8af6a53f2ed",
+      "marker": "218d78f63b65a264",
       "width": 390,
       "height": 844,
       "path": "/conversations"
@@ -81,9 +81,10 @@
       "viewport": "desktop",
       "servedBuild": {
         "status": 200,
-        "marker": "dd21a8af6a53f2ed",
+        "marker": "218d78f63b65a264",
         "width": 1440,
-        "height": 1000
+        "height": 1000,
+        "path": "/conversations"
       },
       "connected": true,
       "selectedBackend": "Local",
@@ -103,9 +104,10 @@
       "viewport": "phone",
       "servedBuild": {
         "status": 200,
-        "marker": "dd21a8af6a53f2ed",
+        "marker": "218d78f63b65a264",
         "width": 390,
-        "height": 844
+        "height": 844,
+        "path": "/conversations"
       },
       "connected": true,
       "selectedBackend": "Local",
@@ -125,9 +127,10 @@
       "viewport": "desktop",
       "servedBuild": {
         "status": 200,
-        "marker": "dd21a8af6a53f2ed",
+        "marker": "218d78f63b65a264",
         "width": 1440,
-        "height": 1000
+        "height": 1000,
+        "path": "/conversations"
       },
       "connected": true,
       "selectedBackend": "Local",
@@ -147,9 +150,10 @@
       "viewport": "phone",
       "servedBuild": {
         "status": 200,
-        "marker": "dd21a8af6a53f2ed",
+        "marker": "218d78f63b65a264",
         "width": 390,
-        "height": 844
+        "height": 844,
+        "path": "/conversations"
       },
       "connected": true,
       "selectedBackend": "Local",
