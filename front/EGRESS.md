@@ -65,7 +65,34 @@ streaming, custom URLs or general outbound enforcement. Direct connections
 never obtain substitution. Group members with references can use their
 grants, including incurring provider costs. There is no per-chat fence.
 
-## Verify · F14 agent access
+## Verify · F14 protected create, list, edit and agent access
+
+Use [Server #83](https://github.com/enyst/openhands-agent-server/pull/83)
+with the scoped lookup and description-edit changes. Local Settings → Secrets
+accepts **references only** for this workflow. A new secret without a gate
+reference is still an ordinary agent-side secret. GitHub /user here is a
+synthetic transport smoke. It confers no repository authorization.
+
+1. In a disposable test profile, save the synthetic registration as GITHUB_TOKEN.
+   Reload. Only the name, description and gate scope may return in the list.
+2. Edit the description with Value blank. The name stays fixed. The typed client
+   sends the reserved `gate:v1:keep` instruction without fetching a value.
+   A missing entry must fail. Try a synthetic mismatched slot and an ordinary
+   replacement. Save stays disabled. A fresh matching reference can replace it.
+3. Launch a conversation with the entry in scope. The lookup carries only the
+   scope and relative URL, plus ordinary lookup metadata. Local launch stops if
+   the list request fails because the protected set is then unknown. Verify the
+   command and unavailable-gate cases in Server docs/protected-credentials.md.
+4. Delete the synthetic registration in the trusted process, then the entry
+   in Settings. A scoped lookup in the old conversation must fail.
+
+For repeatable component and client checks, run
+
+```sh
+npm test -- __tests__/api/secrets-service.test.ts __tests__/api/agent-server-adapter.test.ts __tests__/components/features/settings/secrets-settings __tests__/routes/secrets-settings.test.tsx src/api/no-direct-agent-server-calls.test.ts
+```
+
+## Verify · Gate transport
 
 Run `node --test __tests__/scripts/egress.node.mjs` with Node 24, curl and
 OpenSSL. The test drives a temporary socket, the Secret Service adapter

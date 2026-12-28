@@ -1114,13 +1114,18 @@ function buildConfiguredConversationSettings(options: {
 
 interface LookupSecret {
   kind: "LookupSecret";
+  scope?: string;
   url: string;
   headers?: Record<string, string>;
   description?: string;
 }
 
 /** A custom secret's public identity — name + optional description, no value. */
-export type CustomSecretInput = { name: string; description?: string };
+export type CustomSecretInput = {
+  name: string;
+  description?: string;
+  scope?: string;
+};
 
 type StartConversationPayloadBase = Record<string, unknown> & {
   workspace: WorkspacePayload;
@@ -1234,6 +1239,7 @@ export function buildCustomSecrets(
     const lookupSecret: LookupSecret = {
       kind: "LookupSecret",
       url: `/api/settings/secrets/${encodeURIComponent(secret.name)}`,
+      ...(secret.scope ? { scope: secret.scope } : {}),
       description: secret.description,
     };
     if (Object.keys(headers).length > 0) {
@@ -1668,7 +1674,7 @@ export async function buildStartPlanningConversationRequestWithEncryptedSettings
   const [settingsResult, customSecrets, profileSkillSelection] =
     await Promise.all([
       SettingsService.getSettingsForConversation(),
-      SecretsService.getSecrets(),
+      SecretsService.getSecretsOrThrow(),
       resolveAgentProfileSkillEnablement(options.parentAgentProfileId),
     ]);
 
@@ -1761,7 +1767,7 @@ export async function buildStartConversationRequestWithEncryptedSettings(options
     skillEnablement,
   ] = await Promise.all([
     SettingsService.getSettingsForConversation(),
-    SecretsService.getSecrets(),
+    SecretsService.getSecretsOrThrow(),
     fetchBackendServerInfo(),
     options.hooksProjectDir === null
       ? Promise.resolve(null)

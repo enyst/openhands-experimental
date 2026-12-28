@@ -62,6 +62,24 @@ describe("SecretsService", () => {
     expect(mockListSecrets).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps protected metadata edits on the server", async () => {
+    const name = "GITHUB_TOKEN";
+    mockListSecrets.mockResolvedValue({
+      secrets: [{ name, scope: "gate:v1" }],
+    });
+    expect(await SecretsService.getSecretsOrThrow()).toEqual([
+      { name, scope: "gate:v1" },
+    ]);
+    await SecretsService.updateSecret(name, name, "edited", "gate:v1:keep");
+    expect(mockGetSecret).not.toHaveBeenCalled();
+    expect(mockUpsertSecret).toHaveBeenCalledWith({
+      name,
+      description: "edited",
+      value: "gate:v1:keep",
+    });
+    expect(mockDeleteSecret).not.toHaveBeenCalled();
+  });
+
   it("preserves the existing value when updating description", async () => {
     // Arrange
     mockGetSecret.mockResolvedValue("keep-this");

@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { savedSecretMetadata } from "#/api/protected-secret";
 import { SecretsService } from "#/api/secrets-service";
 import type { CustomSecretInput } from "#/api/agent-server-adapter";
 
@@ -38,7 +39,8 @@ export const useUpdateSecret = (options?: {
     }: UpdateSecretVariables) =>
       SecretsService.updateSecret(secretToEdit, name, description, value),
     onSuccess: onSuccess
-      ? (_data, { name, description }) => onSuccess({ name, description })
+      ? (_data, { name, description, value }) =>
+          onSuccess(savedSecretMetadata(name, description, value))
       : undefined,
   });
 };
