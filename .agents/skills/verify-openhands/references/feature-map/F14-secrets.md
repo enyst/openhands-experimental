@@ -1,8 +1,11 @@
 # F14 — Secrets
 
-Secrets are named values the agent can use during conversations. A user lists,
+Ordinary secrets are named values the agent can use during conversations. A user lists,
 adds, edits and deletes them under Settings → Secrets; saved values are never
 shown again, and every new conversation receives them as environment variables.
+For opt-in protected slots, Local Settings stores a reference. A supported
+command gets a short-lived stand-in from the gate. Never enter a native key
+in Canvas.
 
 Source: `src/routes/secrets-settings.tsx`, `src/components/features/settings/secrets-settings/`, `src/api/secrets-service.ts`, `src/components/features/conversation/secret-request-card.tsx`, `src/services/secret-request.ts`, `src/stores/secret-request-store.ts`, `src/constants/secret-request.ts`, `src/api/request-secret-client-tool.ts`.
 
@@ -25,6 +28,10 @@ Server: F18.
 - `F14.agent-request`: in a local conversation the agent's `request_secret` tool adds a **The agent needs a secret** card in the chat, right after the tool call, with its reason and the name prefilled; it does not block the conversation, so the agent can keep working and the user answers when ready. Add secret saves it, attaches it to the running conversation and reports `saved` to the agent, Cancel reports `not_saved`. A name that is already saved also gets a card (next row); only the user's answer reports to the agent. The value never reaches the agent's events.
 - `F14.agent-request-replace`: when the agent requests a name that is already saved, the card stays pending with the name prefilled, an empty masked **Value** that is required, and the submit button labelled **Edit secret** (disabled until a value is typed). Saving replaces the stored value, attaches it to the running conversation and reports `saved`; changing the name to another saved name is refused with `Secret already exists`; Cancel writes nothing, keeps the old value and reports `not_saved`. The old value is never fetched or shown.
 
+- `F14.protected-create`: saving a synthetic GitHub reference in Local Settings persists protected metadata without exposing the reference in the list.
+- `F14.protected-edit`: the name stays fixed and a description-only edit retains protection without reading the stored value.
+- `F14.protected-replace`: Edit rejects ordinary text and references for another slot, accepts a matching replacement and lets the user remove the row.
+
 ## How to get to it (user POV)
 
 - Sidebar settings gear (`backend-selector-settings-link`), then **Secrets** in the settings navigation (`sidebar-settings-/settings/secrets`).
@@ -40,6 +47,7 @@ Preconditions:
 - No secret named `QA_TMP_SECRET`, `QA_AGENT_SECRET`, `QA_RENAMED_SECRET` or `QA_BACK_SECRET` exists (`control-openhands api GET /api/settings/secrets`).
 - `F14.agent-access`, `F14.rename`, `F14.edit-value` and `F14.agent-request` need an active LLM profile (`control-openhands llm preset deepseek`).
 - No secret named `QA_REQ_SECRET` or `QA_REQ_CANCEL` exists, for `F14.agent-request`.
+- For the three protected cases only, use a disposable Local run with protected edits in Canvas ([#126](https://github.com/enyst/openhands-experimental/pull/126)) and scoped secret metadata in Agent Server ([#83](https://github.com/enyst/openhands-agent-server/pull/83)). Record both revisions. Mark these cases blocked on an unsupported pair or if `control-openhands api GET /api/settings/secrets` already lists a name or description containing `GITHUB_TOKEN`. Run them in order as the local write member (`control-openhands login --link`). They need no model or gate. Use only the unregistered examples below, never a working reference. Do not start a conversation with these entries.
 
 - **Open the list (`F14.list`).** Navigate from the sidebar. Run `control-openhands browser click 'testid=backend-selector-settings-link'`, `control-openhands browser click 'testid=sidebar-settings-/settings/secrets'`, then `control-openhands browser count 'testid=secret-item >> has-text=OPENHANDS_AUTOMATION_API_KEY'`. The count is `1` and the URL is `/settings/secrets`.
 - **Command-menu entry (`F14.list`).** Run `control-openhands browser goto /` (the previous bullet left `/settings/secrets`, which would make the URL check pass vacuously), then `control-openhands browser press Control+k`, `control-openhands browser type 'testid=command-menu >> role=combobox' Secrets`, `control-openhands browser press Enter`, then `control-openhands browser url`. The URL ends in `/settings/secrets`.
@@ -103,7 +111,95 @@ Preconditions:
   test "$(sha256sum < "$PRIV/settings.json")" = "$SETTINGS_SHA"
   ```
 
+- **Add a protected reference (`F14.protected-create`).** Open Settings → Secrets
+  with `control-openhands browser goto /settings/secrets`. Use the reserved
+  name exactly. A new ordinary value under that name would remain unprotected.
+
+  ```sh
+  control-openhands browser click 'testid=add-secret-button'
+  control-openhands browser fill 'testid=add-secret-form >> testid=name-input' GITHUB_TOKEN
+  control-openhands browser fill 'testid=add-secret-form >> testid=value-input' gate:v1:GITHUB_TOKEN:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  control-openhands browser fill 'testid=add-secret-form >> testid=description-input' 'QA protected'
+  control-openhands browser click 'testid=add-secret-form >> testid=submit-button'
+  control-openhands browser wait 'testid=add-secret-form' --state detached
+  control-openhands browser reload
+  control-openhands browser wait 'testid=secret-item >> has-text=GITHUB_TOKEN'
+  control-openhands browser count 'testid=secret-item >> has-text=GITHUB_TOKEN'
+  control-openhands browser text 'testid=secret-item >> has-text=GITHUB_TOKEN'
+  control-openhands api GET /api/settings/secrets
+  ```
+
+  Expect one row with `QA protected`. The listing includes the name,
+  description and scope `gate:v1`. Neither view includes a value or reference.
+
+- **Change just the description (`F14.protected-edit`).** Open the row from
+  the previous step. Name and Save start disabled. Value is masked with length
+  zero. The form warns against entering a real key.
+
+  ```sh
+  control-openhands browser network --clear
+  control-openhands browser click 'testid=secret-item >> has-text=GITHUB_TOKEN >> testid=edit-secret-button'
+  control-openhands browser snapshot 'testid=edit-secret-form'
+  control-openhands browser viewport phone
+  control-openhands browser bbox 'testid=edit-secret-form'
+  control-openhands browser screenshot --feature F14.protected-edit --name warning
+  control-openhands browser viewport desktop
+  control-openhands browser enabled 'testid=edit-secret-form >> testid=name-input'
+  control-openhands browser enabled 'testid=edit-secret-form >> testid=submit-button'
+  control-openhands browser value 'testid=edit-secret-form >> testid=value-input'
+  control-openhands browser fill 'testid=edit-secret-form >> testid=description-input' 'QA edited'
+  control-openhands browser click 'testid=edit-secret-form >> testid=submit-button'
+  control-openhands browser wait 'testid=edit-secret-form' --state detached
+  control-openhands browser network --filter /api/settings/secrets
+  control-openhands browser reload
+  control-openhands browser text 'testid=secret-item >> has-text=GITHUB_TOKEN'
+  control-openhands api GET /api/settings/secrets
+  ```
+
+  On the phone the warning must wrap without clipping and
+  `pageHorizontalOverflow` must be `false`. Expect a successful PUT to the collection and no request to
+  `/api/settings/secrets/GITHUB_TOKEN`. Inspect methods and paths only.
+  Both views now show `QA edited`. Scope stays `gate:v1` in the listing.
+
+- **Replace and remove (`F14.protected-replace`).** Reopen Edit. Expect the
+  three Save checks below to return `false`, `false`, then `true`.
+
+  ```sh
+  control-openhands browser click 'testid=secret-item >> has-text=GITHUB_TOKEN >> testid=edit-secret-button'
+  control-openhands browser fill 'testid=edit-secret-form >> testid=value-input' qa-ordinary
+  control-openhands browser enabled 'testid=edit-secret-form >> testid=submit-button'
+  control-openhands browser fill 'testid=edit-secret-form >> testid=value-input' gate:v1:OPENAI_API_KEY:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  control-openhands browser enabled 'testid=edit-secret-form >> testid=submit-button'
+  control-openhands browser fill 'testid=edit-secret-form >> testid=value-input' gate:v1:GITHUB_TOKEN:ccccccccccccccccccccccccccccccccccccccccccc
+  control-openhands browser enabled 'testid=edit-secret-form >> testid=submit-button'
+  control-openhands browser network --clear
+  control-openhands browser click 'testid=edit-secret-form >> testid=submit-button'
+  control-openhands browser wait 'testid=edit-secret-form' --state detached
+  control-openhands browser network --filter /api/settings/secrets
+  control-openhands browser reload
+  control-openhands browser text 'testid=secret-item >> has-text=GITHUB_TOKEN'
+  control-openhands api GET /api/settings/secrets
+  ```
+
+  Require a successful PUT, the unchanged description and protected scope.
+  Clean up with `control-openhands browser click 'testid=secret-item >> has-text=GITHUB_TOKEN >> testid=delete-secret-button'`,
+  `control-openhands browser click 'testid=confirmation-modal >> testid=confirm-button'`,
+  then `control-openhands browser wait 'testid=secret-item >> has-text=GITHUB_TOKEN' --state detached`.
+  Reload and wait for the empty state or a remaining row before counting.
+
+  ```sh
+  control-openhands browser reload
+  control-openhands browser wait '[data-testid="secrets-empty"], [data-testid="secret-item"]'
+  control-openhands browser count 'testid=secret-item >> has-text=GITHUB_TOKEN'
+  control-openhands api GET /api/settings/secrets
+  ```
+
+  Expect a count of zero and no entry for `GITHUB_TOKEN` in the API listing.
+  Return to the harness agent with `control-openhands login` if that was the starting identity.
+
 ## Gotchas
+
+- These protected form checks prove metadata handling only. Removing a Canvas row does not revoke a native registration. Use the separate disposable gate and Server F18 checks for rotation, revocation, unavailable storage and scoped terminal use. A synthetic GitHub `/user` response proves transport only.
 
 - Settings nav test ids embed the route, slashes included: `sidebar-settings-/settings/secrets`. Quote the selector as written.
 
@@ -112,7 +208,7 @@ Preconditions:
 - The invalid-name check is native browser validation. It shows a tooltip that screenshots do not capture, and it leaves any earlier `Secret already exists` paragraph on screen. Assert with `validationMessage` and the API, not the paragraph.
 - The model is the weak link in the agent checks, not the product: asked to print a secret's length or last characters, deepseek-flash replies "I can't run that one" and runs nothing, and even for the equality check it may refuse to repeat `True` in its reply. Use the equality prompt and read the terminal `ObservationEvent`; `conversation events` truncates message text to about 160 characters.
 - The conversation Overview has no Secrets entry point: its "..." menu (`conversation-overview-ellipsis`) offers Workspace and Git sections only.
-- There is no empty state to reach safely: `secrets-empty` renders only with zero secrets, which means deleting the launcher-seeded key (see below).
+- Removing the only secret shows `secrets-empty`. If the launcher seeded an automation key, leave it in place and expect its row to remain.
 - Secrets saved in Settings reach only conversations started after the save. Reuse an older conversation and the variable is missing. Only `request_secret` (`F14.agent-request`, `F14.agent-request-replace`) attaches a secret to a running conversation, and only on a local backend; it attaches only what the user saves in its card, even for a name that is already saved. That includes a conversation whose agent profile uses **Choose secrets** without that name: the saved secret reaches the agent (`test -n "$QA_SECRET2" && echo present` prints `present`, also after a backend `restart`), the name is appended to the conversation's `launched_agent_profile.secret_refs` (`control-openhands api GET /api/conversations/<id>`), and the saved agent profile keeps its own list.
 - `request_secret` is registered on every new OpenHands-agent conversation this frontend launches (not on ACP agents or older conversations) and appears in Show Agent Tools & Metadata (see `F07.agent-tools-modal`). The agent learns the outcome from a hidden `[secret-request] ...` user message; read it with `conversation events <id> --kinds MessageEvent`, not from the chat.
 - At 390 px the name column truncates long names (`OPEN…`); use `browser text` on the row rather than the screenshot to read a name.
