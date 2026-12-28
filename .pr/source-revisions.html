@@ -35,9 +35,9 @@ index 3e2ae38..50c0166 100644
  test -s &quot;$BUILD_DIR/canvas/build/index.html&quot;
  &quot;$BUILD_DIR/venv/bin/python&quot; -I -c &#x27;import openhands.agent_server.api&#x27;
  ```
- 
+
  If the VM lacks the objects, transfer the exact exports from a verified checkout and compare their digests. Record both pins, lockfile digests and build paths. Make the installed builds operator-owned and readable/executable by the service.
- 
+
 +### Source revisions in Settings
 +
 +Git archive stamps the Canvas commit into the bundle via `export-subst`. Use the untouched export. A clean Git production build can also identify its commit. Development, dirty, library and unstamped builds report no Canvas revision. Set the Agent Server unit’s `OPENHANDS_BUILD_GIT_SHA` to the actual verified full `AGENT_PIN` for that installed venv. Switch or restore it with the venv on deployment or rollback. Leave it unset for unverified or modified builds. Confirm the authenticated same-origin `/server_info` returns the expected `build_git_sha`. Keep the package version for compatibility.
@@ -45,7 +45,7 @@ index 3e2ae38..50c0166 100644
 +Open Settings → Agent Canvas and compare the linked running revisions to the recorded pair. Canvas’s configured Server pin is a separate reference. Only a verified descendant on Canvas main shows a sidebar update. Server main is informational. Review the pair and use the maintenance procedure below for changes. The browser reads public commit metadata from `api.github.com` without credentials, caching results for 15 minutes. A blocked request or missing revision leaves the comparison unavailable and does not affect sign-in.
 +
  ## Deploy, check and roll back
- 
+
  1. Identify the live pair from the Canvas process directory and Agent Server interpreter. Review the **full** diff from each live pin, including intervening merges. Build and smoke-test the candidate pair with isolated state and fixtures.</pre></details></article><article id="f3"><small>src/api/agent-canvas-updates.test.ts</small><h2>Test equality, ancestry, invalid metadata and unavailable GitHub</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/api/agent-canvas-updates.test.ts#L1">Before</a> → <a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/src/api/agent-canvas-updates.test.ts#L1">After</a></p><details><summary>Inspect changes (+98 / −29)</summary><pre>diff --git a/src/api/agent-canvas-updates.test.ts b/src/api/agent-canvas-updates.test.ts
 index e2140cc..d6ad7aa 100644
 --- a/src/api/agent-canvas-updates.test.ts
@@ -61,7 +61,7 @@ index e2140cc..d6ad7aa 100644
 -}
 +import { afterEach, expect, it, vi } from &quot;vitest&quot;;
 +import { checkRevision, CANVAS_REPO } from &quot;./agent-canvas-updates&quot;;
- 
+
 +const running = &quot;a&quot;.repeat(64);
 +const main = &quot;b&quot;.repeat(64);
 +const commit = (sha: string) =&gt; ({
@@ -76,7 +76,7 @@ index e2140cc..d6ad7aa 100644
    vi.unstubAllGlobals();
 +  request.mockReset();
  });
- 
+
 -describe(&quot;fetchLatestAgentCanvasVersion&quot;, () =&gt; {
 -  it(&quot;fetches the npm registry latest dist-tag and returns the trimmed version&quot;, async () =&gt; {
 -    const fetchMock = stubFetchResponse({
@@ -103,7 +103,7 @@ index e2140cc..d6ad7aa 100644
    });
 +  expect(request).not.toHaveBeenCalled();
 +});
- 
+
 -  it(&quot;rejects when the registry responds with an error status&quot;, async () =&gt; {
 -    stubFetchResponse({ ok: false, status: 503 });
 -
@@ -119,7 +119,7 @@ index e2140cc..d6ad7aa 100644
    });
 +  expect(request).toHaveBeenCalledTimes(1);
 +});
- 
+
 -  it(&quot;rejects when the response has no usable version field&quot;, async () =&gt; {
 -    stubFetchResponse({ ok: true, json: async () =&gt; ({ version: 42 }) });
 -
@@ -207,7 +207,7 @@ index c04df39..73315de 100644
 +export const CANVAS_REPO = &quot;openhands-experimental&quot;;
 +export const SERVER_REPO = &quot;openhands-agent-server&quot;;
 +export type Repository = typeof CANVAS_REPO | typeof SERVER_REPO;
- 
+
 -export const AGENT_CANVAS_RELEASE_NOTES_URL =
 -  &quot;https://github.com/OpenHands/OpenHands/releases&quot;;
 +export interface Revision {
@@ -219,7 +219,7 @@ index c04df39..73315de 100644
 +  main?: Revision;
 +  status: &quot;current&quot; | &quot;newer&quot; | &quot;unknown&quot;;
 +}
- 
+
 -/** Literal shell commands — intentionally not localized. */
 -export const AGENT_CANVAS_UPDATE_COMMANDS = {
 -  npm: &quot;npm install -g @openhands/agent-canvas@latest&quot;,
@@ -232,7 +232,7 @@ index c04df39..73315de 100644
 +    ? value
 +    : undefined;
 +}
- 
+
 -export async function fetchLatestAgentCanvasVersion(
 -  signal?: AbortSignal,
 -): Promise&lt;string&gt; {
@@ -324,7 +324,7 @@ index f0ba231..04c4789 100644
 +++ b/src/api/running-versions-service.ts
 @@ -5,6 +5,7 @@ import type { ResolvedActiveBackend } from &quot;#/api/backend-registry/types&quot;;
  import { callCloudProxy } from &quot;#/api/cloud/proxy&quot;;
- 
+
  export interface BackendRunningVersions {
 +  buildRevision?: string;
    serviceVersion: string | null;
@@ -332,7 +332,7 @@ index f0ba231..04c4789 100644
    toolsVersion: string | null;
 @@ -12,6 +13,7 @@ export interface BackendRunningVersions {
  }
- 
+
  interface ServerInfoResponse {
 +  build_git_sha?: unknown;
    version?: unknown;
@@ -366,7 +366,7 @@ index 330c41a..d912f0f 100644
 +import { afterEach, expect, it, vi } from &quot;vitest&quot;;
  import { AgentCanvasUpdateCard } from &quot;./agent-canvas-update-card&quot;;
 +import { AgentCanvasVersionTile } from &quot;./agent-canvas-version-tile&quot;;
- 
+
 -const { fetchLatestVersionMock, getLockedCloudHostMock } = vi.hoisted(() =&gt; ({
 -  fetchLatestVersionMock: vi.fn(),
 -  getLockedCloudHostMock: vi.fn(),
@@ -391,7 +391,7 @@ index 330c41a..d912f0f 100644
 +vi.mock(&quot;#/api/running-versions-service&quot;, () =&gt; ({
 +  default: { getBackendVersions: backendVersions },
  }));
- 
+
 -vi.mock(&quot;#/api/agent-server-config&quot;, async (importOriginal) =&gt; ({
 -  ...(await importOriginal&lt;typeof import(&quot;#/api/agent-server-config&quot;)&gt;()),
 -  getLockedCloudHost: getLockedCloudHostMock,
@@ -404,7 +404,7 @@ index 330c41a..d912f0f 100644
 +    },
 +  }),
  }));
- 
+
  function renderCard() {
 -  const queryClient = new QueryClient();
    return render(
@@ -415,7 +415,7 @@ index 330c41a..d912f0f 100644
      &lt;/QueryClientProvider&gt;,
    );
  }
- 
+
 -beforeEach(() =&gt; {
 -  getLockedCloudHostMock.mockReturnValue(null);
 -});
@@ -447,7 +447,7 @@ index 330c41a..d912f0f 100644
 +  fireEvent.click(screen.getByTestId(&quot;close-agent-canvas-update-modal&quot;));
 +  expect(screen.queryByRole(&quot;dialog&quot;)).toBeNull();
  });
- 
+
 -describe(&quot;AgentCanvasUpdateCard&quot;, () =&gt; {
 -  it(&quot;shows the running version and an up-to-date badge when the registry matches it&quot;, async () =&gt; {
 -    fetchLatestVersionMock.mockResolvedValue(AGENT_CANVAS_CLIENT_VERSION);
@@ -662,7 +662,7 @@ index 3e434c4..b5ebb2f 100644
 -import { copyToClipboard } from &quot;#/utils/copy-to-clipboard&quot;;
 -import { displayErrorToast } from &quot;#/utils/custom-toast-handlers&quot;;
 +import { AgentCanvasVersionModal } from &quot;./agent-canvas-version-modal&quot;;
- 
+
 -const COPY_FEEDBACK_MS = 2000;
 -
 -type UpdateCommandTab = &quot;npm&quot; | &quot;docker&quot;;
@@ -1121,7 +1121,7 @@ index 0794956..c348ef8 100644
 -
 -const COPY_FEEDBACK_MS = 2000;
 +import defaults from &quot;../../../../config/defaults.json&quot;;
- 
+
 -type UpdateCommandTab = &quot;npm&quot; | &quot;docker&quot;;
 -
 -const UPDATE_COMMAND_TABS: UpdateCommandTab[] = [&quot;npm&quot;, &quot;docker&quot;];
@@ -1135,7 +1135,7 @@ index 0794956..c348ef8 100644
 -  onClose: () =&gt; void;
 -}
 +const MAIN_BRANCH = &quot;main&quot;;
- 
+
 -function getUpdateCommandTabLabelKey(tab: UpdateCommandTab): I18nKey {
 -  return tab === &quot;npm&quot;
 -    ? I18nKey.SETTINGS$VERSION_NPM_RECOMMENDED
@@ -1170,7 +1170,7 @@ index 0794956..c348ef8 100644
 +    &lt;/div&gt;
 +  );
  }
- 
+
 -function UpdateCommandTabIcon({ tab }: { tab: UpdateCommandTab }) {
 -  if (tab === &quot;npm&quot;) {
 -    return &lt;NpmIcon className=&quot;size-4 shrink-0&quot; aria-hidden /&gt;;
@@ -1232,7 +1232,7 @@ index 0794956..c348ef8 100644
 +    &lt;/section&gt;
 +  );
  }
- 
+
  export function AgentCanvasVersionModal({
 -  installedVersion,
 -  latestVersion,
@@ -1498,7 +1498,7 @@ index e84b59a..add0e2e 100644
 -import { cn } from &quot;#/utils/utils&quot;;
 -import { AgentCanvasVersionModal } from &quot;./agent-canvas-version-modal&quot;;
 +import { AgentCanvasUpdateCard } from &quot;./agent-canvas-update-card&quot;;
- 
+
 -interface AgentCanvasVersionTileProps {
 -  className?: string;
 -  /** When true, the tile is omitted unless an update is available. */
@@ -1599,7 +1599,7 @@ index feb5689..65fc22e 100644
 +++ b/src/hooks/query/query-keys.ts
 @@ -206,8 +206,10 @@ export const MEMBERS_QUERY_KEYS = {
  } as const;
- 
+
  export const APP_UPDATE_QUERY_KEYS = {
 -  /** Latest published @openhands/agent-canvas version (npm `latest` dist-tag). */
 -  latestVersion: [&quot;agent-canvas-latest-version&quot;] as const,
@@ -1608,7 +1608,7 @@ index feb5689..65fc22e 100644
 +  revision: (repo: string, sha?: string) =&gt;
 +    [&quot;experimental-revision&quot;, repo, sha] as const,
  } as const;
- 
+
  export const RUNNING_VERSIONS_QUERY_KEYS = {</pre></details></article><article id="f12"><small>src/hooks/query/use-latest-agent-canvas-version.ts</small><h2>Retire the upstream release query</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/a5b08402455230f5690835cbbbfc4114b2fc220d93c24d7b9c8d8ea2cd517037/src/hooks/query/use-latest-agent-canvas-version.ts#L1">Before</a></p><details><summary>Inspect changes (+0 / −26)</summary><pre>diff --git a/src/hooks/query/use-latest-agent-canvas-version.ts b/src/hooks/query/use-latest-agent-canvas-version.ts
 deleted file mode 100644
 index e7be1c9..0000000
@@ -1787,7 +1787,7 @@ index f58a292..2907a9f 100644
 --- a/src/react-app-env.d.ts
 +++ b/src/react-app-env.d.ts
 @@ -15,3 +15,4 @@ declare const __AGENT_CANVAS_DEV_FEATURE_POLICY__: {
- 
+
  declare const __OPENHANDS_TYPESCRIPT_CLIENT_VERSION__: string;
  declare const __OPENHANDS_EXTENSIONS_VERSION__: string;
 +declare const __CANVAS_REVISION__: string;</pre></details></article><article id="f17"><small>tests/e2e/source-revisions.spec.ts</small><h2>Exercise both real entry points in desktop and phone layouts</h2><p><a href="https://github.com/enyst/openhands-experimental/blob/69a428f77ea1735a88310e0cba3377c33426ac119d3b2d0ae62ce955052d6fbb/tests/e2e/source-revisions.spec.ts#L1">After</a></p><details><summary>Inspect changes (+127 / −0)</summary><pre>diff --git a/tests/e2e/source-revisions.spec.ts b/tests/e2e/source-revisions.spec.ts
@@ -1937,7 +1937,7 @@ index c9e3275..ce1b30a 100644
 @@ -17,6 +19,26 @@ import {
  import { resolveFeaturePolicy } from &quot;./scripts/feature-policy.mjs&quot;;
  import { resolvePackageVersion } from &quot;./scripts/resolve-package-version.mjs&quot;;
- 
+
 +function canvasRevision() {
 +  try {
 +    // git archive substitutes the reviewed commit even without a .git directory.
