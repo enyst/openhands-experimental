@@ -48,6 +48,15 @@ describe("member GitHub settings", () => {
     vi.unstubAllGlobals();
     vi.resetAllMocks();
   });
+  it("distinguishes a disabled route from unavailable ownership", async () => {
+    f.request
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(Response.json({ ...metadata, version: "" }));
+    expect(await githubMetadata()).toBeNull();
+    await expect(githubMetadata()).rejects.toThrow();
+    await expect(githubMetadata()).rejects.toThrow();
+  });
   it("is restricted to the secure local member host", () => {
     const backend = {
       id: "a",

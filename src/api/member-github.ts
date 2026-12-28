@@ -41,18 +41,19 @@ async function nativeRequest(method: "GET" | "POST" | "DELETE", body?: string) {
 
 export async function githubMetadata(): Promise<Registration | null> {
   const response = await nativeRequest("GET");
+  // Only the front's missing opt-in route proves there is no owner.
+  if (response.status === 404) return null;
   if (
-    [401, 403, 404].includes(response.status) ||
-    (response.ok &&
-      !response.headers.get("content-type")?.includes("application/json"))
+    !response.ok ||
+    !response.headers.get("content-type")?.includes("application/json")
   )
-    return null;
-  if (!response.ok) throw new Error("Unavailable");
+    throw new Error("Unavailable");
   const { host, repository, version } = await response.json();
   if (
     host !== "api.github.com" ||
     typeof repository !== "string" ||
-    (version !== null && typeof version !== "string")
+    (version !== null &&
+      (typeof version !== "string" || !/^[\w-]{43}$/.test(version)))
   )
     throw new Error("Invalid metadata");
   return { host, repository, version };

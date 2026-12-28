@@ -43,9 +43,17 @@ export function SecretsSettingsScreen() {
     onLoadMore,
   } = useSearchSecrets();
 
-  const { registration, unavailable } = useGitHubRegistration();
+  const { registration, unavailable, checking } = useGitHubRegistration();
+  const [changingRegistration, setChangingRegistration] = React.useState(false);
   const existing = allSecrets?.find((secret) => secret.name === githubSlot);
-  const managed = !!registration?.version && existing?.scope === GATE_SCOPE;
+  // An ordinary delete only unlinks the row. Never offer it while native
+  // ownership is unknown, or between revocation and the list refresh.
+  const managed =
+    existing?.scope === GATE_SCOPE &&
+    (checking ||
+      unavailable ||
+      changingRegistration ||
+      !!registration?.version);
   const secrets = managed
     ? allSecrets.filter((secret) => secret !== existing)
     : allSecrets;
@@ -94,6 +102,10 @@ export function SecretsSettingsScreen() {
   };
 
   const onConfirmDeleteSecret = () => {
+    if (selectedSecret === githubSlot && managed) {
+      setConfirmationModalIsVisible(false);
+      return;
+    }
     if (selectedSecret) handleDeleteSecret(selectedSecret);
   };
 
@@ -131,7 +143,7 @@ export function SecretsSettingsScreen() {
             variant="primary"
             className="shrink-0 whitespace-nowrap"
             onClick={() => setView("add-secret-form")}
-            isDisabled={isLoadingSecrets}
+            isDisabled={isLoadingSecrets || changingRegistration}
           >
             {t(I18nKey.SECRETS$ADD_NEW_SECRET)}
           </BrandButton>
@@ -143,6 +155,8 @@ export function SecretsSettingsScreen() {
           registration={registration}
           existing={existing}
           unavailable={unavailable}
+          pending={changingRegistration}
+          setPending={setChangingRegistration}
         />
       )}
       {isFormView ? (
@@ -156,7 +170,7 @@ export function SecretsSettingsScreen() {
         </div>
       ) : null}
 
-      {isLoadingSecrets && view === "list" && (
+      {(isLoadingSecrets || (checking && managed)) && view === "list" && (
         <ul>
           <SecretListItemSkeleton />
           <SecretListItemSkeleton />

@@ -32,6 +32,7 @@ export function useGitHubRegistration() {
   return {
     registration: enabled ? query.data : null,
     unavailable: enabled && query.isError,
+    checking: enabled && (query.isPending || query.isFetching),
   };
 }
 
@@ -39,16 +40,19 @@ export function GitHubToken({
   registration,
   existing,
   unavailable,
+  pending,
+  setPending,
 }: {
   registration?: Registration | null;
   existing?: CustomSecretWithoutValue;
   unavailable: boolean;
+  pending: boolean;
+  setPending: (pending: boolean) => void;
 }) {
   const { t } = useTranslation("openhands");
   const client = useQueryClient();
   const field = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"edit" | "delete" | null>(null);
-  const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const installed = !!registration?.version;
   const occupied = !!existing && (!installed || existing.scope !== GATE_SCOPE);

@@ -1,5 +1,6 @@
+import * as memberGitHub from "#/api/member-github";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SecretsSettingsScreen } from "#/routes/secrets-settings";
@@ -9,9 +10,11 @@ function renderSecretsSettingsScreen() {
   return render(<SecretsSettingsScreen />, {
     wrapper: ({ children }) => (
       <QueryClientProvider
-        client={new QueryClient({
-          defaultOptions: { queries: { retry: false } },
-        })}
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false } },
+          })
+        }
       >
         {children}
       </QueryClientProvider>
@@ -84,5 +87,79 @@ describe("SecretsSettingsScreen", () => {
 
     await user.type(descriptionInput, " updated");
     expect(submitButton).not.toBeDisabled();
+  });
+});
+describe("protected GitHub ownership", () => {
+  const row = { name: "GITHUB_TOKEN", scope: "gate:v1" };
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(SecretsService, "getSecrets").mockResolvedValue([
+      row,
+      { name: "ORDINARY" },
+    ]);
+    vi.spyOn(memberGitHub, "isMemberHost").mockReturnValue(true);
+  });
+
+  it("keeps ordinary unlink actions hidden during a slow native lookup and on failure", async () => {
+    let fail: (error: Error) => void = () => {};
+    vi.spyOn(memberGitHub, "githubMetadata").mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
+    renderSecretsSettingsScreen();
+    await screen.findByText("ORDINARY");
+    expect(
+      screen.queryByLabelText("Delete GITHUB_TOKEN"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Edit GITHUB_TOKEN"),
+    ).not.toBeInTheDocument();
+    fail(new Error("unavailable"));
+    await screen.findByRole("alert");
+    expect(
+      screen.queryByLabelText("Delete GITHUB_TOKEN"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Delete ORDINARY")).toBeEnabled();
+  });
+
+  it("restores the existing reference path on an unconfigured host", async () => {
+    vi.spyOn(memberGitHub, "githubMetadata").mockResolvedValue(null);
+    renderSecretsSettingsScreen();
+    expect(await screen.findByLabelText("Edit GITHUB_TOKEN")).toBeEnabled();
+    expect(screen.getByLabelText("Delete GITHUB_TOKEN")).toBeEnabled();
+  });
+
+  it("waits for unlink and refresh before releasing a managed slot", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(memberGitHub, "githubMetadata")
+      .mockResolvedValueOnce({
+        host: "api.github.com",
+        repository: "lab/sample",
+        version: "a".repeat(43),
+      })
+      .mockResolvedValue(null);
+    vi.spyOn(memberGitHub, "changeGitHub").mockResolvedValue();
+    let done: () => void = () => {};
+    vi.mocked(SecretsService.getSecrets)
+      .mockResolvedValueOnce([row])
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            done = () => resolve([]);
+          }),
+      );
+    renderSecretsSettingsScreen();
+    await user.click(await screen.findByTestId("protected-delete"));
+    await user.click(screen.getByTestId("confirm-button"));
+    await waitFor(() =>
+      expect(memberGitHub.githubMetadata).toHaveBeenCalledTimes(2),
+    );
+    expect(
+      screen.queryByLabelText("Delete GITHUB_TOKEN"),
+    ).not.toBeInTheDocument();
+    done();
+    await screen.findByTestId("secrets-empty");
   });
 });
