@@ -1,0 +1,103 @@
+// Disposable Linux VM only. Real Secret Service on the private lab bus.
+// Never select a recipient by request data or send traffic off loopback.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { chmodSync, statSync } from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import { userInfo } from "node:os";
+import { listen, manage } from "../../../front/egress.mjs";
+import { openOsKeychain } from "../../../scripts/mars-secret-store.mjs";
+
+async function start() {
+  if (
+    process.platform !== "linux" ||
+    userInfo().username !== "oh-lab" ||
+    process.env.DBUS_SESSION_BUS_ADDRESS !== "unix:path=/run/oh-lab-bus/bus" ||
+    process.env.HOME !== "/var/lib/oh-lab" ||
+    statSync("/etc/oh-egress-lab-only").uid !== 0 ||
+    statSync("/run/oh-lab-bus").uid !== process.getuid()
+  )
+    throw Error();
+  process.umask(0o077);
+  const store = openOsKeychain();
+  const slot = "canvas-egress-v1-GITHUB_TOKEN";
+  if (!store.read(slot))
+    manage(
+      store,
+      "set",
+      "GITHUB_TOKEN",
+      "fixture-" + randomBytes(30).toString("hex"),
+    );
+  const { reference, value } = JSON.parse(store.read(slot));
+  assert.ok(/^fixture-[0-9a-f]{60}$/.test(value));
+  const pem = execFileSync(
+    "/usr/bin/openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-subj",
+      "/CN=localhost",
+      "-addext",
+      "subjectAltName=DNS:localhost",
+      "-keyout",
+      "-",
+      "-out",
+      "-",
+      "-days",
+      "1",
+    ],
+    { stdio: ["ignore", "pipe", "ignore"] },
+  ).toString();
+  const cert = pem.slice(pem.indexOf("-----BEGIN CERTIFICATE"));
+  const recipient = https.createServer({ key: pem, cert }, (req, res) => {
+    if (
+      req.headers.host !== "api.github.com" ||
+      req.method !== "GET" ||
+      req.url !== "/user" ||
+      req.headers.authorization !== "Bearer " + value
+    ) {
+      res.writeHead(403).end();
+      return;
+    }
+    res.end('{"login":"synthetic"}');
+  });
+  recipient.listen(0, "127.0.0.1");
+  await once(recipient, "listening");
+  const witness = http.createServer((_req, res) => res.writeHead(204).end());
+  witness.listen(18082, "127.0.0.1");
+  await once(witness, "listening");
+  const refs = http.createServer((req, res) => {
+    if (req.url !== "/fixture") {
+      res.writeHead(404).end();
+      return;
+    }
+    res.end(reference);
+  });
+  refs.listen("/run/oh-egress/fixture.sock");
+  await once(refs, "listening");
+  chmodSync("/run/oh-egress/fixture.sock", 0o660);
+  await listen("/run/oh-egress/gate.sock", store, {
+    send: (options, callback) =>
+      https.request(
+        {
+          ...options,
+          headers: { ...options.headers, host: options.hostname },
+          hostname: "127.0.0.1",
+          port: recipient.address().port,
+          servername: "localhost",
+          ca: cert,
+        },
+        callback,
+      ),
+  });
+}
+start().catch(() => {
+  console.error("Lab gate startup failed");
+  process.exit(1);
+});

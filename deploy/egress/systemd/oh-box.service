@@ -1,0 +1,40 @@
+[Unit]
+Description=Isolated OpenHands Agent Server
+BindsTo=oh-box-route.service
+After=oh-box-route.service
+JoinsNamespaceOf=oh-box-route.service
+
+[Service]
+Type=exec
+User=oh-agent
+Group=oh-agent
+SupplementaryGroups=oh-egress
+RootDirectory=/srv/oh-box
+MountAPIVFS=yes
+BindReadOnlyPaths=/run/oh-egress
+ReadWritePaths=+/var/lib/oh-agent
+TemporaryFileSystem=/tmp:mode=1777 /var/tmp:mode=1777
+WorkingDirectory=/var/lib/oh-agent
+Environment=OPENHANDS_AGENT_SERVER_CONFIG_PATH=/etc/oh-box-config.json HOME=/var/lib/oh-agent OH_PERSISTENCE_DIR=/var/lib/oh-agent/.openhands OH_INTERNAL_SERVER_URL=http://127.0.0.1:18080 OH_EGRESS_SOCKET=/run/oh-egress/gate.sock
+ExecStart=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/boundary.py agent /opt/oh/venv/bin/python -I -m openhands.agent_server --host 127.0.0.1 --port 18080
+ExecStartPost=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/ready.py 18080
+TimeoutStartSec=120
+KillMode=control-group
+PrivateIPC=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LimitCORE=0
+UMask=0077
