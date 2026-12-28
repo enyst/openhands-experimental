@@ -5,6 +5,7 @@ import type { ResolvedActiveBackend } from "#/api/backend-registry/types";
 import { callCloudProxy } from "#/api/cloud/proxy";
 
 export interface BackendRunningVersions {
+  buildRevision?: string;
   serviceVersion: string | null;
   sdkVersion: string | null;
   toolsVersion: string | null;
@@ -12,6 +13,7 @@ export interface BackendRunningVersions {
 }
 
 interface ServerInfoResponse {
+  build_git_sha?: unknown;
   version?: unknown;
   app_version?: unknown;
   sdk_version?: unknown;
@@ -29,6 +31,8 @@ function normalizeServerInfo(
   info: ServerInfoResponse,
 ): BackendRunningVersions | null {
   const versions = {
+    buildRevision:
+      typeof info.build_git_sha === "string" ? info.build_git_sha : undefined,
     serviceVersion: normalizeVersion(info.version ?? info.app_version),
     sdkVersion: normalizeVersion(info.sdk_version),
     toolsVersion: normalizeVersion(info.tools_version),

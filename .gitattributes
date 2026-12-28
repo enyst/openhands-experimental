@@ -4,3 +4,5 @@
 *.png binary
 *.ico binary
 *.icns binary
+
+config/canvas-revision.txt export-subst

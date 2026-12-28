@@ -1,3 +1,4 @@
+import defaults from "../../config/defaults.json";
 import { http, delay, HttpResponse } from "msw";
 import { WebClientConfig } from "#/api/option-service/option.types";
 import type { SaveProfileRequest } from "#/api/profiles-service/profiles-service.api";
@@ -764,6 +765,7 @@ export const SETTINGS_HANDLERS = [
       uptime: 0,
       idle_time: 0,
       version: MOCK_AGENT_SERVER_VERSION,
+      build_git_sha: defaults.agentServerSource.ref,
       capabilities: [
         "subscription_custom_model_ids_v1",
         "conversation_configuration_additions_v1",

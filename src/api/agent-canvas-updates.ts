@@ -1,37 +1,85 @@
-/**
- * Source of truth for "is a newer Agent Canvas published?".
- *
- * The npm registry `latest` dist-tag endpoint is CORS-open and returns the
- * abbreviated packument for that version as JSON. Isolated here so the
- * release channel can change (e.g. GitHub releases) without touching the
- * query hook or the settings update card.
- */
-const NPM_LATEST_VERSION_URL =
-  "https://registry.npmjs.org/@openhands/agent-canvas/latest";
+export const CANVAS_REPO = "openhands-experimental";
+export const SERVER_REPO = "openhands-agent-server";
+export type Repository = typeof CANVAS_REPO | typeof SERVER_REPO;
 
-export const AGENT_CANVAS_RELEASE_NOTES_URL =
-  "https://github.com/OpenHands/OpenHands/releases";
+export interface Revision {
+  sha: string;
+  title?: string;
+}
+export interface RevisionCheck {
+  running?: Revision;
+  main?: Revision;
+  status: "current" | "newer" | "unknown";
+}
 
-/** Literal shell commands — intentionally not localized. */
-export const AGENT_CANVAS_UPDATE_COMMANDS = {
-  npm: "npm install -g @openhands/agent-canvas@latest",
-  docker: "docker pull ghcr.io/openhands/agent-canvas:latest",
-} as const;
+// Both Experimental repositories use SHA-256. A prefix, dirty suffix or
+// package version must never become part of a public request.
+export function exactRevision(value: unknown): string | undefined {
+  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value)
+    ? value
+    : undefined;
+}
 
-export async function fetchLatestAgentCanvasVersion(
-  signal?: AbortSignal,
-): Promise<string> {
-  const response = await fetch(NPM_LATEST_VERSION_URL, {
-    signal,
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(`npm registry responded ${response.status}`);
+interface Commit {
+  sha?: unknown;
+  commit?: { message?: unknown };
+}
+
+function revision(data: Commit): Revision {
+  const sha = exactRevision(data.sha);
+  const message = data.commit?.message;
+  if (!sha || typeof message !== "string" || !message.trim())
+    throw new Error("Invalid commit");
+  const [subject, ...body] = message.trim().split(/\r?\n/);
+  const pr = /^Merge pull request (#\d+) from /.exec(subject);
+  const title = body.find((line) => line.trim())?.trim();
+  return {
+    sha,
+    title: (pr && title ? `${title} (${pr[1]})` : subject).slice(0, 200),
+  };
+}
+
+export async function checkRevision(
+  repo: Repository,
+  value: unknown,
+): Promise<RevisionCheck> {
+  const sha = exactRevision(value);
+  if (!sha) return { status: "unknown" };
+  const result: RevisionCheck = { status: "unknown", running: { sha } };
+  try {
+    const signal = AbortSignal.timeout(8000);
+    const read = async (path: string) => {
+      const response = await fetch(
+        `https://api.github.com/repos/enyst/${repo}/${path}`,
+        {
+          signal,
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          redirect: "error",
+          cache: "no-store",
+        },
+      );
+      if (!response.ok) throw new Error("Revision unavailable");
+      return response.json();
+    };
+    const main = revision(await read("commits/main"));
+    if (sha === main.sha) return { status: "current", running: main, main };
+    // Freeze the head across calls. Only a strict descendant can be newer.
+    const comparison = await read(`compare/${sha}...${main.sha}?per_page=1`);
+    const running = revision(comparison.base_commit);
+    if (running.sha !== sha) return result;
+    result.running = running;
+    result.main = main;
+    if (
+      comparison.status === "ahead" &&
+      Number.isSafeInteger(comparison.ahead_by) &&
+      comparison.ahead_by > 0 &&
+      comparison.behind_by === 0 &&
+      comparison.merge_base_commit?.sha === sha
+    )
+      result.status = "newer";
+  } catch {
+    // Offline, rate-limited, or malformed. Never retain a previous update.
   }
-  const body: unknown = await response.json();
-  const version = (body as { version?: unknown } | null)?.version;
-  if (typeof version !== "string" || !version.trim()) {
-    throw new Error("npm registry response missing version");
-  }
-  return version.trim();
+  return result;
 }
