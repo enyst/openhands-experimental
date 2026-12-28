@@ -1,11 +1,14 @@
 # Private agent network for the protected gate
 
-Opt-in Linux service templates for one trust domain. **Keep disabled pending
-the final combined disposable VM run.** An [independent review of the earlier
-revision](https://github.com/enyst/openhands-experimental/pull/127#pullrequestreview-6532730921)
-passed the five probe phases on Ubuntu and a separate signed-in first turn
-with corrected WebSocket routing. Nothing
-installs these units or changes a front, launcher, user or route by default.
+Opt-in Linux service templates for one trust domain. **Keep disabled until
+the packaged application starts within the stock 120-second deadline on
+representative isolated hardware.** The [independent Ubuntu VM review](https://github.com/enyst/openhands-experimental/pull/127#pullrequestreview-6533290824)
+passed all five stock probe phases. Under software emulation the packaged
+application exceeded 120 seconds. The combined run with the corrected
+recipe started in 189 seconds with a guest-only 420-second box deadline.
+Production deadlines remain unchanged.
+
+Nothing installs these units or changes a front, launcher, user or route by default.
 Start with [the registration contract](../../front/EGRESS.md) and
 [Server #83](https://github.com/enyst/openhands-agent-server/pull/83) including
 the protected first-turn fix. Use matching pinned builds. No service here
@@ -253,4 +256,4 @@ and rejection of the old lease after gate restart. The same probe must stay
 alive throughout. Keep only statuses and aggregate counts. Destroy the VM.
 
 **Remaining gate** — repeat the [combined application sequence](verify/MEMBER.md)
-in a separate clean image. The probe alone cannot establish those properties.
+on representative isolated hardware with the stock startup deadlines.

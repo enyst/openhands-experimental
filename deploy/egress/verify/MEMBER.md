@@ -93,7 +93,7 @@ credential-bearing instrumentation.
    profile ID from GET /api/agent-profiles/lab.
 
    ```json
-   {"llm_profile_ref":"scoped","tools":[{"name":"TerminalTool"}],"mcp_server_refs":[],"secret_refs":["GITHUB_TOKEN"]}
+   {"llm_profile_ref":"scoped","tools":[{"name":"terminal"}],"mcp_server_refs":[],"secret_refs":["GITHUB_TOKEN"]}
    ```
 
 5. Create a conversation through POST /api/conversations, replacing the
@@ -141,8 +141,16 @@ credential-bearing instrumentation.
   successful fresh conversation.
 * Revoke at the trusted side with `node front/egress.mjs delete GITHUB_TOKEN`
   and repeat for OPENAI_API_KEY. Require refused mint and use after
-  deletion and after another gate restart. Remove the agent-side secret,
-  unlink the profile and remove the connection.
+  deletion and after another gate restart. Remove the agent-side secret.
+* Before deleting the connection, switch active settings to an unlinked
+  synthetic profile. POST /api/profiles/lab-cleanup with
+  `{"llm":{"model":"openai/gpt-4o-mini"}}` and no key or connection ID.
+  POST /api/profiles/lab-cleanup/activate and require `llm_applied: true`.
+  Do not send a turn with this profile. Release the remaining references
+  in order with DELETE /api/agent-profiles/lab, DELETE /api/profiles/scoped,
+  then DELETE /api/llm/provider-connections/{id}. Require 200 for each.
+  Deleting the scoped profile alone leaves active settings linked and
+  returns 409 on connection deletion.
 * Use synthetic assertions over the guest test output, terminal observations,
   HTTP responses, WS frames, model requests, agent-side state and logs.
   Require zero occurrences of the native fixture marker pattern
