@@ -66,7 +66,9 @@ for (const width of [1366, 390]) {
               url.endsWith("commits/main")
                 ? commit(
                     main,
-                    server ? "Server changes" : "Canvas improvements",
+                    server
+                      ? "Server changes"
+                      : "Merge pull request #42 from enyst/ui\n\nCanvas improvements",
                   )
                 : {
                     status: diverged ? "diverged" : "ahead",
@@ -92,21 +94,37 @@ for (const width of [1366, 390]) {
         .filter({ visible: true });
       const modal = page.getByTestId("agent-canvas-update-modal");
       if (state === "newer") {
-        await expect(tile).toContainText("Canvas improvements");
+        await expect(tile).toHaveText(
+          "Agent CanvasOutdatedCanvas improvements",
+        );
         await tile.click();
-        await expect(modal).toContainText("Available bbbbbbbbbb");
+        await expect(
+          modal.getByRole("link", { name: "Canvas improvements", exact: true }),
+        ).toHaveAttribute(
+          "href",
+          `https://github.com/enyst/openhands-experimental/commit/${"b".repeat(64)}`,
+        );
         await page.getByTestId("close-agent-canvas-update-modal").click();
       } else await expect(tile).toHaveCount(0);
       await page.getByRole("link", { name: "Settings", exact: true }).click();
       const card = page
         .getByTestId("agent-canvas-update-toggle")
         .filter({ visible: true });
-      await expect(card).toContainText("Running aaaaaaaaaa");
+      await expect(card).not.toContainText(/[a-f0-9]{10}/);
       if (state === "newer")
-        await expect(card).toContainText("Available bbbbbbbbbb");
+        await expect(card).toHaveText(
+          "Agent CanvasOutdatedCanvas improvements",
+        );
       if (state === "same") await expect(card).toContainText("Up to date");
       await card.click();
       await expect(modal).toContainText("Server main is newer");
+      await expect(modal).not.toContainText(/[a-f0-9]{10}/);
+      await expect(
+        modal.getByRole("link", { name: "Server changes", exact: true }),
+      ).toHaveAttribute(
+        "href",
+        `https://github.com/enyst/openhands-agent-server/commit/${"c".repeat(64)}`,
+      );
       await expect(modal.locator(`a[href$="/${pin}"]`)).toHaveCount(2);
       if (state === "unknown" || state === "diverged") {
         await expect(modal).toContainText("Unable to check");

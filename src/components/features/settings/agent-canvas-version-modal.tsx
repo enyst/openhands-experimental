@@ -36,21 +36,21 @@ function Commit({
   const { t } = useTranslation("openhands");
   return (
     <div className="text-sm">
-      <span className="text-muted">{label} </span>
+      {(!revision || revision.title) && (
+        <span className="text-muted">{label} </span>
+      )}
       {revision ? (
         <a
-          className="font-mono underline"
+          className="break-words underline"
           href={`https://github.com/enyst/${repo}/commit/${revision.sha}`}
           rel="noreferrer"
           target="_blank"
-          title={revision.sha}
         >
-          {revision.sha.slice(0, 10)}
+          {revision.title || label}
         </a>
       ) : (
         t(I18nKey.SETTINGS$RUNNING_VERSIONS_NOT_REPORTED)
       )}
-      {revision?.title && <p className="break-words">{revision.title}</p>}
     </div>
   );
 }
@@ -86,8 +86,8 @@ function Source({
         <Commit
           repo={repo}
           label={
-            !server && check.status === "newer"
-              ? t(I18nKey.SETTINGS$SOURCE_AVAILABLE)
+            check.status === "newer"
+              ? t(I18nKey.SETTINGS$SOURCE_OUTDATED)
               : MAIN_BRANCH
           }
           revision={check.main}

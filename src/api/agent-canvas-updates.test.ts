@@ -38,7 +38,7 @@ it("recognizes the running main and extracts the PR title", async () => {
   );
   expect(await checkRevision(CANVAS_REPO, running)).toMatchObject({
     status: "current",
-    running: { sha: running, title: "Better previews (#42)" },
+    running: { sha: running, title: "Better previews" },
   });
   expect(request).toHaveBeenCalledTimes(1);
 });

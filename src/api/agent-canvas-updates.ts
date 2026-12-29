@@ -31,11 +31,11 @@ function revision(data: Commit): Revision {
   if (!sha || typeof message !== "string" || !message.trim())
     throw new Error("Invalid commit");
   const [subject, ...body] = message.trim().split(/\r?\n/);
-  const pr = /^Merge pull request (#\d+) from /.exec(subject);
+  const merge = /^Merge pull request #\d+ from /.test(subject);
   const title = body.find((line) => line.trim())?.trim();
   return {
     sha,
-    title: (pr && title ? `${title} (${pr[1]})` : subject).slice(0, 200),
+    title: merge && title ? title : subject,
   };
 }
 
