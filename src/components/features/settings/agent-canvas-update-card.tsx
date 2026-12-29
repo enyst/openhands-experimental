@@ -2,8 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpCircle } from "lucide-react";
 import { getLockedCloudHost } from "#/api/agent-server-config";
-import { exactRevision } from "#/api/agent-canvas-updates";
-import { CANVAS_REVISION } from "#/api/canvas-revision";
 import { useCanvasRevision } from "#/hooks/query/use-source-revisions";
 import { I18nKey } from "#/i18n/declaration";
 import { AgentCanvasVersionModal } from "./agent-canvas-version-modal";
@@ -20,7 +18,6 @@ export function AgentCanvasUpdateCard({
   if (locked) return null;
   const { data } = canvas;
   const newer = data?.status === "newer";
-  const running = exactRevision(CANVAS_REVISION);
   const featured = newer ? data.main : data?.running;
   const show = !hideWhenUpToDate || newer;
   return (
@@ -49,20 +46,12 @@ export function AgentCanvasUpdateCard({
                 />
               )}
             </span>
-            <span>
-              {t(I18nKey.COMMON$RUNNING)}{" "}
-              <code>
-                {running?.slice(0, 10) ??
-                  t(I18nKey.SETTINGS$RUNNING_VERSIONS_NOT_REPORTED)}
-              </code>
-            </span>
             {newer && (
               <span
                 data-testid="agent-canvas-update-badge"
                 className="text-info dark:text-canvas-update"
               >
-                {t(I18nKey.SETTINGS$SOURCE_AVAILABLE)}{" "}
-                <code>{featured?.sha.slice(0, 10)}</code>
+                {t(I18nKey.SETTINGS$SOURCE_OUTDATED)}
               </span>
             )}
             {data?.status === "current" && (
@@ -72,6 +61,9 @@ export function AgentCanvasUpdateCard({
               >
                 {t(I18nKey.SETTINGS$APP_UPDATE_BADGE_UP_TO_DATE)}
               </span>
+            )}
+            {data?.status === "unknown" && (
+              <span>{t(I18nKey.SETTINGS$VERSION_CHECK_UNAVAILABLE)}</span>
             )}
             {featured?.title && (
               <span

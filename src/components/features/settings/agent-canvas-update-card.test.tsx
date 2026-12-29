@@ -56,6 +56,7 @@ it("shares results and removes the sidebar update after a failed recheck", async
   expect(screen.getByTestId("agent-canvas-update-toggle")).toHaveTextContent(
     "New previews",
   );
+  expect(screen.getByRole("dialog")).not.toHaveTextContent(/[ab]{10}/);
   expect(check).toHaveBeenCalledTimes(1);
   expect(backendVersions).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId("agent-canvas-update-check-button"));
