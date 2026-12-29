@@ -1,0 +1,27 @@
+{
+  "feature": "F33.sign-in-page",
+  "canvasBuild": "175518ae50345e85",
+  "serverCommit": "cca8bf29627a6dc963632fb784fc8ce1de2826031e0b0795bccaf547b07305fe",
+  "desktop": {
+    "title": "Sign in to OpenHands Experimental",
+    "heading": "OpenHands Experimental",
+    "intro": "Lab experiment № 1. Can a cat catch a sine wave?",
+    "horizontalOverflow": false,
+    "methodUnavailable": true,
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    }
+  },
+  "phone": {
+    "title": "Sign in to OpenHands Experimental",
+    "heading": "OpenHands Experimental",
+    "intro": "Lab experiment № 1. Can a cat catch a sine wave?",
+    "horizontalOverflow": false,
+    "methodUnavailable": true,
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  }
+}
