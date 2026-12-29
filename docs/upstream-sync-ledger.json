@@ -659,9 +659,7 @@
           "9d9558862da3d923ea0a9280da126f7252c810c4",
           "68e18adbc05f2aae7d29f065e751c31ac8cd188c",
           "a8e24d4795c46b386b7df4915e000754b60a1ab3",
-          "78f3404781b73d8eb269353d390e8bd822907cb9",
           "fe69a363fc1192ade85c5712b9131082ee7e3320",
-          "d5c04dc0991d81a6204fb987eb3f55b8762e647a",
           "3801fc22f5f0d35a74ce3e6422d085e43cfa4a22",
           "2160992ea364d41dd947a2ca87d2a4018b98c923",
           "f5593e165d6cce08b8de48ff969a8baec3de7b55",
@@ -749,7 +747,6 @@
           "39a6d81631ac49dc419d79ce4e8ae0f7d26485ad",
           "c04720443b185b4609b6103123eb983708e92708",
           "daf8d5f5c5399946fd0ef92d449be250dfdb8339",
-          "a192df62098371f9cdd1a7421ffc5da96e9a5980",
           "2dd543141f8a7abf10270f77d61b312009605785",
           "869bda7c3b6036b4dbe813918aa8cc55463f3418",
           "f4f74910c07e2bb42829096668bab14a63626357",
@@ -11138,19 +11135,19 @@
       "parts": [
         {
           "part": "core",
-          "scope": "Source enumerated; actual diff and dependency review pending.",
-          "disposition": "hold",
-          "landing_state": "outstanding",
+          "scope": "Source and relevant upstream regression tests.",
+          "disposition": "port",
+          "landing_state": "open_pr",
           "policy_ids": [
             "PORT-01",
-            "COMPAT-01"
+            "FORK-01"
           ],
-          "rationale": "Inventory only; no incompatibility decision.",
-          "blocker": "Full source/diff review not completed.",
-          "revisit_trigger": "Inspect actual diff and fork behavior, then port compatible changes.",
-          "ordinary_check": "Select checks from reviewed diff.",
-          "evidence_level": "inventory_only",
-          "review_pending": true,
+          "rationale": "Compatible source hunks applied to sync branch; #20785 adapted to preserve fork agent option.",
+          "blocker": "Ordinary runtime checks not run: clone DNS failed.",
+          "revisit_trigger": "Run named checks in full checkout before merge.",
+          "ordinary_check": "Clear and re-enter numeric launch parameter with no manifest schema; numeric type remains.",
+          "evidence_level": "patch_context_only",
+          "review_pending": false,
           "landings": [],
           "verified_main_sha": null,
           "history": [
@@ -11159,8 +11156,21 @@
               "disposition": "hold",
               "landing_state": "outstanding",
               "evidence_level": "inventory_only"
+            },
+            {
+              "date": "2026-12-29",
+              "previous": {
+                "disposition": "hold",
+                "landing_state": "outstanding",
+                "evidence_level": "inventory_only",
+                "blocker": "Full source/diff review not completed."
+              },
+              "disposition": "port",
+              "landing_state": "open_pr",
+              "evidence": "Compatible source hunks applied to sync branch; #20785 adapted to preserve fork agent option."
             }
-          ]
+          ],
+          "downstream_pr": "https://github.com/enyst/openhands-experimental/pull/133"
         }
       ]
     },
@@ -11210,19 +11220,19 @@
       "parts": [
         {
           "part": "core",
-          "scope": "Source enumerated; actual diff and dependency review pending.",
-          "disposition": "hold",
-          "landing_state": "outstanding",
+          "scope": "Source and relevant upstream regression tests.",
+          "disposition": "port",
+          "landing_state": "open_pr",
           "policy_ids": [
             "PORT-01",
-            "COMPAT-01"
+            "FORK-01"
           ],
-          "rationale": "Inventory only; no incompatibility decision.",
-          "blocker": "Full source/diff review not completed.",
-          "revisit_trigger": "Inspect actual diff and fork behavior, then port compatible changes.",
-          "ordinary_check": "Select checks from reviewed diff.",
-          "evidence_level": "inventory_only",
-          "review_pending": true,
+          "rationale": "Compatible source hunks applied to sync branch; #20785 adapted to preserve fork agent option.",
+          "blocker": "Ordinary runtime checks not run: clone DNS failed.",
+          "revisit_trigger": "Run named checks in full checkout before merge.",
+          "ordinary_check": "Tooltip wraps words at spaces, including long token fallback.",
+          "evidence_level": "patch_context_only",
+          "review_pending": false,
           "landings": [],
           "verified_main_sha": null,
           "history": [
@@ -11231,8 +11241,21 @@
               "disposition": "hold",
               "landing_state": "outstanding",
               "evidence_level": "inventory_only"
+            },
+            {
+              "date": "2026-12-29",
+              "previous": {
+                "disposition": "hold",
+                "landing_state": "outstanding",
+                "evidence_level": "inventory_only",
+                "blocker": "Full source/diff review not completed."
+              },
+              "disposition": "port",
+              "landing_state": "open_pr",
+              "evidence": "Compatible source hunks applied to sync branch; #20785 adapted to preserve fork agent option."
             }
-          ]
+          ],
+          "downstream_pr": "https://github.com/enyst/openhands-experimental/pull/133"
         }
       ]
     },
@@ -11361,11 +11384,11 @@
             "PORT-01",
             "COMPAT-01"
           ],
-          "rationale": "Inventory only; no incompatibility decision.",
-          "blocker": "Full source/diff review not completed.",
-          "revisit_trigger": "Inspect actual diff and fork behavior, then port compatible changes.",
-          "ordinary_check": "Select checks from reviewed diff.",
-          "evidence_level": "inventory_only",
+          "rationale": "Transcript scroll hook exists but source or regression-test context differs. Port the resize observer and preserve fork scroll behavior after comparison.",
+          "blocker": "Complete patch did not apply; runtime fixture unavailable.",
+          "revisit_trigger": "Adapt to current scroll hook/test fixture and check pinned versus scrolled-up state through resize.",
+          "ordinary_check": "Resize transcript while pinned and while reading earlier messages.",
+          "evidence_level": "source_only",
           "review_pending": true,
           "landings": [],
           "verified_main_sha": null,
@@ -11375,6 +11398,18 @@
               "disposition": "hold",
               "landing_state": "outstanding",
               "evidence_level": "inventory_only"
+            },
+            {
+              "date": "2026-12-29",
+              "previous": {
+                "disposition": "hold",
+                "landing_state": "outstanding",
+                "evidence_level": "inventory_only",
+                "blocker": "Full source/diff review not completed."
+              },
+              "disposition": "hold",
+              "landing_state": "outstanding",
+              "evidence": "Transcript scroll hook exists but source or regression-test context differs. Port the resize observer and preserve fork scroll behavior after comparison."
             }
           ]
         }
@@ -14571,19 +14606,21 @@
       "parts": [
         {
           "part": "core",
-          "scope": "Source enumerated; individual diff and dependency review pending.",
-          "disposition": "hold",
-          "landing_state": "outstanding",
+          "scope": "Disable default HTTP connection reuse only when no explicit proxy agent is supplied; preserve explicit agents, HTTPS and WebSocket paths.",
+          "disposition": "adapt",
+          "landing_state": "open_pr",
           "policy_ids": [
             "PORT-01",
-            "COMPAT-01"
+            "FORK-01",
+            "MEMBER-01",
+            "KEY-01"
           ],
-          "rationale": "Ingress proxy context diverged; adapt connection handling while preserving member auth/headers and test loopback 500 then next request.",
-          "blocker": "Port or compatibility checks not complete.",
-          "revisit_trigger": "Ingress proxy context diverged; adapt connection handling while preserving member auth/headers and test loopback 500 then next request.",
-          "ordinary_check": "Ingress proxy context diverged; adapt connection handling while preserving member auth/headers and test loopback 500 then next request.",
-          "evidence_level": "source_only",
-          "review_pending": true,
+          "rationale": "Compatible source hunks applied to sync branch; #20785 adapted to preserve fork agent option.",
+          "blocker": "Ordinary runtime checks not run: clone DNS failed.",
+          "revisit_trigger": "Run named checks in full checkout before merge.",
+          "ordinary_check": "Synthetic HTTP 500 then next request reaches upstream; explicitly supplied agents, HTTPS and WebSocket unaffected; paired route and role checks.",
+          "evidence_level": "patch_context_only",
+          "review_pending": false,
           "landings": [],
           "verified_main_sha": null,
           "history": [
@@ -14604,8 +14641,21 @@
               "disposition": "hold",
               "landing_state": "outstanding",
               "evidence": "Ingress proxy context diverged; adapt connection handling while preserving member auth/headers and test loopback 500 then next request."
+            },
+            {
+              "date": "2026-12-29",
+              "previous": {
+                "disposition": "hold",
+                "landing_state": "outstanding",
+                "evidence_level": "source_only",
+                "blocker": "Port or compatibility checks not complete."
+              },
+              "disposition": "adapt",
+              "landing_state": "open_pr",
+              "evidence": "Compatible source hunks applied to sync branch; #20785 adapted to preserve fork agent option."
             }
-          ]
+          ],
+          "downstream_pr": "https://github.com/enyst/openhands-experimental/pull/133"
         }
       ]
     },
@@ -15536,8 +15586,8 @@
             "COMPAT-01"
           ],
           "rationale": "Metric chart null/missing bucket and response normalization; requires installed metric-card source and mocked chart checks.",
-          "blocker": "Port or compatibility checks not complete.",
-          "revisit_trigger": "Metric chart null/missing bucket and response normalization; requires installed metric-card source and mocked chart checks.",
+          "blocker": "Fork main lacks upstream metric-chart.tsx; Factory UI foundation must precede chart-specific fix. No package activation.",
+          "revisit_trigger": "Port compatible standalone Factory foundation with synthetic mocked cards, then this chart fix independently of Automation activation.",
           "ordinary_check": "Metric chart null/missing bucket and response normalization; requires installed metric-card source and mocked chart checks.",
           "evidence_level": "source_only",
           "review_pending": true,
@@ -15561,6 +15611,18 @@
               "disposition": "hold",
               "landing_state": "outstanding",
               "evidence": "Metric chart null/missing bucket and response normalization; requires installed metric-card source and mocked chart checks."
+            },
+            {
+              "date": "2026-12-29",
+              "previous": {
+                "disposition": "hold",
+                "landing_state": "outstanding",
+                "evidence_level": "source_only",
+                "blocker": "Port or compatibility checks not complete."
+              },
+              "disposition": "hold",
+              "landing_state": "outstanding",
+              "evidence": "Fork main lacks upstream metric-chart.tsx; Factory UI foundation must precede chart-specific fix. No package activation."
             }
           ]
         }
