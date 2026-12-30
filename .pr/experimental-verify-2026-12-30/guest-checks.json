@@ -1,0 +1,116 @@
+{
+  "pins": {
+    "canvas": "60c5ef0af784879a6e5b02b146f1292e94c4b71c79d9ffd8b125b698323081bc",
+    "serverAndSdk": "c26500d3b4bcd2a3222ca68afee1148f7ca7d9745cf63c8455de03898b92614d",
+    "acceptedBaseline": "624d172a72c0ea89f37a25c4b7496d92e1c02a813a43c36b7cd6102948f97903",
+    "loadedBuild": "cd5f24b3a8c8fdb3"
+  },
+  "desktop": {
+    "assertions": {
+      "me": {
+        "status": 200,
+        "role": "read"
+      },
+      "loaded": {
+        "status": 200,
+        "build": "cd5f24b3a8c8fdb3"
+      },
+      "path": "/settings/members",
+      "width": 1440,
+      "height": 1000,
+      "configuredError": false
+    },
+    "memberRow": "Guest\nYou\n\tRead",
+    "uncaughtErrors": 0
+  },
+  "phone": {
+    "assertions": {
+      "me": {
+        "status": 200,
+        "role": "read"
+      },
+      "loaded": {
+        "status": 200,
+        "build": "cd5f24b3a8c8fdb3"
+      },
+      "path": "/settings/members",
+      "width": 390,
+      "height": 844,
+      "configuredError": false
+    },
+    "memberRow": "Guest\nYou\n\tRead",
+    "uncaughtErrors": 0
+  },
+  "fixtureDoctor": {
+    "ok": true,
+    "passed": [
+      "launcher process group alive: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/openhands-experimental/bin/agent-canvas.",
+      "launcher is this run's agent-canvas: /opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node /workspace/openhands-experimental/bin/agent-canvas.",
+      "port ingress:18800 listening: open",
+      "port agentServer:18801 listening: open",
+      "port frontend:18803 listening: open",
+      "served build matches this checkout's build inputs: served=cd5f24b3a8c8fdb3 run=cd5f24b3a8c8fdb3 revision=60c5ef0af784",
+      "checkout build inputs unchanged since launch: launch=cd5f24b3a8c8fdb3 now=cd5f24b3a8c8fdb3",
+      "unauthenticated API rejected: status=401",
+      "authenticated settings readable: status=200",
+      "agent-server reachable: version=1.67.0",
+      "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+      "automation off (not run behind the front): status=404",
+      "UI loads without page errors: markers=home-chat-launcher pageErrors=0 testidsInDom=89 (hidden included)"
+    ]
+  },
+  "ledger": [
+    {
+      "feature": "F33.sign-in-page",
+      "result": "pass",
+      "entry": "/settings/members (desktop, signed out)",
+      "revision": "60c5ef0af784879a6e5b02b146f1292e94c4b71c79d9ffd8b125b698323081bc",
+      "buildId": "cd5f24b3a8c8fdb3",
+      "viewport": "1440x1000"
+    },
+    {
+      "feature": "F33.sign-in-page",
+      "result": "pass",
+      "entry": "/settings/members (phone, signed out)",
+      "revision": "60c5ef0af784879a6e5b02b146f1292e94c4b71c79d9ffd8b125b698323081bc",
+      "buildId": "cd5f24b3a8c8fdb3",
+      "viewport": "390x844"
+    },
+    {
+      "feature": "F34.guest-view",
+      "result": "pass",
+      "entry": "/settings/members (desktop, fresh Guest browser)",
+      "revision": "60c5ef0af784879a6e5b02b146f1292e94c4b71c79d9ffd8b125b698323081bc",
+      "buildId": "cd5f24b3a8c8fdb3",
+      "viewport": "1440x1000"
+    },
+    {
+      "feature": "F34.guest-view",
+      "result": "pass",
+      "entry": "/settings/members (phone, fresh Guest browser)",
+      "revision": "60c5ef0af784879a6e5b02b146f1292e94c4b71c79d9ffd8b125b698323081bc",
+      "buildId": "cd5f24b3a8c8fdb3",
+      "viewport": "390x844"
+    }
+  ],
+  "static": {
+    "mapCheck": {
+      "ok": true,
+      "files": 37,
+      "ids": 1026
+    },
+    "testIds": {
+      "ok": true,
+      "cited": 1564,
+      "unresolved": [],
+      "note": "every cited test id is accounted for in src/"
+    }
+  },
+  "publicationBase": {
+    "canvas": "2de262f90daa489e10d10f0b755e9d6578a5e7b40db7676ec304af181350fbb4",
+    "serverVerifierMerge": "c20f0783bd85f12c9269c7cf760adef222bb113d22fa8253f194d1c6b2d7dcad",
+    "canvasChangedPaths": [
+      "config/defaults.json"
+    ]
+  }
+}
