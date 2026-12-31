@@ -118,6 +118,10 @@ cheaper than the next and catches a different kind of rot.
 
 ## Reading the result
 
+Record `F26.paired-boot` for the pinned stack. After the sign-in and onboarding
+checks, use `control-openhands doctor --require-home` and record evidence for
+the served build at desktop and phone widths.
+
 Render `control-openhands evidence report`, with `--baseline <yesterday's
 ledger>` when that ledger is at hand. Fail and blocked rows come first; the
 "Changes since baseline" section, when present, is the daily verdict:

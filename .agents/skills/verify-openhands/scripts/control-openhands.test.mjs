@@ -228,6 +228,12 @@ test("usage errors exit 2 with a hint; a missing run exits 3", () => {
   assert.match(noRun.json.hint, /control-openhands launch/);
 });
 
+test("doctor rejects requiring Home while skipping the UI probe", () => {
+  const result = run(["doctor", "--require-home", "--skip-ui"]);
+  assert.equal(result.status, 2);
+  assert.match(result.json.error, /--require-home cannot be combined with --skip-ui/);
+});
+
 // Exercise the real launch guard with deterministic OS inputs. An empty PATH
 // stops an accepted measurement at the next prerequisite, before any build or
 // service starts. The preload changes only memory readings in this child.

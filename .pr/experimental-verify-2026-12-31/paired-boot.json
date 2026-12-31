@@ -1,0 +1,47 @@
+{
+  "feature": "F26.paired-boot",
+  "canvas_source": "095ca30f7e796558bcf3b9a91d2d4bb04f566ab184539a6d76926d41045a60bf",
+  "server_sdk_source": "c20f0783bd85f12c9269c7cf760adef222bb113d22fa8253f194d1c6b2d7dcad",
+  "verifier_code_commit": "f5d7bc8de6e10b8ec20c66788531465e937d014048d0576819a0d8043d15ed1d",
+  "signed_out_default_exit": 0,
+  "signed_out_strict_exit": 3,
+  "setup_overlay_strict_exit": 3,
+  "settings_tab_strict_exit": 3,
+  "strict_exit_after_onboarding": 0,
+  "viewports": [
+    {
+      "viewport": "desktop",
+      "dimensions": [
+        1440,
+        1000
+      ],
+      "loaded_build": "272b23361da06f3e",
+      "javascript_assets": 243,
+      "page_errors": 0,
+      "automation_404_paths": [
+        "/api/automation/health",
+        "/api/automation/sdk-version",
+        "/api/automation/v1/capabilities",
+        "/api/automation/v1/telemetry/consent"
+      ],
+      "artifact": "desktop.png"
+    },
+    {
+      "viewport": "phone",
+      "dimensions": [
+        390,
+        844
+      ],
+      "loaded_build": "272b23361da06f3e",
+      "javascript_assets": 243,
+      "page_errors": 0,
+      "automation_404_paths": [
+        "/api/automation/health",
+        "/api/automation/sdk-version",
+        "/api/automation/v1/capabilities",
+        "/api/automation/v1/telemetry/consent"
+      ],
+      "artifact": "phone.png"
+    }
+  ]
+}
