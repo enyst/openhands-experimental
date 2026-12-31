@@ -1,0 +1,38 @@
+# Outbound proxy for the box
+
+Optional, on top of the units in the [parent folder](../README.md). The box
+keeps its private network with loopback only. One more loopback port leads to
+the gate's [outbound proxy](../../../front/EGRESS.md#outbound-proxy), so tools
+that honour `HTTPS_PROXY` work inside the box: git, gh, curl, pip, uv, npm,
+Node and the Agent Server's own model calls. Nothing else gets out.
+
+```text
+oh-box  ->  127.0.0.1:18084  ->  /run/oh-egress/proxy.sock  ->  gate + srt-proxy  ->  internet
+            oh-box-proxy.service
+```
+
+1. Install the repository dependencies on the host (`npm ci`).
+2. Copy `oh-box-proxy.service` next to the other units, `gate.conf` to
+   `oh-egress.service.d/` and `box.conf` to `oh-box.service.d/`. Reload systemd.
+3. Register an unscoped token as the front user:
+   `node front/egress.mjs set GITHUB_TOKEN`, token on stdin. Save the
+   reference it prints under Settings -> Secrets. Tokens saved through the
+   Protected GitHub token card belong to one repository's reads and stay there.
+4. Start the box as before. Remove the three files to go back.
+
+Check from a shell in the box:
+
+```sh
+curl -sS --noproxy '*' https://github.com   # could not resolve host
+curl -sS https://example.com                # CONNECT tunnel failed, response 403
+git ls-remote https://github.com/octocat/Hello-World
+git clone "https://x:$GITHUB_TOKEN@github.com/<owner>/<repo>"
+GH_TOKEN=$GITHUB_TOKEN gh api -X PUT repos/<owner>/<repo>/pulls/1/merge   # Agents may not merge
+```
+
+The clone URL above stores a stand-in in `.git/config`. It is useless after 15
+idle minutes, so set the remote again or use a credential helper that reads
+`$GITHUB_TOKEN`. SSH remotes do not work.
+
+After a gate restart, name the secret in a new command to get a fresh stand-in.
+The certificate stays the same, so running processes keep working.

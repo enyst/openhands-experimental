@@ -12,8 +12,8 @@ def check(target):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
             client.connect("/run/oh-egress/gate.sock")
         return True
-    if target == "18081":
-        with socket.create_connection(("127.0.0.1", 18081)):
+    if target in ("18081", "18084"):
+        with socket.create_connection(("127.0.0.1", int(target))):
             return True
     if target != "18080":
         raise ValueError("Unknown readiness target")

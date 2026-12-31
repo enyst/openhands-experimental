@@ -36,6 +36,8 @@ Server: F18.
 
 - `F14.protected-host`: each configured HTTPS GET has a writer-only token card and a named protected slot.
 
+- `F14.outbound-proxy`: with `--proxy` on the gate, ordinary git, gh and curl use a protected GITHUB_TOKEN, and merges, other hosts and expired stand-ins are refused.
+
 ## How to get to it (user POV)
 
 - Sidebar settings gear (`backend-selector-settings-link`), then **Secrets** in the settings navigation (`sidebar-settings-/settings/secrets`).
@@ -236,6 +238,23 @@ Preconditions:
   no reports row and either remaining rows or `testid=secrets-empty`.
   Check a reader has no card or retry error. Unavailable storage must
   show a writer error and never fall back to ordinary storage.
+
+- **Outbound proxy (`F14.outbound-proxy`).** No browser or model needed. With
+  Node 24, git, curl and OpenSSL:
+
+  ```sh
+  node --test __tests__/scripts/egress-proxy.node.mjs
+  ```
+
+  Both tests must pass: real git clones and pushes to a disposable GitHub on
+  loopback, only that origin sees the synthetic token, and refused requests
+  never reach it. When a disposable guest with the box is at hand, also follow
+  deploy/egress/proxy/README.md there and run its five checks from an agent's
+  terminal in a real conversation. Expect the merge refused with
+  `Agents may not merge or change repository settings`, no route out with
+  `--noproxy '*'`, and `echo $GITHUB_TOKEN` hidden in the conversation. Then
+  `systemctl restart oh-egress`: the next command that names the secret works
+  without restarting the box.
 
 ## Gotchas
 

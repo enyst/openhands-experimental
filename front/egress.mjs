@@ -3,7 +3,7 @@
 import { chmodSync, lstatSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { request } from "node:https";
-import { dirname, isAbsolute } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { once } from "node:events";
 import { openOsKeychain } from "../scripts/mars-secret-store.mjs";
@@ -12,6 +12,8 @@ import { manage, registry } from "./egress-policy.mjs";
 import { githubRead } from "./github-reads.mjs";
 
 import { hostGrants } from "./host-grants.mjs";
+
+import { serveProxy } from "./proxy.mjs";
 
 export { manage };
 const messages = {
@@ -92,6 +94,7 @@ export async function listen(
     repository,
     routes,
     audit = (event) => console.log(JSON.stringify(event)),
+    proxy,
   } = {},
 ) {
   const dir = dirname(socket);
@@ -202,6 +205,20 @@ export async function listen(
   await once(server, "listening");
   try {
     chmodSync(socket, 0o660);
+    if (proxy) {
+      const child = await serveProxy(join(dir, "proxy.sock"), store, leases, {
+        ...proxy,
+        audit,
+        // Without its proxy the gate stops too, and its supervisor restarts both.
+        onExit() {
+          if (!server.listening) return;
+          process.exitCode = 1;
+          server.close();
+          server.closeAllConnections();
+        },
+      });
+      server.once("close", () => child.kill());
+    }
   } catch (error) {
     server.close();
     throw error;
@@ -209,15 +226,17 @@ export async function listen(
   return server;
 }
 
-async function main([action, target, ...extra]) {
+async function main([action, target, flag, ...extra]) {
   if (extra.length || !target || !["set", "delete", "serve"].includes(action))
     throw Error();
+  if (flag && (action !== "serve" || flag !== "--proxy")) throw Error();
   const store = openOsKeychain();
   if (action === "serve") {
     process.umask(0o077);
     const server = await listen(target, store, {
       repository: process.env.OH_EGRESS_GITHUB_REPOSITORY,
       routes: process.env.OH_EGRESS_TOKEN_ROUTES,
+      proxy: flag && {},
     });
     for (const sig of ["SIGINT", "SIGTERM"])
       process.once(sig, () => server.close());
@@ -235,7 +254,7 @@ async function main([action, target, ...extra]) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2)).catch(() => {
     console.error(
-      "Gate unavailable. Use serve /absolute/path.sock or set|delete GITHUB_TOKEN|OPENAI_API_KEY with an unlocked native store. Pipe the token on stdin for set.",
+      "Gate unavailable. Use serve /absolute/path.sock [--proxy] or set|delete GITHUB_TOKEN|OPENAI_API_KEY with an unlocked native store. Pipe the token on stdin for set.",
     );
     process.exitCode = 1;
   });

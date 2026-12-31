@@ -145,6 +145,13 @@ class BoundaryTests(unittest.TestCase):
         self.assertTrue(agent["Service"]["RootDirectory"])
         self.assertIn("ready.py 18081", unit(route)["Service"]["ExecStartPost"])
         self.assertIn("ready.py 18080", agent["Service"]["ExecStartPost"])
+        # The optional proxy entry keeps the whole hardening of the gate's.
+        proxy = unit("../proxy/oh-box-proxy.service")
+        self.assertEqual(proxy["Unit"]["JoinsNamespaceOf"], route)
+        self.assertIn("18084", proxy["Service"]["ExecStart"])
+        for key, value in unit(route)["Service"].items():
+            if not key.startswith("exec") and key != "tasksmax":
+                self.assertEqual(proxy["Service"][key], value)
         self.assertIn(
             "OH_EGRESS_SOCKET=/run/oh-egress/gate.sock", agent["Service"]["Environment"]
         )

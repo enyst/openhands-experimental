@@ -17,7 +17,8 @@ The existing two-user split alone does not start this service.
   group so the socket (0660) is accessible. Use a supervisor with a fresh
   runtime directory on restart. A stale socket stops startup.
 * As that trusted user run `node front/egress.mjs serve /run/oh-egress/gate.sock`.
-  No network listener, management endpoint, file fallback or TLS interception.
+  No network listener, management endpoint, file fallback or TLS interception
+  (`--proxy` adds the last, see [Outbound proxy](#outbound-proxy)).
   The gate reads native entries synchronously at mint and use. A slow keyring
   can stall this separate process. Use a dedicated instance per trust domain.
 * Pipe a single token from a trusted no-echo prompt to
@@ -65,6 +66,39 @@ streaming, custom URLs or general outbound enforcement. Direct connections
 never obtain substitution. Group members with references can use their
 grants, including incurring provider costs. There is no per-chat fence.
 
+## Outbound proxy
+
+The routes above need a client that knows them. With
+`node front/egress.mjs serve /run/oh-egress/gate.sock --proxy` the gate also
+serves `proxy.sock` beside its own socket: an ordinary HTTPS proxy, so git, gh,
+pip, npm, curl and every model client work unchanged. `front/proxy.mjs` starts
+[Anthropic's srt-proxy](https://github.com/anthropics/sandbox-runtime)
+(Apache-2.0, pinned) as a child that holds no credential. It asks the gate
+about each request and gets a yes with at most one credential, or a no.
+
+* Only HTTPS to the hosts listed in `HOSTS` leaves. Add a host there.
+* A request carrying a GITHUB_TOKEN stand-in (Bearer, token, or git's Basic)
+  leaves for github.com, api.github.com or uploads.github.com with the real
+  token in its place. Sent anywhere else it is refused. An expired one gets 401.
+* A request without a stand-in passes unchanged, with whatever ordinary key it
+  carries. That is how public reads and unprotected model keys work.
+* With a stand-in the agent may not merge (REST, GraphQL, auto-merge, merge
+  queue), change or delete a repository, or touch its rulesets, branch
+  protection, collaborators, deploy keys or hooks. This is a second fence. A
+  push to an unprotected main branch is a push like any other, so register a
+  token without admin rights and protect the branches that matter.
+* A token registered for one repository, OPENAI_API_KEY and approved host slots
+  keep their fixed routes. The proxy never widens them.
+* srt-proxy opens TLS, so clients must trust `ca.pem`, written beside the
+  socket. Its private key is made once and stays in the native store as
+  `canvas-egress-v1-ca`. Delete that entry and restart to renew it (it lasts
+  825 days). Clients that pin certificates do not work.
+* Each decision is one audit line with method, host, path without its query,
+  slot and status. If srt-proxy dies the gate stops with it, for the
+  supervisor to restart both.
+
+[deploy/egress/proxy](../deploy/egress/proxy/README.md) wires it into the box.
+
 ## Verify · F14 protected create, list, edit and agent access
 
 Use [Server #83](https://github.com/enyst/openhands-agent-server/pull/83)
@@ -99,6 +133,10 @@ OpenSSL. The test drives a temporary socket, the Secret Service adapter
 with an in-memory tool double, and a disposable loopback TLS origin. Check
 header delivery, no returned credential, scope, expiry, rotation, deletion,
 refusal, restart and audit. No developer Keychain access.
+
+`node --test __tests__/scripts/egress-proxy.node.mjs` runs real git (clone,
+commit, push) and curl through the proxy to a disposable GitHub on loopback.
+It checks that only that origin sees the token and that merges are refused.
 
 Separate release gate on a disposable two-user Linux VM only. Use an empty
 temporary Secret Service session, synthetic data and the same loopback
