@@ -255,7 +255,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F23 | [Automation detail, runs and editing](F23-automation-detail.md) | detail page, runs, logs, edit dialog, triggers, debug | `/automations/<id>` | LLM; runs | 47 |
 | F24 | [Automation Git Sync](F24-git-sync.md) | configure, sync cycles, encryption, status | `/automations/git-sync` | `fixture git-repo` | 27 |
 | F25 | [Backends, Cloud and sharing](F25-backends-and-cloud.md) | add, edit, remove and switch backends, per-backend consent, Cloud login, shared pages, DigitalOcean sign-in and agent access, pairing another device | backend selector | a second stack; Cloud account (blocked); DigitalOcean account for approval | 40 |
-| F26 | [Launcher modes, Docker, desktop and library](F26-runtime-variants.md) | launcher flags, partial stacks, LAN bind, Docker (unsupported here), Electron, embeddable library | a terminal | Docker/Electron where available | 37 |
+| F26 | [Launcher modes, Docker, desktop and library](F26-runtime-variants.md) | launcher flags, partial stacks, LAN bind, Docker (unsupported here), Electron, embeddable library | a terminal | Docker/Electron where available | 38 |
 | F27 | [Workspace tools](F27-workspace-tools.md) | terminal, browser, planner, task list, usage, `canvas_ui_control` | drawer tabs | LLM | 35 |
 | F28 | [Automation setup page](F28-automation-setup-page.md) | blank form, kind toggle, schedule presets, event fields, timeout, draft save and validation, draft Test, Create | **Add Automation → Create Automation**, `/automations/setup`, draft Resume, kebab Edit | automation service; no LLM | 25 |
 | F29 | [ACP agent sessions](F29-acp-sessions.md) | an ACP (Codex) conversation: narration order, tool cards, edits and Changes, follow-up, model switch, Stop, reload and restart, usage | Home composer with an ACP profile active (F13) | approved Codex login (`CODEX_AUTH_JSON`); fixture repo | 12 |
@@ -268,7 +268,7 @@ How to write and prove new entries: [../mapping.md](../mapping.md).
 | F36 | [Project documents and channels](F36-documents.md) | Markdown documents with versions and authors, comments on quoted text, agent replies and resolves, stale saves refused, channels in the sidebar and their pages, read-member view | **Open** on a project file, `/projects/<id>/files/<name>`, sidebar Channels and its +, `/channels/<name>` | `projects` flag; Agent Server with the document routes (enyst/openhands-agent-server#64); real LLM for the agent loop | 10 |
 | F37 | [Connections](F37-connections.md) | connecting Slack, asking the agent from a channel or direct message, who can use it, approvals, pause, revoked key, disconnect, read view | Settings → **Connections**, command menu, `/settings/connections`; Slack | F33's stand-in run and the Slack stand-in; LLM | 11 |
 
-37 families, 1026 sub-features. `control-openhands map ids` lists every ID with its file.
+37 families, 1027 sub-features. `control-openhands map ids` lists every ID with its file.
 
 ### Neighbouring families
 
