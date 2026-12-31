@@ -25,7 +25,9 @@ accepts a real key from the agent.
 | oh-egress.service | openhands-front | Host network, private native store and Unix socket. Node chooses the HTTPS destination, rebuilds authorization and verifies TLS with its normal roots. |
 
 The [optional single-host HTTPS lab](github/README.md) adds PR reads
-in a separate guest configuration. The baseline below remains unchanged.
+in a separate guest configuration. The [outbound proxy](proxy/README.md) lets
+ordinary git, gh, package managers and model clients out through the gate.
+The baseline below remains unchanged by both.
 
 This is a reverse proxy with explicit HTTP routes. The private HTTP hop needs
 no new CA. There is no HTTPS interception, CONNECT tunnel, transparent

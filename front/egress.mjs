@@ -92,6 +92,7 @@ export async function listen(
     repository,
     routes,
     audit = (event) => console.log(JSON.stringify(event)),
+    proxy,
   } = {},
 ) {
   const dir = dirname(socket);
@@ -195,32 +196,54 @@ export async function listen(
       }
     },
   );
-  server.maxConnections = 64;
-  server.on("connect", (_req, client) => client.destroy());
+  server.maxConnections = proxy ? 256 : 64;
+  if (proxy) {
+    // Only here, so a gate without --proxy needs no installed package.
+    const { startProxy } = await import("./proxy.mjs");
+    const { child, relay } = await startProxy(dir, store, leases, {
+      ...proxy,
+      audit,
+    });
+    server.on("connect", relay);
+    server.proxy = child;
+    // Without its proxy the gate stops too, and its supervisor restarts both.
+    child.once("exit", () => {
+      if (!server.listening) return;
+      process.exitCode = 1;
+      server.close();
+      server.closeAllConnections();
+    });
+  }
   server.on("upgrade", (_req, client) => client.destroy());
-  server.listen(socket);
-  await once(server, "listening");
   try {
+    server.listen(socket);
+    await once(server, "listening");
     chmodSync(socket, 0o660);
   } catch (error) {
     server.close();
+    server.proxy?.kill();
     throw error;
   }
   return server;
 }
 
-async function main([action, target, ...extra]) {
+async function main([action, target, flag, ...extra]) {
   if (extra.length || !target || !["set", "delete", "serve"].includes(action))
     throw Error();
+  if (flag && (action !== "serve" || flag !== "--proxy")) throw Error();
   const store = openOsKeychain();
   if (action === "serve") {
     process.umask(0o077);
     const server = await listen(target, store, {
       repository: process.env.OH_EGRESS_GITHUB_REPOSITORY,
       routes: process.env.OH_EGRESS_TOKEN_ROUTES,
+      proxy: flag && {},
     });
     for (const sig of ["SIGINT", "SIGTERM"])
-      process.once(sig, () => server.close());
+      process.once(sig, () => {
+        server.close();
+        server.proxy?.kill();
+      });
     return;
   }
   if (action === "set" && process.stdin.isTTY) throw Error();
@@ -235,7 +258,7 @@ async function main([action, target, ...extra]) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2)).catch(() => {
     console.error(
-      "Gate unavailable. Use serve /absolute/path.sock or set|delete GITHUB_TOKEN|OPENAI_API_KEY with an unlocked native store. Pipe the token on stdin for set.",
+      "Gate unavailable. Use serve /absolute/path.sock [--proxy] or set|delete GITHUB_TOKEN|OPENAI_API_KEY with an unlocked native store. Pipe the token on stdin for set.",
     );
     process.exitCode = 1;
   });
