@@ -75,7 +75,9 @@ GH_TOKEN=$GITHUB_TOKEN gh api repos/<owner>/<repo>
 After switching off, the same command must fail and the fixed route must work:
 
 ```sh
-curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" http://127.0.0.1:18081/github/user
+# fails on any HTTP error, otherwise prints the login of the recipient's account
+curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" http://127.0.0.1:18081/github/user |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["login"])'
 ```
 
 ## Using it
