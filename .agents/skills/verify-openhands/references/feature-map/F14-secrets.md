@@ -251,7 +251,7 @@ Preconditions:
   never reach it. When a disposable guest with the box is at hand, also follow
   deploy/egress/proxy/README.md there and run its three checks from an agent's
   terminal in a real conversation. Expect the merge refused with
-  `Agents may not merge or change repository settings`, no route out with
+  `Agents may not merge, change settings or write anywhere unlisted`, no route out with
   `--noproxy '*'`, and `echo $GITHUB_TOKEN` hidden in the conversation. Then
   `systemctl restart oh-egress`: the next command that names the secret works
   without restarting the box.

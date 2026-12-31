@@ -3,7 +3,7 @@
 import { chmodSync, lstatSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { request } from "node:https";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 import { once } from "node:events";
 import { openOsKeychain } from "../scripts/mars-secret-store.mjs";
@@ -196,31 +196,32 @@ export async function listen(
       }
     },
   );
-  server.maxConnections = 64;
-  server.on("connect", (_req, client) => client.destroy());
+  server.maxConnections = proxy ? 256 : 64;
+  if (proxy) {
+    // Only here, so a gate without --proxy needs no installed package.
+    const { startProxy } = await import("./proxy.mjs");
+    const { child, relay } = await startProxy(dir, store, leases, {
+      ...proxy,
+      audit,
+    });
+    server.on("connect", relay);
+    server.proxy = child;
+    // Without its proxy the gate stops too, and its supervisor restarts both.
+    child.once("exit", () => {
+      if (!server.listening) return;
+      process.exitCode = 1;
+      server.close();
+      server.closeAllConnections();
+    });
+  }
   server.on("upgrade", (_req, client) => client.destroy());
-  server.listen(socket);
-  await once(server, "listening");
   try {
+    server.listen(socket);
+    await once(server, "listening");
     chmodSync(socket, 0o660);
-    if (proxy) {
-      // Only here, so a gate without --proxy needs no installed package.
-      const { serveProxy } = await import("./proxy.mjs");
-      const child = await serveProxy(join(dir, "proxy.sock"), store, leases, {
-        ...proxy,
-        audit,
-        // Without its proxy the gate stops too, and its supervisor restarts both.
-        onExit() {
-          if (!server.listening) return;
-          process.exitCode = 1;
-          server.close();
-          server.closeAllConnections();
-        },
-      });
-      server.once("close", () => child.kill());
-    }
   } catch (error) {
     server.close();
+    server.proxy?.kill();
     throw error;
   }
   return server;
@@ -239,7 +240,10 @@ async function main([action, target, flag, ...extra]) {
       proxy: flag && {},
     });
     for (const sig of ["SIGINT", "SIGTERM"])
-      process.once(sig, () => server.close());
+      process.once(sig, () => {
+        server.close();
+        server.proxy?.kill();
+      });
     return;
   }
   if (action === "set" && process.stdin.isTTY) throw Error();

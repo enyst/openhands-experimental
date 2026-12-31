@@ -70,7 +70,7 @@ grants, including incurring provider costs. There is no per-chat fence.
 
 The routes above need a client that knows them. With
 `node front/egress.mjs serve /run/oh-egress/gate.sock --proxy` the gate also
-serves `proxy.sock` beside its own socket: an ordinary HTTPS proxy, so git, gh,
+answers `CONNECT` on the same socket: an ordinary HTTPS proxy, so git, gh,
 pip, npm, curl and every model client work unchanged. `front/proxy.mjs` starts
 [Anthropic's srt-proxy](https://github.com/anthropics/sandbox-runtime)
 (Apache-2.0, pinned) as a child that holds no credential. It asks the gate
@@ -78,15 +78,18 @@ about each request and gets a yes with at most one credential, or a no.
 
 * Only HTTPS to the hosts listed in `HOSTS` leaves. Add a host there.
 * A request carrying a GITHUB_TOKEN stand-in (Bearer, token, or git's Basic)
-  leaves for github.com, api.github.com or uploads.github.com with the real
-  token in its place. Sent anywhere else it is refused. An expired one gets 401.
+  leaves for github.com or api.github.com with the real token in its place. Sent anywhere else it is refused. An expired one gets 401.
 * A request without a stand-in passes unchanged, with whatever ordinary key it
   carries. That is how public reads and unprotected model keys work.
-* With a stand-in the agent may not merge (REST, GraphQL, auto-merge, merge
-  queue), change or delete a repository, or touch its rulesets, branch
-  protection, collaborators, deploy keys or hooks. This is a second fence. A
-  push to an unprotected main branch is a push like any other, so register a
-  token without admin rights and protect the branches that matter.
+* With a stand-in the agent may read everything the token can, and write only
+  what `WRITES` and `MUTATIONS` in `front/proxy.mjs` list: git pushes, files and
+  refs, pull requests, issues, comments, reviews, labels and re-runs. Merging,
+  settings, secrets, organizations, token minting and whatever GitHub adds next
+  are refused. GraphQL mutations must pass their input as variables, as gh does.
+* This is a second fence. A push to an unprotected main branch is a push like
+  any other, and a push can change a workflow. Register a fine-grained token
+  with the fewest repositories and permissions that work, never admin, and
+  protect the branches that matter.
 * A token registered for one repository, OPENAI_API_KEY and approved host slots
   keep their fixed routes. The proxy never widens them.
 * srt-proxy opens TLS, so clients must trust `ca.pem`, written beside the

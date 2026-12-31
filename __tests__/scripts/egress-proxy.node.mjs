@@ -14,7 +14,6 @@ import { connect, createServer as createTcp } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { generateCa } from "@anthropic-ai/sandbox-runtime";
 import { manage, listen } from "../../front/egress.mjs";
 import { registry } from "../../front/egress-policy.mjs";
 import { decide } from "../../front/proxy.mjs";
@@ -48,27 +47,48 @@ test("the verdict on each request", () => {
   assert.equal(status("PUT", "/repos/a/b/contents/my%20file"), "allow");
   assert.equal(status("GET", "/repos/a/b/pulls/3/merge"), "allow");
   assert.equal(status("GET", "/simple/", { host: "pypi.org" }), 403);
-  for (const [method, path] of [
+  assert.equal(
+    status("POST", "/a/b.git/git-receive-pack", { host: "github.com" }),
+    "allow",
+  );
+  for (const [method, path, host] of [
     ["PUT", "/repos/a/b/pulls/3/merge"],
-    ["PUT", "/repos/a/b/pulls/3/%6Derge/"],
-    ["PUT", "/repos/a/b/pulls/3/%256Derge"],
-    ["PUT", "/repos/a/b/x/../pulls/3/merge"],
-    ["PUT", "/repos/a/b//pulls/3/merge"],
+    ["PUT", "/repos/a/b/pulls/3/merge-async"],
+    ["PUT", "/agents/repos/a/b/pulls/3/agent-merge"],
+    ["PUT", "/repos/a/b/pulls/3/%6Derge"],
+    ["PUT", "/repos/a/b/contents/x/../../pulls/3/merge"],
+    ["PUT", "/repos/a/b/contents/x/%2e%2e/%2E%2e/pulls/3/merge"],
+    ["PUT", "/repos/a/b/contents/x%2f..%2f..%2fpulls/3/merge"],
     ["PUT", "/repositories/12/pulls/3/merge"],
     ["POST", "/repos/a/b/merges"],
-    ["PATCH", "/repos/a/b"],
-    ["DELETE", "/repos/A/b"],
+    ["POST", "/repos/a/b/merge-upstream"],
+    ["POST", "/repos/a/b/stacks"],
+    ["DELETE", "/repos/a/b"],
     ["PUT", "/repos/a/b/branches/main/protection"],
-    ["DELETE", "/repos/a/b/rulesets/4"],
+    ["PUT", "/repos/a/b/actions/secrets/X"],
+    ["PUT", "/orgs/a/memberships/b"],
+    ["POST", "/app/installations/1/access_tokens"],
+    ["POST", "/graphql/"],
+    ["POST", "/session", "github.com"],
   ])
-    assert.equal(status(method, path), 403, path);
+    assert.equal(status(method, path, { host }), 403, path);
 
   const graphql = (query, extra) =>
     status("POST", "/graphql", { body: JSON.stringify({ query }), ...extra });
   assert.equal(status("POST", "/graphql"), "need_body");
   assert.equal(graphql("query { viewer { login } }"), "allow");
-  assert.equal(graphql("mutation {\nmergePullRequest(input: {}) }"), 403);
-  assert.equal(graphql("mutation { a: enablePullRequestAutoMerge }"), 403);
+  const create =
+    "mutation New($input: CreatePullRequestInput!) { createPullRequest(input: $input) { pullRequest { url } } ";
+  assert.equal(graphql(create + "}"), "allow");
+  for (const query of [
+    create + "mergePullRequest(input: $m) { clientMutationId } }",
+    create + "x:\nmergePullRequest\uFEFF(,input,:$m) { clientMutationId } }",
+    create + "} fragment F on Mutation { mergeSomehow(input: $m) { id } }",
+    create + 'addComment(input: {body: "#"}) mergeSomehow(input: $m) }',
+    create + "mergePullRequest # \n (input: $m) }",
+    "mutation { enablePullRequestAutoMerge }",
+  ])
+    assert.equal(graphql(query), 403, query);
   assert.equal(graphql("{ viewer }", { query: "query=x" }), 403);
   assert.equal(status("POST", "/graphql", { body: "\x1f\x8b" }), 403);
 
@@ -87,25 +107,12 @@ test("the verdict on each request", () => {
 
 /** A stand-in for GitHub: real git over TLS, and an API that says hello. */
 async function github(t, directory) {
-  const ca = generateCa({ cn: "lab" });
-  const ext = join(directory, "ext");
-  const file = (name, text) => {
-    writeFileSync(join(directory, name), text);
-    return join(directory, name);
-  };
-  file("ext", "subjectAltName=DNS:github.com,DNS:api.github.com");
-  const caFile = file("lab-ca.pem", ca.certPem);
-  file("lab-ca.key", ca.keyPem);
-  const openssl = (...args) => run("openssl", args, { cwd: directory });
-  await openssl(
-    ..."req -newkey rsa:2048 -nodes -subj /CN=lab -keyout k -out r".split(" "),
-  );
-  await openssl(
-    ..."x509 -req -in r -CA lab-ca.pem -CAkey lab-ca.key -days 1 -out c -extfile".split(
-      " ",
-    ),
-    ext,
-  );
+  const pem = join(directory, "lab.pem");
+  await run("openssl", [
+    ..."req -x509 -newkey rsa:2048 -nodes -subj /CN=lab -days 1".split(" "),
+    ..."-addext subjectAltName=DNS:github.com,DNS:api.github.com".split(" "),
+    ...["-keyout", pem, "-out", pem + ".crt"],
+  ]);
   await run("git", ["init", "-q", "--bare", "lab/sample.git"], {
     cwd: directory,
   });
@@ -117,8 +124,8 @@ async function github(t, directory) {
     "Basic " + Buffer.from("x-access-token:" + VALUE).toString("base64");
   const origin = createHttps(
     {
-      key: readFileSync(join(directory, "k")),
-      cert: readFileSync(join(directory, "c")),
+      key: readFileSync(pem),
+      cert: readFileSync(pem + ".crt"),
     },
     (req, res) => {
       const { host, authorization } = req.headers;
@@ -182,7 +189,7 @@ async function github(t, directory) {
     seen,
     proxy: {
       args: ["--parent-proxy", "http://127.0.0.1:" + parent.address().port],
-      env: { NODE_EXTRA_CA_CERTS: caFile },
+      env: { NODE_EXTRA_CA_CERTS: pem + ".crt" },
     },
   };
 }
@@ -198,11 +205,14 @@ test("real git and curl work, and only the origin sees the token", async (t) => 
     proxy,
     audit: (event) => audit.push(event),
   });
-  t.after(() => gate.close());
+  t.after(() => {
+    gate.close();
+    gate.proxy.kill();
+  });
 
-  // What oh-box-proxy.service does with socat.
+  // What oh-box-route.service does with socat.
   const route = createTcp((client) => {
-    const gateway = connect(join(directory, "proxy.sock"));
+    const gateway = connect(gateSocket);
     client.pipe(gateway).pipe(client);
     client.on("error", () => gateway.destroy());
     gateway.on("error", () => client.destroy());
@@ -262,7 +272,10 @@ test("real git and curl work, and only the origin sees the token", async (t) => 
   const count = seen.length;
   const refused = await curl(...auth, "-X", "PUT", api + "/1/merge");
   assert.match(refused, /may not merge/);
-  const merge = JSON.stringify({ query: "mutation { mergePullRequest }" });
+  await curl(...auth, "-X", "PUT", api + "/1/merge-async");
+  const merge = JSON.stringify({
+    query: "mutation { mergePullRequest(input: $i) }",
+  });
   assert.match(await curl(...auth, "-d", merge, graphql), /may not merge/);
   await assert.rejects(curl("https://example.com/"), /403/);
   // Another Host must not carry an API path past the rules for its host.

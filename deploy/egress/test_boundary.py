@@ -104,17 +104,6 @@ class BoundaryTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     ready.check("18080")
 
-    def test_proxy_ready_after_its_own_refusal(self):
-        with patch.object(ready.socket, "create_connection") as connect:
-            recv = connect.return_value.__enter__.return_value.recv
-            recv.side_effect = [ConnectionResetError(), b"", b"HTTP/1.1 403 Forbidden"]
-            self.assertEqual(
-                [ready.check("18084") for _ in range(3)], [False, False, True]
-            )
-            recv.side_effect = [b"HTTP/1.1 502 Bad Gateway"]
-            with self.assertRaises(RuntimeError):
-                ready.check("18084")
-
     def test_retry_only_during_startup(self):
         with patch.object(ready.time, "sleep"), patch.object(ready, "check") as check:
             check.side_effect = [ConnectionRefusedError(), False, True]
@@ -156,13 +145,6 @@ class BoundaryTests(unittest.TestCase):
         self.assertTrue(agent["Service"]["RootDirectory"])
         self.assertIn("ready.py 18081", unit(route)["Service"]["ExecStartPost"])
         self.assertIn("ready.py 18080", agent["Service"]["ExecStartPost"])
-        # The optional proxy entry keeps the whole hardening of the gate's.
-        proxy = unit("../proxy/oh-box-proxy.service")
-        self.assertEqual(proxy["Unit"]["JoinsNamespaceOf"], route)
-        self.assertIn("18084", proxy["Service"]["ExecStart"])
-        for key, value in unit(route)["Service"].items():
-            if not key.startswith("exec") and key != "tasksmax":
-                self.assertEqual(proxy["Service"][key], value)
         self.assertIn(
             "OH_EGRESS_SOCKET=/run/oh-egress/gate.sock", agent["Service"]["Environment"]
         )

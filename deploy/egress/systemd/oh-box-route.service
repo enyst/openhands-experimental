@@ -7,10 +7,10 @@ After=oh-egress.service
 Type=exec
 User=oh-route
 Group=oh-egress
-ExecStart=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/boundary.py route /usr/bin/socat TCP4-LISTEN:18081,bind=127.0.0.1,reuseaddr,fork,max-children=64 UNIX-CONNECT:/run/oh-egress/gate.sock
+ExecStart=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/boundary.py route /usr/bin/socat TCP4-LISTEN:18081,bind=127.0.0.1,reuseaddr,fork,max-children=256 UNIX-CONNECT:/run/oh-egress/gate.sock
 ExecStartPost=/usr/bin/python3 -I -B /opt/oh/experimental/deploy/egress/ready.py 18081
 TimeoutStartSec=120
-TasksMax=80
+TasksMax=280
 PrivateNetwork=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=

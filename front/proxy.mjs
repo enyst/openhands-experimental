@@ -2,14 +2,13 @@
 // child with no key of its own and asks this side about every request; this
 // side says whether it may go and which registered credential goes with it.
 import { spawn } from "node:child_process";
-import { chmodSync, rmSync, writeFileSync } from "node:fs";
-import { once } from "node:events";
-import { connect, createServer } from "node:net";
-import { dirname, join } from "node:path";
+import { chmodSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateCa } from "@anthropic-ai/sandbox-runtime";
 
-const GITHUB = ["github.com", "api.github.com", "uploads.github.com"];
+const GITHUB = ["github.com", "api.github.com"];
 // Everything the agent may reach, over HTTPS only. Any other host is refused.
 export const HOSTS = [
   ...GITHUB,
@@ -28,13 +27,31 @@ const CA = "canvas-egress-v1-ca";
 const STAND_IN = /ohs1_[\w-]{43}/;
 const MAX_QUERY = 1024 * 1024;
 
-// A second fence. The first is a token that lacks these permissions.
-const forbiddenPath =
-  /^\/(repos\/[^/]+\/[^/]+|repositories\/\d+)(\/(pulls\/\d+\/merge|merges|transfer|(rulesets|collaborators|keys|hooks)(\/.*)?|branches\/.+\/(protection(\/.*)?|rename)))?$/;
-const forbiddenMutation =
-  /mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch|(update|archive|delete)Repository|BranchProtectionRule|RepositoryRuleset/;
+// All an agent may change with a protected token. Anything new that GitHub adds
+// stays out until it is listed: merges, settings, secrets and token minting.
+const WRITES = {
+  "github.com": /^\/[^/]+\/[^/]+\/git-(upload|receive)-pack$/,
+  "api.github.com": new RegExp(
+    "^/repos/[^/]+/[^/]+/(" +
+      [
+        "pulls(/\\d+)?",
+        "pulls/\\d+/(comments(/\\d+/replies)?|requested_reviewers|update-branch)",
+        "pulls/\\d+/reviews(/\\d+(/events)?)?",
+        "pulls/comments/\\d+(/reactions(/\\d+)?)?",
+        "issues(/\\d+)?",
+        "issues/\\d+/(comments|assignees|labels(/[^/]+)?|reactions(/\\d+)?)",
+        "issues/comments/\\d+(/reactions(/\\d+)?)?",
+        "git/(blobs|trees|commits|tags|refs(/.+)?)",
+        "contents/.+",
+        "actions/runs/\\d+/(rerun|rerun-failed-jobs|cancel)",
+      ].join("|") +
+      ")$",
+  ),
+};
+const MUTATIONS =
+  /^((create|update|close|reopen)(PullRequest|Issue)|updatePullRequestBranch|markPullRequestReadyForReview|convertPullRequestToDraft|requestReviews(ByLogin)?|(add|submit)PullRequestReview|addPullRequestReviewThread(Reply)?|(un)?resolveReviewThread|addComment|(update|delete)IssueComment|addLabelsToLabelable|removeLabelsFromLabelable|replaceActorsForAssignable|createLinkedBranch)$/;
 const FORBIDDEN =
-  "Agents may not merge or change repository settings. Leave it for a member.";
+  "Agents may not merge, change settings or write anywhere unlisted. Leave it for a member.";
 
 const allow = { action: "allow", removeHeaders: ["x-http-method-override"] };
 const deny = (status, reason) => ({ action: "deny", status, reason });
@@ -49,6 +66,26 @@ function standIn(headers = {}) {
     const found = STAND_IN.exec(text);
     if (found) return found[0];
   }
+}
+
+/**
+ * Whether a GraphQL document only reads, or only runs listed mutations. Every
+ * GitHub mutation is a field with one argument, `input`.
+ */
+function listedGraphql(body) {
+  let text;
+  try {
+    text = JSON.parse(body).query;
+  } catch {}
+  if (typeof text !== "string") return false;
+  if (!/\bmutation\b/.test(text)) return true;
+  // Strings and comments could hide a field from the search below.
+  if (/["#]/.test(text)) return false;
+  const fields = text
+    .replace(/[\s,\uFEFF]/g, " ")
+    .matchAll(/(\w+) *\( *input *:/g);
+  const names = [...fields].map(([, name]) => name);
+  return names.length > 0 && names.every((name) => MUTATIONS.test(name));
 }
 
 /** The verdict on one request, and the slot whose credential it uses. */
@@ -71,25 +108,17 @@ export function decide({ method, host, path, query, headers }, leases, body) {
     return refuse(`${name} is registered for its fixed gate route only.`);
   if (!GITHUB.includes(host))
     return refuse(`${name} may only be sent to ${GITHUB.join(", ")}.`);
-  if (host !== "github.com" && !["GET", "HEAD"].includes(method)) {
-    let plain = "%";
-    try {
-      plain = decodeURIComponent(path).toLowerCase().replace(/\/$/, "");
-    } catch {}
-    if (/%|\/\/|\/\.\.?(\/|$)/.test(plain)) return refuse("Unreadable path.");
-    if (forbiddenPath.test(plain)) return refuse(FORBIDDEN);
-    if (plain === "/graphql") {
-      if (body === undefined)
-        return { name, verdict: { action: "need_body", max: MAX_QUERY } };
-      let text;
-      try {
-        text = JSON.parse(body).query;
-      } catch {}
-      if (typeof text !== "string" || query)
-        return refuse("Send GraphQL as plain JSON, up to 1 MiB.");
-      if (forbiddenMutation.test(text)) return refuse(FORBIDDEN);
-    }
-  }
+  if (host === "api.github.com" && method === "POST" && path === "/graphql") {
+    if (body === undefined)
+      return { name, verdict: { action: "need_body", max: MAX_QUERY } };
+    if (query || !listedGraphql(body))
+      return refuse(FORBIDDEN + " GraphQL mutations must use variables.");
+  } else if (
+    !["GET", "HEAD"].includes(method) &&
+    // Encoded slashes and dots could turn a listed path into another one.
+    (/%2[ef]|%25|\/\.\.?(\/|$)|\/\//i.test(path) || !WRITES[host].test(path))
+  )
+    return refuse(FORBIDDEN);
   entry.renew();
   return {
     name,
@@ -154,21 +183,22 @@ function answer(link, leases, audit) {
 }
 
 /**
- * Serve the proxy on `socket`, beside the gate's own. The agent trusts the
- * public certificate written next to it; its key stays in the native store.
+ * Start srt-proxy. Returns the child, and the gate's handler for CONNECT. The
+ * agent trusts the public certificate written to `directory`; its key stays in
+ * the native store.
  */
-export async function serveProxy(
-  socket,
+export async function startProxy(
+  directory,
   store,
   leases,
-  { audit, onExit, args = [], env = {} },
+  { audit, args = [], env = {} },
 ) {
   if (!store.read(CA)) {
     const { certPem, keyPem } = generateCa({ cn: "OpenHands agent proxy" });
     store.write(CA, JSON.stringify({ certPem, keyPem }));
   }
   const { certPem, keyPem } = JSON.parse(store.read(CA));
-  const certificate = join(dirname(socket), "ca.pem");
+  const certificate = join(directory, "ca.pem");
   writeFileSync(certificate, certPem);
   chmodSync(certificate, 0o640);
 
@@ -196,20 +226,13 @@ export async function serveProxy(
       if (found) resolve(found[1]);
     });
   });
-  const server = createServer((client) => {
+  function relay({ url }, client, head) {
     const upstream = connect(port, "127.0.0.1");
+    upstream.write(`CONNECT ${url} HTTP/1.1\r\nHost: ${url}\r\n\r\n`);
+    upstream.write(head);
     client.pipe(upstream).pipe(client);
     client.on("error", () => upstream.destroy());
     upstream.on("error", () => client.destroy());
-  });
-  child.once("exit", () => {
-    server.close();
-    onExit?.();
-  });
-  // The caller already owns the gate socket, so one left here is stale.
-  rmSync(socket, { force: true });
-  server.listen(socket);
-  await once(server, "listening");
-  chmodSync(socket, 0o660);
-  return child;
+  }
+  return { child, relay };
 }

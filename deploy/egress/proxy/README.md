@@ -1,14 +1,13 @@
 # Outbound proxy for the box
 
 Optional, on top of the units in the [parent folder](../README.md). The box
-keeps its private network with loopback only. One more loopback port leads to
-the gate's [outbound proxy](../../../front/EGRESS.md#outbound-proxy), so tools
+keeps its private network with loopback only. The port that already leads to
+the gate also serves its [outbound proxy](../../../front/EGRESS.md#outbound-proxy), so tools
 that honour `HTTPS_PROXY` work inside the box: git, gh, curl, pip, uv, npm,
 Node and the Agent Server's own model calls. Nothing else gets out.
 
 ```text
-oh-box  ->  127.0.0.1:18084  ->  /run/oh-egress/proxy.sock  ->  gate + srt-proxy  ->  internet
-            oh-box-proxy.service
+oh-box  ->  127.0.0.1:18081  ->  /run/oh-egress/gate.sock  ->  gate + srt-proxy  ->  internet
 ```
 
 ## Before you enable it
@@ -17,34 +16,32 @@ Everything in the [parent folder](../README.md) about disabled units applies:
 first the packaged service has to pass the stock 120-second start and the
 restarts below on representative isolated hardware. Use synthetic recipients
 and a synthetic model there. For the first real trial, register a fine-grained
-token that can only read one repository. The proxy lets a token do whatever its
-own permissions allow, except merging and repository settings, so pushing and
-opening pull requests is decided when you create the token.
+token that can only read one repository. Within the proxy's list of allowed
+writes, the token's own permissions decide, so whether agents push and open
+pull requests is settled when you create the token.
 
 ## Switch on, restart, switch off
 
 1. Install the repository dependencies on the host (`npm ci`).
-2. Copy `oh-box-proxy.service` next to the other units, `gate.conf` to
-   `oh-egress.service.d/` and `box.conf` to `oh-box.service.d/`.
+2. Copy `gate.conf` to `oh-egress.service.d/` and `box.conf` to `oh-box.service.d/`.
 3. Restart everything in order. This ends running conversations' turns.
 
    ```sh
    systemctl daemon-reload
-   systemctl stop oh-box-api.socket oh-box-api oh-box oh-box-proxy oh-box-route
+   systemctl stop oh-box-api.socket oh-box-api oh-box oh-box-route
    systemctl restart oh-egress
    systemctl start oh-box oh-box-api.socket
    ```
 
-   `oh-box-proxy` counts as started only once a request has gone through the
-   gate to srt-proxy and come back refused, so the box never starts on a dead
-   proxy.
+   The gate opens its socket only once srt-proxy has its rules and serves, so
+   the existing readiness checks cover both.
 
 4. As the front user, `node front/egress.mjs set GITHUB_TOKEN`, token on stdin.
    Save the reference it prints under Settings -> Secrets. Tokens saved
    through the Protected GitHub token card belong to one repository's reads and
    stay there.
 
-To switch off, stop the same units, remove the three files, then repeat the
+To switch off, stop the same units, remove the two files, then repeat the
 rest of step 3. Revoke with `node front/egress.mjs delete GITHUB_TOKEN`.
 
 `systemctl restart oh-egress` alone is safe while the box runs. Requests in
