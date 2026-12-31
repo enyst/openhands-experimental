@@ -1525,6 +1525,12 @@ async function cmdStatus({ flags }) {
 }
 
 async function cmdDoctor({ flags }) {
+  const requireHome = Boolean(flags["require-home"]);
+  if (requireHome && flags["skip-ui"])
+    usage(
+      "--require-home cannot be combined with --skip-ui",
+      "control-openhands doctor --require-home",
+    );
   const run = loadRun(flags);
   const checks = [];
   const add = (name, ok, detail, severity = "fail") =>
@@ -1656,6 +1662,27 @@ async function cmdDoctor({ flags }) {
           probe.pageErrors.length === 0 && !wedged,
           `markers=${probe.markers.join(",") || "none"} pageErrors=${probe.pageErrors.length} testidsInDom=${probe.testids} (hidden included)`,
         );
+        if (requireHome) {
+          const tab = await browserCall(run, "url");
+          const origin = new URL(tab.url).origin;
+          const onRun = [run.baseUrl, lanUrlOf(run)].some(
+            (url) => new URL(url).origin === origin,
+          );
+          const [home, onboarding, consent] = await Promise.all(
+            ["home-screen", "onboarding-modal", "telemetry-consent-form"].map(
+              (id) => browserCall(run, "visible", { selector: `testid=${id}` }),
+            ),
+          );
+          const homeReady =
+            onRun && home.visible && !onboarding.visible && !consent.visible;
+          add(
+            "signed-in Canvas Home is available",
+            homeReady,
+            homeReady
+              ? "Home is visible without a setup overlay"
+              : "open Home in the active tab after signing in and completing onboarding",
+          );
+        }
       } catch (error) {
         add("UI probe", false, String(error.message));
       }
@@ -1664,7 +1691,7 @@ async function cmdDoctor({ flags }) {
         "browser daemon running",
         false,
         "start it with `control-openhands browser start`",
-        "warn",
+        requireHome ? "fail" : "warn",
       );
     }
   }
@@ -5307,11 +5334,13 @@ Examples:
   control-openhands launch --new --server-command '["mix","actor_box.serve"]' \\
     --server-dir ../actor-box --server-env MIX_HOME=$HOME/.mix --server-env ELIXIR_ERL_OPTIONS=+fnu
 `,
-  doctor: `control-openhands doctor [--skip-ui]
+  doctor: `control-openhands doctor [--skip-ui | --require-home]
 
 Read-only. Checks launcher group and ports, served build revision, unauthenticated
 rejection, authenticated settings, agent-server version vs config/defaults.json
 (pin, and the UI's minimum Agent Server version), automation health, LLM configuration (info) and a throwaway-tab UI probe.
+Use --require-home to require Canvas Home without setup overlays in the active
+tab. The default probe also supports signed-out and first-run flows.
 Exit 3 when any check fails.
 `,
   stop: `control-openhands stop [--purge-private]
