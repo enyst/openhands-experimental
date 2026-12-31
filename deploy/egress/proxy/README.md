@@ -20,6 +20,10 @@ token that can only read one repository. Within the proxy's list of allowed
 writes, the token's own permissions decide, so whether agents push and open
 pull requests is settled when you create the token.
 
+A token registered earlier with `node front/egress.mjs set` becomes usable
+through the proxy the moment it is switched on, with all its permissions on
+GitHub. Replace it with the narrow one first.
+
 ## Switch on, restart, switch off
 
 1. Install the repository dependencies on the host (`npm ci`).
@@ -58,6 +62,20 @@ shell in the box should also show the following, without any real recipient:
 curl -sS --noproxy '*' https://github.com   # could not resolve host
 curl -sS https://example.com                # CONNECT tunnel failed, response 403
 GH_TOKEN=$GITHUB_TOKEN gh api -X PUT repos/lab/sample/pulls/1/merge   # Agents may not merge
+```
+
+After switching on, and again after restarting only the gate, also make one
+read that must succeed, in a new command so it gets a fresh stand-in. Point
+it at a synthetic recipient until the first real trial:
+
+```sh
+GH_TOKEN=$GITHUB_TOKEN gh api repos/<owner>/<repo>
+```
+
+After switching off, the same command must fail and the fixed route must work:
+
+```sh
+curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" http://127.0.0.1:18081/github/user
 ```
 
 ## Using it
