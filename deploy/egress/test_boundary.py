@@ -104,6 +104,17 @@ class BoundaryTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     ready.check("18080")
 
+    def test_proxy_ready_after_its_own_refusal(self):
+        with patch.object(ready.socket, "create_connection") as connect:
+            recv = connect.return_value.__enter__.return_value.recv
+            recv.side_effect = [ConnectionResetError(), b"", b"HTTP/1.1 403 Forbidden"]
+            self.assertEqual(
+                [ready.check("18084") for _ in range(3)], [False, False, True]
+            )
+            recv.side_effect = [b"HTTP/1.1 502 Bad Gateway"]
+            with self.assertRaises(RuntimeError):
+                ready.check("18084")
+
     def test_retry_only_during_startup(self):
         with patch.object(ready.time, "sleep"), patch.object(ready, "check") as check:
             check.side_effect = [ConnectionRefusedError(), False, True]

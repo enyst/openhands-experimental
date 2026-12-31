@@ -13,8 +13,6 @@ import { githubRead } from "./github-reads.mjs";
 
 import { hostGrants } from "./host-grants.mjs";
 
-import { serveProxy } from "./proxy.mjs";
-
 export { manage };
 const messages = {
   401: "Unknown or expired credential. Resolve the protected reference again.",
@@ -206,6 +204,8 @@ export async function listen(
   try {
     chmodSync(socket, 0o660);
     if (proxy) {
+      // Only here, so a gate without --proxy needs no installed package.
+      const { serveProxy } = await import("./proxy.mjs");
       const child = await serveProxy(join(dir, "proxy.sock"), store, leases, {
         ...proxy,
         audit,

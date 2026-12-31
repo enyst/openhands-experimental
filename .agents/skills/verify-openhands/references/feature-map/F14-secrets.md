@@ -249,7 +249,7 @@ Preconditions:
   Both tests must pass: real git clones and pushes to a disposable GitHub on
   loopback, only that origin sees the synthetic token, and refused requests
   never reach it. When a disposable guest with the box is at hand, also follow
-  deploy/egress/proxy/README.md there and run its five checks from an agent's
+  deploy/egress/proxy/README.md there and run its three checks from an agent's
   terminal in a real conversation. Expect the merge refused with
   `Agents may not merge or change repository settings`, no route out with
   `--noproxy '*'`, and `echo $GITHUB_TOKEN` hidden in the conversation. Then

@@ -11,28 +11,61 @@ oh-box  ->  127.0.0.1:18084  ->  /run/oh-egress/proxy.sock  ->  gate + srt-proxy
             oh-box-proxy.service
 ```
 
+## Before you enable it
+
+Everything in the [parent folder](../README.md) about disabled units applies:
+first the packaged service has to pass the stock 120-second start and the
+restarts below on representative isolated hardware. Use synthetic recipients
+and a synthetic model there. For the first real trial, register a fine-grained
+token that can only read one repository. The proxy lets a token do whatever its
+own permissions allow, except merging and repository settings, so pushing and
+opening pull requests is decided when you create the token.
+
+## Switch on, restart, switch off
+
 1. Install the repository dependencies on the host (`npm ci`).
 2. Copy `oh-box-proxy.service` next to the other units, `gate.conf` to
-   `oh-egress.service.d/` and `box.conf` to `oh-box.service.d/`. Reload systemd.
-3. Register an unscoped token as the front user:
-   `node front/egress.mjs set GITHUB_TOKEN`, token on stdin. Save the
-   reference it prints under Settings -> Secrets. Tokens saved through the
-   Protected GitHub token card belong to one repository's reads and stay there.
-4. Start the box as before. Remove the three files to go back.
+   `oh-egress.service.d/` and `box.conf` to `oh-box.service.d/`.
+3. Restart everything in order. This ends running conversations' turns.
 
-Check from a shell in the box:
+   ```sh
+   systemctl daemon-reload
+   systemctl stop oh-box-api.socket oh-box-api oh-box oh-box-proxy oh-box-route
+   systemctl restart oh-egress
+   systemctl start oh-box oh-box-api.socket
+   ```
+
+   `oh-box-proxy` counts as started only once a request has gone through the
+   gate to srt-proxy and come back refused, so the box never starts on a dead
+   proxy.
+
+4. As the front user, `node front/egress.mjs set GITHUB_TOKEN`, token on stdin.
+   Save the reference it prints under Settings -> Secrets. Tokens saved
+   through the Protected GitHub token card belong to one repository's reads and
+   stay there.
+
+To switch off, stop the same units, remove the three files, then repeat the
+rest of step 3. Revoke with `node front/egress.mjs delete GITHUB_TOKEN`.
+
+`systemctl restart oh-egress` alone is safe while the box runs. Requests in
+flight fail and every stand-in expires, so name the secret in a new command to
+get a fresh one. The certificate stays the same.
+
+## Check it
+
+`node --test __tests__/scripts/egress-proxy.node.mjs` covers git, the token and
+the refusals against a GitHub made up on loopback. In a disposable guest, a
+shell in the box should also show the following, without any real recipient:
 
 ```sh
 curl -sS --noproxy '*' https://github.com   # could not resolve host
 curl -sS https://example.com                # CONNECT tunnel failed, response 403
-git ls-remote https://github.com/octocat/Hello-World
-git clone "https://x:$GITHUB_TOKEN@github.com/<owner>/<repo>"
-GH_TOKEN=$GITHUB_TOKEN gh api -X PUT repos/<owner>/<repo>/pulls/1/merge   # Agents may not merge
+GH_TOKEN=$GITHUB_TOKEN gh api -X PUT repos/lab/sample/pulls/1/merge   # Agents may not merge
 ```
 
-The clone URL above stores a stand-in in `.git/config`. It is useless after 15
-idle minutes, so set the remote again or use a credential helper that reads
-`$GITHUB_TOKEN`. SSH remotes do not work.
+## Using it
 
-After a gate restart, name the secret in a new command to get a fresh stand-in.
-The certificate stays the same, so running processes keep working.
+`git clone "https://x:$GITHUB_TOKEN@github.com/<owner>/<repo>"` works, but
+leaves the stand-in in `.git/config`, useless after 15 idle minutes. Set the
+remote again, or use a credential helper that reads `$GITHUB_TOKEN`. SSH
+remotes do not work.

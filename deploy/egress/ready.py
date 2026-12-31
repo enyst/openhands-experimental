@@ -12,9 +12,24 @@ def check(target):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
             client.connect("/run/oh-egress/gate.sock")
         return True
-    if target in ("18081", "18084"):
-        with socket.create_connection(("127.0.0.1", int(target))):
+    if target == "18081":
+        with socket.create_connection(("127.0.0.1", 18081)):
             return True
+    if target == "18084":
+        # Only srt-proxy, holding the gate's host list, refuses a host with 403.
+        with socket.create_connection(("127.0.0.1", 18084)) as client:
+            client.settimeout(5)
+            try:
+                client.sendall(
+                    b"CONNECT ready.invalid:443 HTTP/1.1\r\n"
+                    b"Host: ready.invalid:443\r\n\r\n"
+                )
+                answer = client.recv(64)
+            except (ConnectionResetError, BrokenPipeError):
+                return False  # socat is up, proxy.sock is not
+        if answer and not answer.startswith(b"HTTP/1.1 403 "):
+            raise RuntimeError("Unexpected proxy response")
+        return bool(answer)
     if target != "18080":
         raise ValueError("Unknown readiness target")
 
