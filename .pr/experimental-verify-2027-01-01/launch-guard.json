@@ -1,0 +1,39 @@
+{
+  "synthetic_cases": [
+    {
+      "case": "clean_locked_checkout",
+      "exit_status": 0,
+      "launch_called": true
+    },
+    {
+      "case": "wrong_head",
+      "exit_status": 1,
+      "launch_called": false
+    },
+    {
+      "case": "head_lookup_failed",
+      "exit_status": 7,
+      "launch_called": false
+    },
+    {
+      "case": "dirty_checkout",
+      "exit_status": 1,
+      "launch_called": false
+    },
+    {
+      "case": "status_failed",
+      "exit_status": 7,
+      "launch_called": false
+    },
+    {
+      "case": "locked_sync_failed",
+      "exit_status": 7,
+      "launch_called": false
+    }
+  ],
+  "exact_recipe_on_paired_stack": {
+    "doctor_ok": true,
+    "server_reported_build": "40c46279a938109fddad637bd541b84f6af0df264dc6ff4d454701b2355cd744",
+    "cleanup_ok": true
+  }
+}

@@ -81,16 +81,19 @@ Preconditions:
 - **Version (`F26.cli-version`).** Run `node bin/agent-canvas.mjs --version; echo "exit=$?"` and `node bin/agent-canvas.mjs -v; echo "exit=$?"`. Each prints one line equal to `jq -r .version package.json` (the checkout's package version, which changes with every release: compare, do not expect a number; e.g. `[ "$(node bin/agent-canvas.mjs --version)" = "$(jq -r .version package.json)" ] && echo same`) and `exit=0`.
 - **Info (`F26.cli-info`).** Run `node bin/agent-canvas.mjs --info`. It prints `@openhands/agent-canvas <version>` (the `--version` value), `Default stack versions:` with `agent-server: <pin>` and `automation: <pin>`, `Compatibility:` `agent-server: >= <minimum>`, `Default ports:` `ingress: 8000`, `agent-server: 18000`, `automation: 18001`, and the override variables `OH_AGENT_SERVER_VERSION, OH_AGENT_SERVER_GIT_REF, OH_AGENT_SERVER_LOCAL_PATH` / `OH_AUTOMATION_VERSION, OH_AUTOMATION_GIT_REF`. The three versions are read from `config/defaults.json` (`versions.agentServer`, `versions.automation`, `compatibility.minimumAgentServer`) and move with every pin bump, so compare them with the file instead of expecting numbers: `test "$(node bin/agent-canvas.mjs --info | awk '/^(Default stack versions|Compatibility):/{s=1;next} /^$/{s=0} s{print $NF}' | paste -sd' ' -)" = "$(jq -r '[.versions.agentServer,.versions.automation,.compatibility.minimumAgentServer]|join(" ")' config/defaults.json)" && echo match || echo mismatch` prints `match`, and `printf '%s\n' "$(jq -r .compatibility.minimumAgentServer config/defaults.json)" "$(jq -r .versions.agentServer config/defaults.json)" | sort -VC && echo pin-meets-minimum || echo below-minimum` prints `pin-meets-minimum` (the default Agent Server passes the UI's own version gate).
 - **Help (`F26.cli-help`).** Run `node bin/agent-canvas.mjs --help`. It prints `USAGE:`, `SIGN-IN:` (the one-time link for this computer, keys for agents on the Members page), `OPTIONS:`, the env vars and examples; `node bin/agent-canvas.mjs --help | grep -c -- '--public\|--allow-lan-session-key'` is `0`.
-- **Paired boot (`F26.paired-boot`).** Use the paired Server checkout's locked Python environment and have it report its exact source commit. A launch with `--sdk-path` can start the right source and still report `unknown` from `/server_info`. Treat that run as incomplete and use the explicit source command below. Set `SERVER_CHECKOUT` to the absolute path of the clean, pinned Server checkout.
+- **Paired boot (`F26.paired-boot`).** Use the paired Server checkout's locked Python environment and have it report its exact source commit. A launch with `--sdk-path` can start the right source and still report `unknown` from `/server_info`. Treat that run as incomplete and use the explicit source command below. Set `SERVER_CHECKOUT` to the absolute path of the pinned Server checkout and `SERVER_PIN` to the full commit resolved for this pass. Continue only when this block exits 0 and exports `OH_VERIFY_RUN`.
 
   ```sh
-  SERVER_PIN=$(git -C "$SERVER_CHECKOUT" rev-parse HEAD)
-  test -z "$(git -C "$SERVER_CHECKOUT" status --porcelain)"
-  (cd "$SERVER_CHECKOUT" && uv sync --dev --locked)
-  SERVER_COMMAND=$(jq -nc --arg python "$SERVER_CHECKOUT/.venv/bin/python" '[$python,"-m","openhands.agent_server"]')
+  unset OH_VERIFY_RUN &&
+  SERVER_HEAD=$(git -C "$SERVER_CHECKOUT" rev-parse HEAD) &&
+  test "$SERVER_HEAD" = "$SERVER_PIN" &&
+  SERVER_STATUS=$(git -C "$SERVER_CHECKOUT" status --porcelain) &&
+  test -z "$SERVER_STATUS" &&
+  (cd "$SERVER_CHECKOUT" && UV_PROJECT_ENVIRONMENT="$SERVER_CHECKOUT/.venv" uv sync --dev --locked) &&
+  SERVER_COMMAND=$(jq -nc --arg python "$SERVER_CHECKOUT/.venv/bin/python" '[$python,"-m","openhands.agent_server"]') &&
   OH_VERIFY_RUN=$(control-openhands launch --new --print-run \
     --server-command "$SERVER_COMMAND" --server-dir "$SERVER_CHECKOUT" \
-    --server-env "OPENHANDS_BUILD_GIT_SHA=$SERVER_PIN")
+    --server-env "OPENHANDS_BUILD_GIT_SHA=$SERVER_PIN") &&
   export OH_VERIFY_RUN
   ```
 

@@ -13,3 +13,5 @@ The isolated stack used disposable local state and a one-time local sign-in link
 [Desktop capture](desktop.png) · [Phone capture](phone.png) · [Boot results](paired-boot.json)
 
 Cross-repository map validation, route coverage, and the strict test-ID audit passed. The December 8 maintenance baseline remains in place. The bootstrap delta touches 35 of 37 Canvas families and the full replay is incomplete. Live-provider conversations, automation, protected runtimes, and remaining linked-issue replays require further coverage. This change has no dependency PR.
+
+The recipe requires the expected full Server commit, a clean checkout, and a successful locked sync before calling launch. Shell fixtures exercised the clean case and confirmed that a wrong revision, failed revision lookup, dirty checkout, failed status check, and failed dependency sync all prevent launch. A fresh stack started from the exact guarded recipe passed doctor and reported the paired Server SHA. [Launch guard results](launch-guard.json)
