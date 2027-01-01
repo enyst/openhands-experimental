@@ -1,0 +1,49 @@
+{
+  "canvas_source": "616cd49603fcc515e8556f64c8a6bde9cc384be06f522523c43854262c9ca81f",
+  "canvas_build": "de74265e919f470b",
+  "server_source_and_reported_build": "40c46279a938109fddad637bd541b84f6af0df264dc6ff4d454701b2355cd744",
+  "server_version": "1.67.0",
+  "default_sdk_path_reported_build": "unknown",
+  "doctor_before_sign_in": true,
+  "strict_doctor_signed_out": {
+    "exit": 3,
+    "failed": [
+      "signed-in Canvas Home is available: open Home in the active tab after signing in and completing onboarding"
+    ]
+  },
+  "map_checks": {
+    "check": true,
+    "coverage": true,
+    "testids": true
+  },
+  "viewports": {
+    "desktop": {
+      "size": [
+        1440,
+        1000
+      ],
+      "home_visible": true,
+      "strict_doctor": true,
+      "compatibility": "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+      "canvas_revision_read_in_browser": "de74265e919f470b",
+      "same_origin_js_assets_matched_to_build": 243,
+      "uncaught_page_errors": 0,
+      "unavailable_automation_http_404s": 7,
+      "capture": "desktop.png"
+    },
+    "phone": {
+      "size": [
+        390,
+        844
+      ],
+      "home_visible": true,
+      "strict_doctor": true,
+      "compatibility": "agent-server meets the UI minimum: server=1.67.0 minimum=1.64.0",
+      "canvas_revision_read_in_browser": "de74265e919f470b",
+      "same_origin_js_assets_matched_to_build": 243,
+      "uncaught_page_errors": 0,
+      "unavailable_automation_http_404s": 7,
+      "capture": "phone.png"
+    }
+  }
+}
